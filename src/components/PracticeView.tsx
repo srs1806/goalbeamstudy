@@ -9,6 +9,7 @@ import {
   FlashcardProgress,
 } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
+import { getChapterPriorityZone, PRIORITY_ZONE_META } from '../data/priorityZones';
 import { CLASS_10_FLASHCARDS } from '../data/flashcardsData';
 import { generateCuratedFallbackQuiz } from '../data/mcqFallbackBank';
 import { getLocalStudyDateKey, updateStreak } from '../utils/storage';
@@ -469,12 +470,36 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     disabled={quizLoading}
                     className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
                   >
-                    {availableChapters.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        Ch {ch.no}: {ch.name}
-                      </option>
-                    ))}
+                    {availableChapters.map((ch) => {
+                      const zone = ch.priorityZone || getChapterPriorityZone(ch.id);
+                      const zonePrefix = zone ? `${PRIORITY_ZONE_META[zone].emoji} ` : '';
+                      const zoneSuffix = zone ? ` [${PRIORITY_ZONE_META[zone].shortLabel}]` : '';
+                      return (
+                        <option key={ch.id} value={ch.id}>
+                          {zonePrefix}Ch {ch.no}: {ch.name}
+                          {zoneSuffix}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {(() => {
+                    const activeCh = availableChapters.find((c) => c.id === selectedChapterId);
+                    const zone = activeCh
+                      ? activeCh.priorityZone || getChapterPriorityZone(activeCh.id)
+                      : undefined;
+                    if (!zone) return null;
+                    const meta = PRIORITY_ZONE_META[zone];
+                    return (
+                      <div className="mt-1.5 flex items-center gap-2 text-[11px] flex-wrap">
+                        <span className={`px-2 py-0.5 rounded font-bold ${meta.badgeClass}`}>
+                          {meta.emoji} {meta.label}
+                        </span>
+                        <span className="text-[var(--text-secondary)]">
+                          {meta.weightageLabel} · {meta.actionHint}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <label className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] cursor-pointer">

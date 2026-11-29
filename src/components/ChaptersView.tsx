@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Profile, StageKey, StageStatus, LanguageMode } from '../types/tracker';
+import { PriorityZone, Profile, StageKey, StageStatus, LanguageMode } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
+import {
+  computeZoneSummary,
+  getChapterPriorityZone,
+  PRIORITY_ZONE_META,
+  PRIORITY_ZONE_PDF_URL,
+} from '../data/priorityZones';
 import { getProfileStages } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import confetti from 'canvas-confetti';
@@ -445,7 +451,16 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   };
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'completed' | 'highYield'>('all');
+  const [zoneFilter, setZoneFilter] = useState<'all' | PriorityZone>('all');
   const [expandedChapterId, setExpandedChapterId] = useState<string | null>(null);
+
+  const zoneSummary = computeZoneSummary(profile, selectedSubjectId);
+
+  useEffect(() => {
+    if (!zoneSummary.hasEnrolledZoneSubjects && zoneFilter !== 'all') {
+      setZoneFilter('all');
+    }
+  }, [zoneSummary.hasEnrolledZoneSubjects, zoneFilter]);
 
   // Auto-scroll and expand targeted chapter on app-native view transition redirect
   useEffect(() => {
@@ -750,6 +765,56 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
               </button>
             ))}
           </div>
+
+          {zoneSummary.hasEnrolledZoneSubjects && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-bold text-[var(--text-muted)] mr-0.5">
+                90-Day Zones:
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoneFilter('all')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                  zoneFilter === 'all'
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-transparent shadow-sm'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                All Zones
+              </button>
+              {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
+                const meta = PRIORITY_ZONE_META[zKey];
+                const bucket = zoneSummary.buckets[zKey];
+                if (bucket.totalChapters === 0) return null;
+                const isSelected = zoneFilter === zKey;
+                return (
+                  <button
+                    key={zKey}
+                    type="button"
+                    onClick={() => setZoneFilter(isSelected ? 'all' : zKey)}
+                    title={`${meta.label}: ${meta.weightageLabel} — ${meta.actionHint}`}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border tabular-nums ${
+                      isSelected
+                        ? meta.filterActiveClass
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {meta.emoji} {meta.shortLabel} ({bucket.completedChapters}/{bucket.totalChapters})
+                  </button>
+                );
+              })}
+              <a
+                href={PRIORITY_ZONE_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                title="Open Last 90 Days Zone Chart PDF"
+              >
+                <span>Zone Chart PDF</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
+            </div>
+          )}
         </div>
       </div>
 
@@ -844,6 +909,8 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   if (filterMode === 'completed' && !isCompleted) return false;
                   if (filterMode === 'pending' && isCompleted) return false;
                   if (filterMode === 'highYield' && !ch.highYield) return false;
+                  const chZone = ch.priorityZone || getChapterPriorityZone(ch.id);
+                  if (zoneFilter !== 'all' && chZone !== zoneFilter) return false;
 
                   return true;
                 });
@@ -930,11 +997,29 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                           <span>🎯 Target Focus</span>
                                         </span>
                                       )}
-                                      {chapter.highYield && (
-                                        <span className="text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0">
-                                          High-Yield
-                                        </span>
-                                      )}
+                                      {(() => {
+                                        const chZone =
+                                          chapter.priorityZone || getChapterPriorityZone(chapter.id);
+                                        if (chZone) {
+                                          const meta = PRIORITY_ZONE_META[chZone];
+                                          return (
+                                            <span
+                                              className={`text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${meta.badgeClass}`}
+                                              title={`${meta.label}: ${meta.weightageLabel} — ${meta.actionHint}`}
+                                            >
+                                              {meta.emoji} {meta.shortLabel}
+                                            </span>
+                                          );
+                                        }
+                                        if (chapter.highYield) {
+                                          return (
+                                            <span className="text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0">
+                                              High-Yield
+                                            </span>
+                                          );
+                                        }
+                                        return null;
+                                      })()}
                                       {chapter.pyqCount && (
                                         <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20 shrink-0">
                                           {chapter.pyqCount} PYQs

@@ -12,12 +12,15 @@ export interface StageDefinition {
   isCompulsory?: boolean;
 }
 
+export type PriorityZone = 'red' | 'yellow' | 'green';
+
 export interface Chapter {
   id: string;
   no: number;
   name: string;
   subTitle?: string;
   highYield?: boolean;
+  priorityZone?: PriorityZone;
   pyqCount?: number;
   cbqCount?: number;
   importantTopics?: string[];

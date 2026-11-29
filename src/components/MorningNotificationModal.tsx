@@ -19,6 +19,7 @@ import {
 } from '../utils/notifications';
 import { StageKey } from '../types/tracker';
 import { NotificationOSPreviewStudio } from './NotificationOSPreviewStudio';
+import { PRIORITY_ZONE_META } from '../data/priorityZones';
 
 interface MorningNotificationModalProps {
   payload: MorningNotificationPayload | null;
@@ -246,10 +247,21 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
                         <span className={`text-[10px] font-bold uppercase ${item.textAccentClass}`}>
                           Unit: {item.sectionName}
                         </span>
-                        {item.highYield && (
-                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500 text-white">
-                            High-Yield
+                        {item.priorityZone ? (
+                          <span
+                            className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
+                              PRIORITY_ZONE_META[item.priorityZone].badgeClass
+                            }`}
+                          >
+                            {PRIORITY_ZONE_META[item.priorityZone].emoji}{' '}
+                            {PRIORITY_ZONE_META[item.priorityZone].shortLabel}
                           </span>
+                        ) : (
+                          item.highYield && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500 text-white">
+                              High-Yield
+                            </span>
+                          )
                         )}
                       </div>
 

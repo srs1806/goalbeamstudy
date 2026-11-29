@@ -1,4 +1,4 @@
-import { Profile, LanguageMode, MorningSoundType, StageKey } from '../types/tracker';
+import { Profile, LanguageMode, MorningSoundType, PriorityZone, StageKey } from '../types/tracker';
 export type { MorningSoundType };
 import { getDaysUntilFirstPaper, getOverallStats, getTodaysFocus } from './planner';
 import {
@@ -68,6 +68,7 @@ export interface SectionTargetCard {
   completedStagesCount: number;
   totalStagesCount: number;
   highYield: boolean;
+  priorityZone?: PriorityZone;
   subjectPercentComplete: number;
   stagesPerDayNeeded: number;
   // Vibrant distinct colour theme per subject
@@ -398,6 +399,7 @@ export function buildSectionWiseMorningPayload(
       completedStagesCount: item.completedStagesCount,
       totalStagesCount: item.totalStagesCount,
       highYield: Boolean(item.highYield),
+      priorityZone: item.priorityZone,
       subjectPercentComplete: subjectPace?.percentComplete || 0,
       stagesPerDayNeeded: subjectPace?.stagesPerDayNeeded || 0.5,
       ...colorTheme,

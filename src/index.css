@@ -772,7 +772,7 @@ body {
 }
 
 .portal-exit-flip {
-  animation: portal-3d-flip-exit 0.8s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards !important;
+  animation: portal-3d-flip-exit 0.75s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards !important;
   transform-origin: center center;
   pointer-events: none;
 }
@@ -796,7 +796,7 @@ body {
 }
 
 .pink-light-aura {
-  animation: pink-aura-burst 1.5s ease-out forwards;
+  animation: pink-aura-burst 1.6s ease-out forwards;
 }
 
 @keyframes pan-in-bounce {
@@ -805,7 +805,7 @@ body {
     opacity: 0;
   }
   65% {
-    transform: scale(1.08) rotate(2deg);
+    transform: scale(1.06) rotate(2deg);
     opacity: 1;
   }
   100% {
@@ -815,7 +815,7 @@ body {
 }
 
 .panther-entrance {
-  animation: pan-in-bounce 1.1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  animation: pan-in-bounce 1.15s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
 /* Static Guide Icon (motion removed for smooth rendering) */

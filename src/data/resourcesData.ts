@@ -10,6 +10,8 @@
  * and latest sample question papers appear at the top.
  */
 
+import { getAppAssetUrl } from '../utils/seoMetadata';
+
 export type ResourceCategory = 
   | 'cbse_sqp'
   | 'cfpq_volumes'
@@ -168,6 +170,7 @@ export interface ResourceItem {
   source: string;
   isExactPdf?: boolean;
   fileSize?: string;
+  relatedSubjectIds?: string[];
   subLinks?: ResourceSubLink[];
   sstSection?: 'history' | 'geography' | 'civics' | 'economics' | 'map_work';
   studySheetId?: string;
@@ -225,6 +228,25 @@ export function searchAcrossAllDivisions(
  * Course A & Course B split links, and 5-year official SQP links.
  */
 export const OFFICIAL_RESOURCES: ResourceItem[] = [
+  {
+    id: 'cbse_last_90_priority_zones_pdf',
+    title: 'Last 90 Days Study Zone Sheet — Science, Maths & SST (Red / Yellow / Green Zones)',
+    subjectId: 'all',
+    relatedSubjectIds: ['science', 'maths', 'sst'],
+    category: 'revision_notes',
+    year: '2025-26',
+    updatedDate: '2026-11-29',
+    updatedDateLabel: 'Priority Zone PDF',
+    isLatestAnnouncement: true,
+    description:
+      'Chapter-wise Red Zone (High weightage & tough — extra practice required), Yellow Zone (Medium weightage), and Green Zone (Easy/low weightage) blueprint for Science, Maths & Social Science.',
+    url: getAppAssetUrl('assets/aistudio/LAST_90_corrected_e4fda53e.pdf'),
+    officialPortalUrl: getAppAssetUrl('assets/aistudio/LAST_90_corrected_e4fda53e.pdf'),
+    badge: 'Last 90 Days Zones 🎯',
+    source: 'Goalbeam Study Blueprint',
+    isExactPdf: true,
+    fileSize: '3-Page PDF',
+  },
   // =========================================================================
   // CBSE OFFICIAL COMPETENCY FOCUSED PRACTICE QUESTIONS (CFPQ VOLUMES 1-4)
   // High-Resolution Official Board Practice Volumes

@@ -1,6 +1,7 @@
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
+import { getChapterPriorityZone, getPriorityZoneWeight } from '../data/priorityZones';
 import { getProfileStages } from '../data/stagesCatalog';
-import { Profile, SubjectPaceCalculation, StageKey } from '../types/tracker';
+import { PriorityZone, Profile, SubjectPaceCalculation, StageKey } from '../types/tracker';
 
 export function parseDDMMYYYY(str: string): Date | null {
   if (!str) return null;
@@ -206,6 +207,7 @@ export interface FocusTargetItem {
   nextStage: StageKey;
   stageLabel: string;
   highYield?: boolean;
+  priorityZone?: PriorityZone;
   pyqCount?: number;
   cbqCount?: number;
   completedStagesCount: number;
@@ -258,6 +260,7 @@ export function getTodaysFocus(profile: Profile, limit = 6): FocusTargetItem[] {
             nextStage: firstIncompleteStage.key,
             stageLabel: firstIncompleteStage.label,
             highYield: chapter.highYield,
+            priorityZone: chapter.priorityZone || getChapterPriorityZone(chapter.id),
             pyqCount: chapter.pyqCount,
             cbqCount: chapter.cbqCount,
             completedStagesCount,
@@ -268,11 +271,14 @@ export function getTodaysFocus(profile: Profile, limit = 6): FocusTargetItem[] {
     }
 
     if (subjectCandidates.length > 0) {
-      // Prioritize chapters already started (completedStagesCount > 0), then high-yield chapters
+      // Prioritize chapters already started, then Red -> Yellow -> Green Priority Zone, then high-yield
       subjectCandidates.sort((a, b) => {
         const aStarted = a.completedStagesCount > 0 ? 1 : 0;
         const bStarted = b.completedStagesCount > 0 ? 1 : 0;
         if (bStarted !== aStarted) return bStarted - aStarted;
+        const aZoneW = getPriorityZoneWeight(a.priorityZone);
+        const bZoneW = getPriorityZoneWeight(b.priorityZone);
+        if (bZoneW !== aZoneW) return bZoneW - aZoneW;
         const aHy = a.highYield ? 1 : 0;
         const bHy = b.highYield ? 1 : 0;
         if (bHy !== aHy) return bHy - aHy;

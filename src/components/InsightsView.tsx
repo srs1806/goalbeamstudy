@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { Profile, LanguageMode } from '../types/tracker';
+import { PriorityZone, Profile, LanguageMode } from '../types/tracker';
 import { getOverallStats, getDaysUntilFirstPaper } from '../utils/planner';
 import { CLASS_10_SUBJECTS, STAGES_CONFIG } from '../data/chaptersData';
+import {
+  computeZoneSummary,
+  PRIORITY_ZONE_META,
+  PRIORITY_ZONE_PDF_URL,
+} from '../data/priorityZones';
 import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import {
   TrendingUp,
@@ -11,6 +16,8 @@ import {
   Award,
   CheckCircle2,
   LineChart as LineChartIcon,
+  ExternalLink,
+  Target,
 } from 'lucide-react';
 import { getLocalizedSubjectName } from '../utils/chapterTranslations';
 import { InfoTooltip } from './InfoTooltip';
@@ -37,6 +44,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   };
   const stats = getOverallStats(profile);
   const daysLeft = getDaysUntilFirstPaper(profile.firstPaperDate);
+  const zoneSummary = computeZoneSummary(profile);
   const [highlightedSubject, setHighlightedSubject] = useState<string | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<{
     subjectName: string;
@@ -951,6 +959,136 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           );
         })()}
       </div>
+
+      {/* Science, Maths & SST — Last 90 Days Priority Zone Matrix */}
+      {zoneSummary.hasEnrolledZoneSubjects && (() => {
+        const zoneCard = (
+          <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[var(--border-color)] pb-3">
+              <div className="space-y-0.5 min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Target className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>Last 90 Days Priority Zone Matrix (Science, Maths &amp; SST)</span>
+                </h2>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                  Red Zone = High weightage &amp; hard (extra practice needed) · Yellow = Medium · Green = Easy &amp; lighter weightage. Tap any chapter below to open it.
+                </p>
+              </div>
+              <a
+                href={PRIORITY_ZONE_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1.5 whitespace-nowrap self-start sm:self-auto shrink-0"
+              >
+                <span>Open Zone Sheet PDF</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
+                const meta = PRIORITY_ZONE_META[zKey];
+                const bucket = zoneSummary.buckets[zKey];
+                if (bucket.totalChapters === 0) return null;
+
+                return (
+                  <div
+                    key={zKey}
+                    className={`rounded-xl border p-3.5 space-y-2.5 flex flex-col justify-between min-w-0 ${meta.cardSurfaceClass}`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-xs font-black flex items-center gap-1.5 ${meta.accentTextClass}`}>
+                          <span>{meta.emoji}</span>
+                          <span>{meta.label}</span>
+                        </span>
+                        <span className="text-xs font-mono tabular-nums font-black text-[var(--text-primary)]">
+                          {bucket.completedChapters}/{bucket.totalChapters} ({bucket.percentComplete}%)
+                        </span>
+                      </div>
+
+                      <div className="w-full h-2 rounded-full bg-[var(--bg-card)] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${meta.barClass}`}
+                          style={{ width: `${bucket.percentComplete}%` }}
+                        />
+                      </div>
+
+                      <div className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                        <strong className="text-[var(--text-primary)]">{meta.weightageLabel}:</strong>{' '}
+                        {meta.actionHint}
+                      </div>
+
+                      {/* Subject sub-counters */}
+                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-bold text-[var(--text-secondary)] tabular-nums pt-0.5">
+                        {zoneSummary.subjectBreakdown.map((sb) => {
+                          const done =
+                            zKey === 'red' ? sb.redDone : zKey === 'yellow' ? sb.yellowDone : sb.greenDone;
+                          const total =
+                            zKey === 'red' ? sb.redTotal : zKey === 'yellow' ? sb.yellowTotal : sb.greenTotal;
+                          if (total === 0) return null;
+                          const shortSub =
+                            sb.subjectId === 'science'
+                              ? 'Sci'
+                              : sb.subjectId === 'maths'
+                              ? 'Maths'
+                              : 'SST';
+                          return (
+                            <span key={sb.subjectId}>
+                              {shortSub}: {done}/{total}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Interactive Chapter Chips */}
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border-color)]/50 max-h-36 overflow-y-auto">
+                      {bucket.chapters.map((ch) => {
+                        const subShort =
+                          ch.subjectId === 'science'
+                            ? 'Sci'
+                            : ch.subjectId === 'maths'
+                            ? 'Math'
+                            : 'SST';
+                        return (
+                          <button
+                            key={ch.chapterId}
+                            type="button"
+                            onClick={() => onNavigateToSubject(ch.subjectId)}
+                            title={`${ch.subjectName} — Ch ${ch.chapterNo}: ${ch.chapterName} (${ch.doneStages}/${ch.totalStages} stages)`}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer text-left truncate max-w-full ${
+                              ch.isCompleted
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : ch.isInProgress
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50'
+                            }`}
+                          >
+                            {ch.isCompleted ? '✓ ' : ''}
+                            {subShort}: {ch.chapterName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+
+        return isGuestLocked ? (
+          <LockedFeatureOverlay
+            featureLabel="Last 90 Days Priority Zone Matrix"
+            onCompleteProfile={triggerCompleteProfile}
+          >
+            {zoneCard}
+          </LockedFeatureOverlay>
+        ) : (
+          zoneCard
+        );
+      })()}
     </div>
   );
 };

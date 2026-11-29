@@ -578,7 +578,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   // Pool for currently selected subject
   const subjectPool = useMemo(() => {
     if (selectedSubject === 'all') return OFFICIAL_RESOURCES;
-    return OFFICIAL_RESOURCES.filter((res) => res.subjectId === selectedSubject);
+    return OFFICIAL_RESOURCES.filter(
+      (res) => res.subjectId === selectedSubject || res.relatedSubjectIds?.includes(selectedSubject)
+    );
   }, [selectedSubject]);
 
   // Step 2 Requirements: strictly hide any option with 0 matching resources for selectedSubject
@@ -607,7 +609,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
 
     let pool = OFFICIAL_RESOURCES.filter((res) => {
       if (selectedSubject === 'all') return true;
-      return res.subjectId === selectedSubject;
+      return res.subjectId === selectedSubject || res.relatedSubjectIds?.includes(selectedSubject);
     });
 
     if (selectedRequirement !== 'all') {
