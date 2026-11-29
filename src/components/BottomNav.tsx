@@ -17,16 +17,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 }) => {
   const t = getT(language);
 
-  // Left Side of Home: Chapters, Resources (Spacious & uncluttered)
   const leftItems: Array<{ key: ActiveScreen; label: string; icon: React.ReactNode }> = [
-    { key: 'chapters', label: t('nav.chapters', 'Chapters'), icon: <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" /> },
-    { key: 'resources', label: t('nav.resources', 'Resources'), icon: <FileText className="w-4 h-4 sm:w-5 sm:h-5" /> },
+    { key: 'chapters', label: t('nav.chapters', 'Chapters'), icon: <BookOpen className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={1.65} /> },
+    { key: 'resources', label: t('nav.resources', 'Resources'), icon: <FileText className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={1.65} /> },
   ];
 
-  // Right Side of Home: Insights, Profile (Edit Profile & Settings)
   const rightItems: Array<{ key: ActiveScreen; label: string; icon: React.ReactNode }> = [
-    { key: 'insights', label: t('nav.insights', 'Insights'), icon: <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5" /> },
-    { key: 'settings', label: t('nav.settings', 'Profile'), icon: <User className="w-4 h-4 sm:w-5 sm:h-5" /> },
+    { key: 'insights', label: t('nav.insights', 'Insights'), icon: <BarChart3 className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={1.65} /> },
+    { key: 'settings', label: t('nav.settings', 'Profile'), icon: <User className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={1.65} /> },
   ];
 
   const isHomeActive = currentScreen === 'dashboard';
@@ -42,9 +40,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Primary Mobile Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-[var(--border-color)] px-2 py-1 pb-[max(0.3rem,env(safe-area-inset-bottom))] transition-colors select-none shadow-2xl"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)]/92 backdrop-blur-md border-t border-[var(--border-color)] px-2 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] select-none"
     >
-      <div className="max-w-md mx-auto flex items-center justify-between relative px-0.5 sm:px-1 min-h-[56px] sm:min-h-[60px]">
+      <div className="max-w-md mx-auto flex items-center justify-between relative px-0.5 sm:px-1 min-h-[54px] sm:min-h-[58px]">
         {/* Left 2 Items Symmetrically Distributed */}
         <div className="flex items-center justify-around flex-1 gap-0.5 sm:gap-1 min-w-0">
           {leftItems.map((item) => {
@@ -56,20 +54,20 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 href={cfg.path}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={(e) => handleLinkClick(e, item.key)}
-                className={`relative flex flex-col items-center justify-center py-1.5 px-1 sm:px-2 rounded-xl transition-colors cursor-pointer flex-1 min-w-0 ${
+                className={`relative min-h-[44px] flex flex-col items-center justify-center py-1 px-1 sm:px-2 rounded-xl transition-colors cursor-pointer flex-1 min-w-0 ${
                   isActive
-                    ? 'text-cyan-400 font-black'
+                    ? 'text-[var(--accent-primary)] font-semibold'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 title={cfg.pageName}
               >
                 {isActive && (
-                  <span className="absolute top-0.5 w-1.5 h-1.5 bg-cyan-400 rounded-full shadow-[0_0_4px_#38bdf8]" />
+                  <span className="absolute top-0.5 w-5 h-0.5 bg-[var(--accent-primary)] rounded-full" />
                 )}
-                <div className={`relative p-0.5 shrink-0 ${isActive ? 'text-cyan-400' : ''}`}>
+                <div className="relative p-0.5 shrink-0">
                   {item.icon}
                 </div>
-                <span className="text-[10px] sm:text-xs mt-0.5 tracking-tight font-extrabold truncate text-center leading-tight max-w-full">
+                <span className="text-[10px] sm:text-[11px] mt-0.5 tracking-tight font-medium truncate text-center leading-tight max-w-full">
                   {item.label}
                 </span>
               </a>
@@ -77,24 +75,26 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           })}
         </div>
 
-        {/* Central Anchor: Home Button */}
-        <div className="relative -top-1.5 flex flex-col items-center justify-center px-1.5 sm:px-2 shrink-0">
+        {/* Central Anchor: Calm Architectural Home Button */}
+        <div className="relative -top-1 flex flex-col items-center justify-center px-1.5 sm:px-2 shrink-0">
           <a
             href={SCREEN_SEO_MAP.dashboard.path}
             aria-current={isHomeActive ? 'page' : undefined}
             onClick={(e) => handleLinkClick(e, 'dashboard')}
-            className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex flex-col items-center justify-center transition-colors cursor-pointer nav-3d-button ${
+            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
               isHomeActive
-                ? 'nav-3d-home-active text-white shadow-lg shadow-cyan-500/25'
-                : 'nav-3d-home-inactive text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--accent-primary)] border border-[var(--accent-primary)] text-[var(--text-inverse)]'
+                : 'bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]'
             }`}
             title={SCREEN_SEO_MAP.dashboard.pageName}
           >
-            <div className={`p-0.5 ${isHomeActive ? 'text-white' : 'text-cyan-400'}`}>
-              <LayoutDashboard className="w-5 h-5" />
-            </div>
+            <LayoutDashboard className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={1.75} />
           </a>
-          <span className={`text-[9px] sm:text-[10px] font-black tracking-tight mt-0.5 leading-none whitespace-nowrap ${isHomeActive ? 'text-cyan-400 font-black' : 'text-[var(--text-secondary)]'}`}>
+          <span
+            className={`text-[9px] sm:text-[10px] font-semibold tracking-tight mt-0.5 leading-none whitespace-nowrap ${
+              isHomeActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+            }`}
+          >
             {t('nav.home', 'Home')}
           </span>
         </div>
@@ -110,20 +110,20 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 href={cfg.path}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={(e) => handleLinkClick(e, item.key)}
-                className={`relative flex flex-col items-center justify-center py-1.5 px-1 sm:px-2 rounded-xl transition-colors cursor-pointer flex-1 min-w-0 ${
+                className={`relative min-h-[44px] flex flex-col items-center justify-center py-1 px-1 sm:px-2 rounded-xl transition-colors cursor-pointer flex-1 min-w-0 ${
                   isActive
-                    ? 'text-cyan-400 font-black'
+                    ? 'text-[var(--accent-primary)] font-semibold'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 title={cfg.pageName}
               >
                 {isActive && (
-                  <span className="absolute top-0.5 w-1.5 h-1.5 bg-cyan-400 rounded-full shadow-[0_0_4px_#38bdf8]" />
+                  <span className="absolute top-0.5 w-5 h-0.5 bg-[var(--accent-primary)] rounded-full" />
                 )}
-                <div className={`relative p-0.5 shrink-0 ${isActive ? 'text-cyan-400' : ''}`}>
+                <div className="relative p-0.5 shrink-0">
                   {item.icon}
                 </div>
-                <span className="text-[10px] sm:text-xs mt-0.5 tracking-tight font-extrabold truncate text-center leading-tight max-w-full">
+                <span className="text-[10px] sm:text-[11px] mt-0.5 tracking-tight font-medium truncate text-center leading-tight max-w-full">
                   {item.label}
                 </span>
               </a>

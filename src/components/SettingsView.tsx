@@ -40,7 +40,6 @@ import {
   RotateCcw,
   Users,
   Calendar,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
 import {
@@ -127,12 +126,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
   }, []);
 
-  // Compact Profile Row / Drawer states (1 row desktop, 2 rows mobile + More dropdown)
+  // Separated single-level section drawer state (no combined/nested dropdowns)
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [activeFeatureDrawer, setActiveFeatureDrawer] = useState<'goals' | 'alerts' | 'subjects' | 'more' | null>(null);
-  const [subjectsSubTab, setSubjectsSubTab] = useState<'subjects' | 'stages'>('subjects');
-  const [isMediumMenuOpen, setIsMediumMenuOpen] = useState(false);
-  const [isFontMenuOpen, setIsFontMenuOpen] = useState(false);
+  const [openSection, setOpenSection] = useState<
+    'goals' | 'alerts' | 'subjects' | 'references' | 'medium' | 'font' | null
+  >(null);
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -180,7 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
 
     onUpdateProfile(updated);
-    setActiveFeatureDrawer(null);
+    setOpenSection(null);
     showToast('Scholar profile saved ✓');
   };
 
@@ -450,7 +448,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleFontSelect = (key: FontMode) => {
     onFontChange(key);
-    setIsFontMenuOpen(false);
+    setOpenSection(null);
     const label = fontOptions.find((f) => f.key === key)?.name || key;
     showToast(`Font updated to ${label} ✓`);
   };
@@ -460,7 +458,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // ========================================================
   const handleLanguageSelect = (lang: LanguageMode) => {
     onLanguageChange(lang);
-    setIsMediumMenuOpen(false);
+    setOpenSection(null);
     showToast(`Study medium set to ${SUPPORTED_LANGUAGES.find((l) => l.code === lang)?.name} ✓`);
   };
 
@@ -479,7 +477,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [customStagesList, setCustomStagesList] = useState<StageDefinition[]>(() => {
     if (profile?.selectedStages) {
       const defaultKeys = new Set(CATALOG_STAGES_OPTIONS.map((s) => s.key));
-      return profile.selectedStages.filter((s) => !defaultKeys.has(s.key));
+      return profile.selectedStages.filter((s) => s.key !== 'oswaal_arihant' && !defaultKeys.has(s.key));
     }
     return [];
   });
@@ -710,11 +708,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* ========================================================
-          2. 1-ROW (DESKTOP) / 2-ROW (MOBILE) FEATURE BAR + DROPDOWN
+          2. SEPARATED FEATURE SECTIONS (1 LEVEL EACH, NO COMBINED DROPDOWNS)
          ======================================================== */}
       <div className="space-y-2.5">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {/* Slot 1: Profile & Goals */}
+        {/* SECTION 1: Profile & Board Goals */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'goals'
+              ? 'border-cyan-400/80 ring-1 ring-cyan-400/25'
+              : 'border-[var(--border-color)] hover:border-cyan-400/50'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -722,41 +726,122 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 triggerCompleteProfile();
                 return;
               }
-              setActiveFeatureDrawer((prev) => (prev === 'goals' ? null : 'goals'));
+              setOpenSection((prev) => (prev === 'goals' ? null : 'goals'));
             }}
-            aria-expanded={activeFeatureDrawer === 'goals'}
-            className={`px-3 py-2.5 rounded-xl bg-[var(--bg-card)] border text-left transition-colors shadow-sm flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
-              activeFeatureDrawer === 'goals'
-                ? 'border-cyan-400/80 ring-1 ring-cyan-400/30'
-                : 'border-[var(--border-color)] hover:border-cyan-400/50'
-            }`}
+            aria-expanded={openSection === 'goals'}
+            className="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
           >
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
                 <User className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="text-xs font-bold text-[var(--text-primary)] block truncate">
-                  Profile &amp; Goals
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
+                  Scholar Profile &amp; Board Goals
                 </span>
-                <span className="text-[10px] text-[var(--text-secondary)] block truncate tabular-nums">
-                  {targetPercentage}% · {dailyHourGoal}h/day
+                <span className="text-[11px] text-[var(--text-secondary)] block truncate tabular-nums">
+                  {name || 'Class 10 Scholar'} · Target {targetPercentage}% · {dailyHourGoal}h/day
                 </span>
               </div>
             </div>
             <span className="text-cyan-400 shrink-0">
-              {activeFeatureDrawer === 'goals' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              {openSection === 'goals' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </span>
           </button>
 
-          {/* Slot 2: Study Notifications & Sound */}
-          <div
-            className={`px-3 py-2.5 rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm flex items-center justify-between gap-1.5 min-w-0 ${
-              activeFeatureDrawer === 'alerts'
-                ? 'border-amber-400/80 ring-1 ring-amber-400/30'
-                : 'border-[var(--border-color)] hover:border-amber-400/50'
-            }`}
-          >
+          {openSection === 'goals' && (() => {
+            const goalsPanel = (
+              <form
+                onSubmit={handleSaveProfile}
+                className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-3 animate-in fade-in"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
+                      Scholar Name
+                    </label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Enter name..."
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
+                      Target Score (%)
+                    </label>
+                    <input
+                      type="number"
+                      min="50"
+                      max="100"
+                      value={targetPercentage}
+                      onChange={(e) => setTargetPercentage(Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
+                      1st Paper (DD/MM/YYYY)
+                    </label>
+                    <input
+                      type="text"
+                      value={firstPaperDate}
+                      onChange={(e) => setFirstPaperDate(e.target.value)}
+                      placeholder="15/02/2027"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-mono font-semibold text-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
+                      Daily Goal (Hours)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="16"
+                      value={dailyHourGoal}
+                      onChange={(e) => setDailyHourGoal(Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="py-1.5 px-4 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm whitespace-nowrap shrink-0"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Changes</span>
+                  </button>
+                </div>
+              </form>
+            );
+
+            return isGuestLocked ? (
+              <LockedFeatureOverlay
+                variant="compact"
+                featureLabel="Scholar Profile"
+                onCompleteProfile={triggerCompleteProfile}
+              >
+                {goalsPanel}
+              </LockedFeatureOverlay>
+            ) : (
+              goalsPanel
+            );
+          })()}
+        </div>
+
+        {/* SECTION 2: Study Notifications & Sound Chime */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'alerts'
+              ? 'border-amber-400/80 ring-1 ring-amber-400/25'
+              : 'border-[var(--border-color)] hover:border-amber-400/50'
+          }`}
+        >
+          <div className="px-3.5 py-3 flex items-center justify-between gap-2.5">
             <button
               type="button"
               onClick={() => {
@@ -764,253 +849,105 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   triggerCompleteProfile();
                   return;
                 }
-                setActiveFeatureDrawer((prev) => (prev === 'alerts' ? null : 'alerts'));
+                setOpenSection((prev) => (prev === 'alerts' ? null : 'alerts'));
               }}
-              aria-expanded={activeFeatureDrawer === 'alerts'}
-              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+              aria-expanded={openSection === 'alerts'}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
             >
               <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
                 {reminderEnabled ? <BellRing className="w-4 h-4 text-emerald-400" /> : <Bell className="w-4 h-4" />}
               </div>
               <div className="min-w-0 flex-1">
-                <span className="text-xs font-bold text-[var(--text-primary)] block truncate">
-                  Alerts &amp; Chime
-                </span>
-                <span className="text-[10px] text-[var(--text-secondary)] block truncate">
-                  {reminderEnabled ? 'Active' : 'Paused'} · {activeSoundName}
-                </span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (isGuestLocked) {
-                  triggerCompleteProfile();
-                  return;
-                }
-                void handleToggleReminder(!reminderEnabled);
-              }}
-              className={`w-8 h-4.5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors duration-200 shrink-0 ${
-                reminderEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'
-              }`}
-              title={reminderEnabled ? 'Turn notifications off' : 'Turn notifications on'}
-              aria-label="Toggle study notifications"
-            >
-              <div className="bg-white w-3.5 h-3.5 rounded-full shadow-sm" />
-            </button>
-          </div>
-
-          {/* Slot 3: CBSE Subjects & Study Stages */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isGuestLocked) {
-                triggerCompleteProfile();
-                return;
-              }
-              setActiveFeatureDrawer((prev) => (prev === 'subjects' ? null : 'subjects'));
-            }}
-            aria-expanded={activeFeatureDrawer === 'subjects'}
-            className={`px-3 py-2.5 rounded-xl bg-[var(--bg-card)] border text-left transition-colors shadow-sm flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
-              activeFeatureDrawer === 'subjects'
-                ? 'border-indigo-400/80 ring-1 ring-indigo-400/30'
-                : 'border-[var(--border-color)] hover:border-indigo-400/50'
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-xs font-bold text-[var(--text-primary)] block truncate">
-                  Subjects &amp; Stages
-                </span>
-                <span className="text-[10px] text-[var(--text-secondary)] block truncate tabular-nums">
-                  {enrolledSubjectIds.length} Subj · {selectedStages.length} Stages
-                </span>
-              </div>
-            </div>
-            <span className="text-indigo-400 shrink-0">
-              {activeFeatureDrawer === 'subjects' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </span>
-          </button>
-
-          {/* Slot 4: Dropdown Option for All Exceeding Features */}
-          <button
-            type="button"
-            onClick={() => setActiveFeatureDrawer((prev) => (prev === 'more' ? null : 'more'))}
-            aria-expanded={activeFeatureDrawer === 'more'}
-            className={`px-3 py-2.5 rounded-xl bg-[var(--bg-card)] border text-left transition-colors shadow-sm flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
-              activeFeatureDrawer === 'more'
-                ? 'border-emerald-400/80 ring-1 ring-emerald-400/30'
-                : 'border-[var(--border-color)] hover:border-emerald-400/50'
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-xs font-bold text-[var(--text-primary)] block truncate">
-                  More Options
-                </span>
-                <span className="text-[10px] text-[var(--text-secondary)] block truncate">
-                  Language · Fonts · Guide · App
-                </span>
-              </div>
-            </div>
-            <span className="text-emerald-400 shrink-0">
-              {activeFeatureDrawer === 'more' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </span>
-          </button>
-        </div>
-
-        {/* ========================================================
-            EXPANDED DRAWER AREA FOR SELECTED SLOT
-           ======================================================== */}
-        {activeFeatureDrawer === 'goals' && (() => {
-          const goalsPanel = (
-            <form
-              onSubmit={handleSaveProfile}
-              className="rounded-xl bg-[var(--bg-card)] border border-cyan-400/60 p-4 space-y-3 shadow-md animate-in fade-in"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-black text-[var(--text-primary)]">
-                  Scholar Profile &amp; Board Goals
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveFeatureDrawer(null)}
-                  className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                  aria-label="Close Profile & Goals"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                <div>
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
-                    Scholar Name
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Enter name..."
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
-                    Target Score (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="50"
-                    max="100"
-                    value={targetPercentage}
-                    onChange={(e) => setTargetPercentage(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
-                    1st Paper (DD/MM/YYYY)
-                  </label>
-                  <input
-                    type="text"
-                    value={firstPaperDate}
-                    onChange={(e) => setFirstPaperDate(e.target.value)}
-                    placeholder="15/02/2027"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-mono font-semibold text-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
-                    Daily Goal (Hours)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="16"
-                    value={dailyHourGoal}
-                    onChange={(e) => setDailyHourGoal(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  className="py-1.5 px-4 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm whitespace-nowrap shrink-0"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Save Changes</span>
-                </button>
-              </div>
-            </form>
-          );
-
-          return isGuestLocked ? (
-            <LockedFeatureOverlay
-              variant="compact"
-              featureLabel="Scholar Profile"
-              onCompleteProfile={triggerCompleteProfile}
-            >
-              {goalsPanel}
-            </LockedFeatureOverlay>
-          ) : (
-            goalsPanel
-          );
-        })()}
-
-        {activeFeatureDrawer === 'alerts' && (() => {
-          const alertsPanel = (
-            <div className="rounded-xl bg-[var(--bg-card)] border border-amber-400/60 p-4 space-y-3 shadow-md animate-in fade-in">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-black text-[var(--text-primary)]">
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
                   Study Notifications &amp; Sound Chime
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveFeatureDrawer(null)}
-                  className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                  aria-label="Close Notifications"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <span className="text-[11px] text-[var(--text-secondary)] block truncate">
+                  {reminderEnabled ? 'Active (5:00 AM daily)' : 'Paused'} · {activeSoundName}
+                </span>
               </div>
+            </button>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
-                <div className="flex items-center gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)]">
-                  <label className="text-[11px] font-bold text-[var(--text-secondary)] whitespace-nowrap shrink-0">
-                    Sound Chime
-                  </label>
-                  <select
-                    value={reminderSound}
-                    onChange={(e) => handleReminderSoundChange(e.target.value as MorningSoundType)}
-                    className="flex-1 min-w-0 bg-transparent text-xs font-bold text-cyan-300 cursor-pointer focus:outline-none"
-                  >
-                    {MORNING_SOUND_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id} className="bg-[var(--bg-card)] text-[var(--text-primary)]">
-                        {opt.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => playCustomMorningNotificationSound(reminderSound)}
-                    className="p-1.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 cursor-pointer shrink-0"
-                    title="Test notification sound"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                  </button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isGuestLocked) {
+                    triggerCompleteProfile();
+                    return;
+                  }
+                  void handleToggleReminder(!reminderEnabled);
+                }}
+                className={`w-9 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors duration-200 shrink-0 ${
+                  reminderEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'
+                }`}
+                title={reminderEnabled ? 'Turn notifications off' : 'Turn notifications on'}
+                aria-label="Toggle study notifications"
+              >
+                <div className="bg-white w-4 h-4 rounded-full shadow-sm" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isGuestLocked) {
+                    triggerCompleteProfile();
+                    return;
+                  }
+                  setOpenSection((prev) => (prev === 'alerts' ? null : 'alerts'));
+                }}
+                className="text-amber-400 cursor-pointer p-0.5"
+                aria-label="Expand notification sound options"
+              >
+                {openSection === 'alerts' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {openSection === 'alerts' && (() => {
+            const alertsPanel = (
+              <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-2.5 animate-in fade-in">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {MORNING_SOUND_OPTIONS.map((opt) => {
+                    const isSelected = reminderSound === opt.id;
+                    return (
+                      <div
+                        key={opt.id}
+                        className={`px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 transition-colors ${
+                          isSelected
+                            ? 'bg-amber-500/15 border-amber-400/60 text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleReminderSoundChange(opt.id)}
+                          className="flex-1 min-w-0 text-left cursor-pointer"
+                        >
+                          <span className="text-xs font-bold block truncate text-[var(--text-primary)]">
+                            {opt.name}
+                          </span>
+                          <span className="text-[10px] text-[var(--text-muted)] block truncate">
+                            {opt.description}
+                          </span>
+                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => playCustomMorningNotificationSound(opt.id)}
+                            className="p-1.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 cursor-pointer"
+                            title={`Test ${opt.name}`}
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-amber-400" />}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)]">
+                <div className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)] flex-wrap">
                   <span className="text-[11px] text-[var(--text-secondary)]">
-                    Daily targets at 5:00 AM
+                    Daily study plan alert triggered at 5:00 AM
                   </span>
                   <button
                     type="button"
@@ -1021,729 +958,763 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </button>
                 </div>
               </div>
+            );
+
+            return isGuestLocked ? (
+              <LockedFeatureOverlay
+                variant="compact"
+                featureLabel="Notifications"
+                onCompleteProfile={triggerCompleteProfile}
+              >
+                {alertsPanel}
+              </LockedFeatureOverlay>
+            ) : (
+              alertsPanel
+            );
+          })()}
+        </div>
+
+        {/* SECTION 3: CBSE Subjects (Separate) */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'subjects'
+              ? 'border-indigo-400/80 ring-1 ring-indigo-400/25'
+              : 'border-[var(--border-color)] hover:border-indigo-400/50'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (isGuestLocked) {
+                triggerCompleteProfile();
+                return;
+              }
+              setOpenSection((prev) => (prev === 'subjects' ? null : 'subjects'));
+            }}
+            aria-expanded={openSection === 'subjects'}
+            className="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
+                  CBSE Subjects ({enrolledSubjectIds.length}/{CLASS_10_SUBJECTS.length})
+                </span>
+                <span className="text-[11px] text-[var(--text-secondary)] block truncate tabular-nums">
+                  {totalActiveChapters} Active Exam Chapters across enrolled subjects
+                </span>
+              </div>
             </div>
-          );
+            <span className="text-indigo-400 shrink-0">
+              {openSection === 'subjects' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </span>
+          </button>
 
-          return isGuestLocked ? (
-            <LockedFeatureOverlay
-              variant="compact"
-              featureLabel="Notifications"
-              onCompleteProfile={triggerCompleteProfile}
-            >
-              {alertsPanel}
-            </LockedFeatureOverlay>
-          ) : (
-            alertsPanel
-          );
-        })()}
+          {openSection === 'subjects' && (() => {
+            const subjectsPanel = (
+              <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-2.5 animate-in fade-in">
+                <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleSelectCoreSubjects}
+                      className="text-[10px] font-bold text-indigo-300 hover:text-indigo-200 bg-indigo-500/15 px-2 py-1 rounded-md border border-indigo-500/30 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      5 Core
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSelectAllSubjects}
+                      className="text-[10px] font-bold text-cyan-300 hover:text-cyan-200 bg-cyan-500/15 px-2 py-1 rounded-md border border-cyan-500/30 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      All {CLASS_10_SUBJECTS.length}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      {totalActiveChapters} Exam Chapters
+                    </span>
+                    <a
+                      href={getWebSyllabusSearchUrl(settingsSubjectSearch)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] font-bold text-cyan-300 bg-cyan-500/15 hover:bg-cyan-500/25 px-2 py-1 rounded-md border border-cyan-500/30 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Web Syllabus</span>
+                    </a>
+                  </div>
+                </div>
 
-        {activeFeatureDrawer === 'subjects' && (() => {
-          const subjectsPanel = (
-            <div className="rounded-xl bg-[var(--bg-card)] border border-indigo-400/60 p-4 space-y-3 shadow-md animate-in fade-in">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+                {/* Active Enrolled Subjects Compact Chips */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {enrolledSubjects.map((sub) => {
+                    const chCount = (profile.examSyllabus[sub.id] || []).length;
+                    return (
+                      <div
+                        key={sub.id}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/35 text-[11px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSubjectClick(sub)}
+                          className="flex items-center gap-1 font-bold text-[var(--text-primary)] hover:text-rose-300 cursor-pointer"
+                          title={`Click to turn OFF ${sub.name}`}
+                        >
+                          <CheckSquare className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <span>{getLocalizedSubjectName(sub.id, sub.name, currentLanguage)}</span>
+                          <span className="text-[10px] text-emerald-400 font-mono tabular-nums">({chCount})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            setModalChapterSearch('');
+                            handleEditChaptersOnly(e, sub);
+                          }}
+                          className="text-[10px] px-1 rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 font-bold cursor-pointer"
+                          title={`Edit exam chapters for ${sub.name}`}
+                        >
+                          ✏️
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Search + Google Search PDFs */}
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-2.5 top-2 pointer-events-none" />
+                    <AutoGrowPromptInput
+                      value={settingsSubjectSearch}
+                      onValueChange={setSettingsSubjectSearch}
+                      placeholder={`Search ${CLASS_10_SUBJECTS.length} subjects or code (086, 041)...`}
+                      maxHeightPx={80}
+                      ariaLabel="Search CBSE subjects"
+                      className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
+                    />
+                    {settingsSubjectSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setSettingsSubjectSearch('')}
+                        className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setSubjectsSubTab('subjects')}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                      subjectsSubTab === 'subjects'
-                        ? 'bg-indigo-500 text-white shadow-sm'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
+                    onClick={() => handleSettingsGoogleCatalogSearch('subjects', settingsSubjectSearch)}
+                    disabled={catalogSearchLoading}
+                    className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
-                    CBSE Subjects ({enrolledSubjectIds.length}/{CLASS_10_SUBJECTS.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubjectsSubTab('stages')}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                      subjectsSubTab === 'stages'
-                        ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    Study References ({selectedStages.length})
+                    <Globe className="w-3 h-3" />
+                    <span>{catalogSearchLoading ? '...' : 'PDFs'}</span>
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveFeatureDrawer(null)}
-                  className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                  aria-label="Close Subjects & Stages"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {subjectsSubTab === 'subjects' ? (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleSelectCoreSubjects}
-                        className="text-[10px] font-bold text-indigo-300 hover:text-indigo-200 bg-indigo-500/15 px-2 py-1 rounded-md border border-indigo-500/30 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        5 Core
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSelectAllSubjects}
-                        className="text-[10px] font-bold text-cyan-300 hover:text-cyan-200 bg-cyan-500/15 px-2 py-1 rounded-md border border-cyan-500/30 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        All {CLASS_10_SUBJECTS.length}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                        {totalActiveChapters} Exam Chapters
-                      </span>
-                      <a
-                        href={getWebSyllabusSearchUrl(settingsSubjectSearch)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] font-bold text-cyan-300 bg-cyan-500/15 hover:bg-cyan-500/25 px-2 py-1 rounded-md border border-cyan-500/30 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span>Web Syllabus</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Active Enrolled Subjects Compact Chips */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {enrolledSubjects.map((sub) => {
-                      const chCount = (profile.examSyllabus[sub.id] || []).length;
-                      return (
-                        <div
-                          key={sub.id}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/35 text-[11px]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSubjectClick(sub)}
-                            className="flex items-center gap-1 font-bold text-[var(--text-primary)] hover:text-rose-300 cursor-pointer"
-                            title={`Click to turn OFF ${sub.name}`}
-                          >
-                            <CheckSquare className="w-3 h-3 text-emerald-400 shrink-0" />
-                            <span>{getLocalizedSubjectName(sub.id, sub.name, currentLanguage)}</span>
-                            <span className="text-[10px] text-emerald-400 font-mono tabular-nums">({chCount})</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              setModalChapterSearch('');
-                              handleEditChaptersOnly(e, sub);
-                            }}
-                            className="text-[10px] px-1 rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 font-bold cursor-pointer"
-                            title={`Edit exam chapters for ${sub.name}`}
-                          >
-                            ✏️
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Search + Google Search PDFs */}
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative flex-1 min-w-0">
-                      <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-2.5 top-2 pointer-events-none" />
-                      <AutoGrowPromptInput
-                        value={settingsSubjectSearch}
-                        onValueChange={setSettingsSubjectSearch}
-                        placeholder={`Search ${CLASS_10_SUBJECTS.length} subjects or code (086, 041)...`}
-                        maxHeightPx={80}
-                        ariaLabel="Search CBSE subjects"
-                        className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
-                      />
-                      {settingsSubjectSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setSettingsSubjectSearch('')}
-                          className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
+                {/* Stream Tabs */}
+                <div className="flex items-center gap-1 flex-wrap">
+                  {([
+                    { id: 'all', label: `All (${CLASS_10_SUBJECTS.length})` },
+                    { id: 'core', label: 'Core' },
+                    { id: 'language', label: 'Languages' },
+                    { id: 'elective', label: 'Electives' },
+                    { id: 'skill', label: 'Skill' },
+                  ] as const).map((tab) => (
                     <button
+                      key={tab.id}
                       type="button"
-                      onClick={() => handleSettingsGoogleCatalogSearch('subjects', settingsSubjectSearch)}
-                      disabled={catalogSearchLoading}
-                      className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      onClick={() => setSubjectStreamTab(tab.id)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer border whitespace-nowrap ${
+                        subjectStreamTab === tab.id
+                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
                     >
-                      <Globe className="w-3 h-3" />
-                      <span>{catalogSearchLoading ? '...' : 'PDFs'}</span>
+                      {tab.label}
                     </button>
-                  </div>
+                  ))}
+                </div>
 
-                  {/* Stream Tabs */}
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {([
-                      { id: 'all', label: `All (${CLASS_10_SUBJECTS.length})` },
-                      { id: 'core', label: 'Core' },
-                      { id: 'language', label: 'Languages' },
-                      { id: 'elective', label: 'Electives' },
-                      { id: 'skill', label: 'Skill' },
-                    ] as const).map((tab) => (
+                {catalogSearchPanel?.section === 'subjects' && (
+                  <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-cyan-500/30 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-cyan-400 text-[10px]">Verified Syllabus PDFs</span>
                       <button
-                        key={tab.id}
                         type="button"
-                        onClick={() => setSubjectStreamTab(tab.id)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer border whitespace-nowrap ${
-                          subjectStreamTab === tab.id
-                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
+                        onClick={() => setCatalogSearchPanel(null)}
+                        className="text-[10px] text-[var(--text-muted)] cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <p className="text-[var(--text-secondary)]">{catalogSearchPanel.summary}</p>
+                    {catalogSearchPanel.pdfLinks.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {catalogSearchPanel.pdfLinks.slice(0, 4).map((lnk, idx) => (
+                          <a
+                            key={idx}
+                            href={lnk.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 border bg-cyan-500/10 text-cyan-300 border-cyan-500/30"
+                          >
+                            <span className="truncate max-w-[180px]">{lnk.title}</span>
+                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Scrollable Subjects List */}
+                <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                  {CLASS_10_SUBJECTS.filter((sub) => {
+                    const codeNum = Number(sub.code);
+                    const isSkill = codeNum >= 400;
+                    const isElective = [
+                      'computer_applications',
+                      'home_science',
+                      'painting',
+                      'elements_business_154',
+                      'book_keeping_254',
+                      'carnatic_music_031',
+                      'hindustani_music_034',
+                      'ncc_076',
+                    ].includes(sub.id);
+                    const isCore = ['science', 'maths', 'maths_basic', 'sst', 'english'].includes(sub.id);
+                    if (subjectStreamTab === 'core' && !isCore) return false;
+                    if (subjectStreamTab === 'skill' && !isSkill) return false;
+                    if (subjectStreamTab === 'elective' && !isElective) return false;
+                    if (subjectStreamTab === 'language' && (isCore || isSkill || isElective)) return false;
+
+                    if (!settingsSubjectSearch.trim()) return true;
+                    const q = settingsSubjectSearch.toLowerCase();
+                    return (
+                      sub.name.toLowerCase().includes(q) ||
+                      sub.code.toLowerCase().includes(q) ||
+                      sub.description.toLowerCase().includes(q) ||
+                      sub.groups.some((g) => g.chapters.some((c) => c.name.toLowerCase().includes(q)))
+                    );
+                  }).map((sub) => {
+                    const isEnrolled = enrolledSubjectIds.includes(sub.id);
+                    const selectedChaptersCount = (profile.examSyllabus[sub.id] || []).length;
+                    const totalCh = sub.groups.reduce((acc, g) => acc + g.chapters.length, 0);
+
+                    return (
+                      <div
+                        key={sub.id}
+                        onClick={() => {
+                          setModalChapterSearch('');
+                          handleSubjectClick(sub);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          isEnrolled
+                            ? 'bg-emerald-500/10 border-emerald-500/45 text-[var(--text-primary)]'
                             : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {catalogSearchPanel?.section === 'subjects' && (
-                    <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-cyan-500/30 space-y-1.5 text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-cyan-400 text-[10px]">Verified Syllabus PDFs</span>
-                        <button
-                          type="button"
-                          onClick={() => setCatalogSearchPanel(null)}
-                          className="text-[10px] text-[var(--text-muted)] cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <p className="text-[var(--text-secondary)]">{catalogSearchPanel.summary}</p>
-                      {catalogSearchPanel.pdfLinks.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {catalogSearchPanel.pdfLinks.slice(0, 4).map((lnk, idx) => (
-                            <a
-                              key={idx}
-                              href={lnk.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 border bg-cyan-500/10 text-cyan-300 border-cyan-500/30"
-                            >
-                              <span className="truncate max-w-[180px]">{lnk.title}</span>
-                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                            </a>
-                          ))}
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          {isEnrolled ? (
+                            <CheckSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Square className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <span className="text-xs font-bold block truncate">
+                              {getLocalizedSubjectName(sub.id, sub.name, currentLanguage)}{' '}
+                              <span className="text-[10px] font-mono opacity-75">({sub.code})</span>
+                            </span>
+                            <span className="text-[10px] text-[var(--text-muted)] block tabular-nums">
+                              {isEnrolled ? `${selectedChaptersCount}/${totalCh} Ch Active` : `${totalCh} Ch`}
+                            </span>
+                          </div>
                         </div>
-                      )}
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isEnrolled ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                setModalChapterSearch('');
+                                handleEditChaptersOnly(e, sub);
+                              }}
+                              className="text-[10px] font-bold text-cyan-300 bg-cyan-500/15 hover:bg-cyan-500/25 px-1.5 py-0.5 rounded border border-cyan-500/30 cursor-pointer whitespace-nowrap"
+                            >
+                              Edit Ch
+                            </button>
+                          ) : (
+                            <span className="text-[10px] font-bold text-cyan-400 whitespace-nowrap">+ Select</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+
+            return isGuestLocked ? (
+              <LockedFeatureOverlay
+                variant="compact"
+                featureLabel="CBSE Subjects"
+                onCompleteProfile={triggerCompleteProfile}
+              >
+                {subjectsPanel}
+              </LockedFeatureOverlay>
+            ) : (
+              subjectsPanel
+            );
+          })()}
+        </div>
+
+        {/* SECTION 4: Study References / Completion Stages (Separate) */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'references'
+              ? 'border-emerald-400/80 ring-1 ring-emerald-400/25'
+              : 'border-[var(--border-color)] hover:border-emerald-400/50'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (isGuestLocked) {
+                triggerCompleteProfile();
+                return;
+              }
+              setOpenSection((prev) => (prev === 'references' ? null : 'references'));
+            }}
+            aria-expanded={openSection === 'references'}
+            className="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                <Bookmark className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
+                  Study References ({selectedStages.length} Selected)
+                </span>
+                <span className="text-[11px] text-[var(--text-secondary)] block truncate">
+                  {selectedStages.map((s) => s.shortLabel).join(' · ')}
+                </span>
+              </div>
+            </div>
+            <span className="text-emerald-400 shrink-0">
+              {openSection === 'references' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </span>
+          </button>
+
+          {openSection === 'references' && (() => {
+            const referencesPanel = (
+              <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-2.5 animate-in fade-in">
+                {/* Search & Add Custom Trigger */}
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-2.5 top-2 pointer-events-none" />
+                    <AutoGrowPromptInput
+                      value={stagesSearchQuery}
+                      onValueChange={setStagesSearchQuery}
+                      placeholder="Search NCERT, Reference Books, PYQ..."
+                      maxHeightPx={80}
+                      ariaLabel="Search study references"
+                      className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
+                    />
+                    {stagesSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setStagesSearchQuery('')}
+                        className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddCustomStageOpen((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Custom</span>
+                  </button>
+                </div>
+
+                {/* Custom Reference Form */}
+                {isAddCustomStageOpen && (
+                  <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-cyan-400/50 space-y-2 animate-in fade-in">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-cyan-300">Add Custom Reference</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddCustomStageOpen(false)}
+                        className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                  )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <AutoGrowPromptInput
+                        value={customStageName}
+                        onValueChange={setCustomStageName}
+                        placeholder="Full name (e.g. Topper Notes)"
+                        maxHeightPx={72}
+                        ariaLabel="Custom reference name"
+                        className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
+                      />
+                      <AutoGrowPromptInput
+                        value={customStageShortLabel}
+                        onValueChange={setCustomStageShortLabel}
+                        placeholder="Short badge (e.g. Notes)"
+                        maxHeightPx={72}
+                        ariaLabel="Custom reference short badge"
+                        className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1 flex-wrap max-h-16 overflow-y-auto p-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)]">
+                      {STAGE_EMOJI_OPTIONS.map((emo) => (
+                        <button
+                          key={emo}
+                          type="button"
+                          onClick={() => setCustomStageEmoji(emo)}
+                          className={`w-6 h-6 rounded text-sm flex items-center justify-center cursor-pointer ${
+                            customStageEmoji === emo ? 'bg-cyan-500/25 border border-cyan-400' : 'hover:bg-[var(--bg-elevated)]'
+                          }`}
+                        >
+                          {emo}
+                        </button>
+                      ))}
+                    </div>
+                    <AutoGrowPromptInput
+                      value={customStageDesc}
+                      onValueChange={setCustomStageDesc}
+                      placeholder="Brief description (optional)..."
+                      maxHeightPx={72}
+                      ariaLabel="Brief description"
+                      className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
+                    />
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleAddCustomStage}
+                        className="px-3 py-1 rounded-md bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer"
+                      >
+                        Add Reference
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-                  {/* Scrollable Subjects List */}
-                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
-                    {CLASS_10_SUBJECTS.filter((sub) => {
-                      const codeNum = Number(sub.code);
-                      const isSkill = codeNum >= 400;
-                      const isElective = [
-                        'computer_applications',
-                        'home_science',
-                        'painting',
-                        'elements_business_154',
-                        'book_keeping_254',
-                        'carnatic_music_031',
-                        'hindustani_music_034',
-                        'ncc_076',
-                      ].includes(sub.id);
-                      const isCore = ['science', 'maths', 'maths_basic', 'sst', 'english'].includes(sub.id);
-                      if (subjectStreamTab === 'core' && !isCore) return false;
-                      if (subjectStreamTab === 'skill' && !isSkill) return false;
-                      if (subjectStreamTab === 'elective' && !isElective) return false;
-                      if (subjectStreamTab === 'language' && (isCore || isSkill || isElective)) return false;
-
-                      if (!settingsSubjectSearch.trim()) return true;
-                      const q = settingsSubjectSearch.toLowerCase();
+                {/* Scrollable References List */}
+                <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                  {[...CATALOG_STAGES_OPTIONS, ...customStagesList]
+                    .filter((st, index, self) => {
+                      if (self.findIndex((s) => s.key === st.key) !== index) return false;
+                      if (!stagesSearchQuery.trim()) return true;
+                      const q = stagesSearchQuery.toLowerCase();
                       return (
-                        sub.name.toLowerCase().includes(q) ||
-                        sub.code.toLowerCase().includes(q) ||
-                        sub.description.toLowerCase().includes(q) ||
-                        sub.groups.some((g) => g.chapters.some((c) => c.name.toLowerCase().includes(q)))
+                        st.label.toLowerCase().includes(q) ||
+                        st.shortLabel.toLowerCase().includes(q) ||
+                        (st.description && st.description.toLowerCase().includes(q))
                       );
-                    }).map((sub) => {
-                      const isEnrolled = enrolledSubjectIds.includes(sub.id);
-                      const selectedChaptersCount = (profile.examSyllabus[sub.id] || []).length;
-                      const totalCh = sub.groups.reduce((acc, g) => acc + g.chapters.length, 0);
+                    })
+                    .map((st) => {
+                      const isSelected = selectedStages.some((s) => s.key === st.key);
+                      const isCompulsory = st.isCompulsory || st.key === 'ncert';
 
                       return (
                         <div
-                          key={sub.id}
-                          onClick={() => {
-                            setModalChapterSearch('');
-                            handleSubjectClick(sub);
-                          }}
-                          className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                            isEnrolled
-                              ? 'bg-emerald-500/10 border-emerald-500/45 text-[var(--text-primary)]'
+                          key={st.key}
+                          onClick={() => handleToggleStage(st)}
+                          className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isCompulsory
+                              ? 'bg-emerald-500/10 border-emerald-500/45 text-[var(--text-primary)] cursor-default'
+                              : isSelected
+                              ? 'bg-cyan-500/10 border-cyan-400/50 text-[var(--text-primary)]'
                               : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            {isEnrolled ? (
-                              <CheckSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            ) : (
-                              <Square className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                            )}
+                            <span className="text-sm shrink-0">{st.emoji || '📖'}</span>
                             <div className="min-w-0 flex-1">
-                              <span className="text-xs font-bold block truncate">
-                                {getLocalizedSubjectName(sub.id, sub.name, currentLanguage)}{' '}
-                                <span className="text-[10px] font-mono opacity-75">({sub.code})</span>
+                              <span className="font-bold text-xs text-[var(--text-primary)] block truncate">
+                                {st.label}{' '}
+                                <span className="text-[10px] font-mono text-[var(--text-muted)]">({st.shortLabel})</span>
                               </span>
-                              <span className="text-[10px] text-[var(--text-muted)] block tabular-nums">
-                                {isEnrolled ? `${selectedChaptersCount}/${totalCh} Ch Active` : `${totalCh} Ch`}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            {isEnrolled ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  setModalChapterSearch('');
-                                  handleEditChaptersOnly(e, sub);
-                                }}
-                                className="text-[10px] font-bold text-cyan-300 bg-cyan-500/15 hover:bg-cyan-500/25 px-1.5 py-0.5 rounded border border-cyan-500/30 cursor-pointer whitespace-nowrap"
-                              >
-                                Edit Ch
-                              </button>
-                            ) : (
-                              <span className="text-[10px] font-bold text-cyan-400 whitespace-nowrap">+ Select</span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {/* Search & Add Custom Trigger */}
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative flex-1 min-w-0">
-                      <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-2.5 top-2 pointer-events-none" />
-                      <AutoGrowPromptInput
-                        value={stagesSearchQuery}
-                        onValueChange={setStagesSearchQuery}
-                        placeholder="Search NCERT, PYQ, Exemplar..."
-                        maxHeightPx={80}
-                        ariaLabel="Search study references"
-                        className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
-                      />
-                      {stagesSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setStagesSearchQuery('')}
-                          className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddCustomStageOpen((v) => !v)}
-                      className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Custom</span>
-                    </button>
-                  </div>
-
-                  {/* Custom Reference Form */}
-                  {isAddCustomStageOpen && (
-                    <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-cyan-400/50 space-y-2 animate-in fade-in">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-cyan-300">Add Custom Reference</span>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddCustomStageOpen(false)}
-                          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <AutoGrowPromptInput
-                          value={customStageName}
-                          onValueChange={setCustomStageName}
-                          placeholder="Full name (e.g. Topper Notes)"
-                          maxHeightPx={72}
-                          ariaLabel="Custom reference name"
-                          className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
-                        />
-                        <AutoGrowPromptInput
-                          value={customStageShortLabel}
-                          onValueChange={setCustomStageShortLabel}
-                          placeholder="Short badge (e.g. Notes)"
-                          maxHeightPx={72}
-                          ariaLabel="Custom reference short badge"
-                          className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
-                        />
-                      </div>
-                      <div className="flex items-center gap-1 flex-wrap max-h-16 overflow-y-auto p-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)]">
-                        {STAGE_EMOJI_OPTIONS.map((emo) => (
-                          <button
-                            key={emo}
-                            type="button"
-                            onClick={() => setCustomStageEmoji(emo)}
-                            className={`w-6 h-6 rounded text-sm flex items-center justify-center cursor-pointer ${
-                              customStageEmoji === emo ? 'bg-cyan-500/25 border border-cyan-400' : 'hover:bg-[var(--bg-elevated)]'
-                            }`}
-                          >
-                            {emo}
-                          </button>
-                        ))}
-                      </div>
-                      <AutoGrowPromptInput
-                        value={customStageDesc}
-                        onValueChange={setCustomStageDesc}
-                        placeholder="Brief description (optional)..."
-                        maxHeightPx={72}
-                        ariaLabel="Brief description"
-                        className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
-                      />
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={handleAddCustomStage}
-                          className="px-3 py-1 rounded-md bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer"
-                        >
-                          Add Reference
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Scrollable References List */}
-                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
-                    {[...CATALOG_STAGES_OPTIONS, ...customStagesList]
-                      .filter((st, index, self) => {
-                        if (self.findIndex((s) => s.key === st.key) !== index) return false;
-                        if (!stagesSearchQuery.trim()) return true;
-                        const q = stagesSearchQuery.toLowerCase();
-                        return (
-                          st.label.toLowerCase().includes(q) ||
-                          st.shortLabel.toLowerCase().includes(q) ||
-                          (st.description && st.description.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((st) => {
-                        const isSelected = selectedStages.some((s) => s.key === st.key);
-                        const isCompulsory = st.isCompulsory || st.key === 'ncert';
-
-                        return (
-                          <div
-                            key={st.key}
-                            onClick={() => handleToggleStage(st)}
-                            className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                              isCompulsory
-                                ? 'bg-emerald-500/10 border-emerald-500/45 text-[var(--text-primary)] cursor-default'
-                                : isSelected
-                                ? 'bg-cyan-500/10 border-cyan-400/50 text-[var(--text-primary)]'
-                                : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              <span className="text-sm shrink-0">{st.emoji || '📖'}</span>
-                              <div className="min-w-0 flex-1">
-                                <span className="font-bold text-xs text-[var(--text-primary)] block truncate">
-                                  {st.label}{' '}
-                                  <span className="text-[10px] font-mono text-[var(--text-muted)]">({st.shortLabel})</span>
-                                </span>
-                                {st.description && (
-                                  <div className="text-[10px] text-[var(--text-muted)]">
-                                    <ExpandableText text={st.description} maxChars={64} />
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="shrink-0 flex items-center">
-                              {isCompulsory ? (
-                                <span className="text-[10px] font-bold text-emerald-400">Required</span>
-                              ) : isSelected ? (
-                                <CheckSquare className="w-3.5 h-3.5 text-cyan-400" />
-                              ) : (
-                                <Square className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                              {st.description && (
+                                <div className="text-[10px] text-[var(--text-muted)]">
+                                  <ExpandableText text={st.description} maxChars={64} />
+                                </div>
                               )}
                             </div>
                           </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
 
-          return isGuestLocked ? (
-            <LockedFeatureOverlay
-              variant="compact"
-              featureLabel="Subjects & Study Stages"
-              onCompleteProfile={triggerCompleteProfile}
-            >
-              {subjectsPanel}
-            </LockedFeatureOverlay>
-          ) : (
-            subjectsPanel
-          );
-        })()}
-
-        {/* DROPDOWN PANEL FOR EXCEEDING FEATURES: Language, Fonts, Guide, YouTube, Offline App & Session */}
-        {activeFeatureDrawer === 'more' && (
-          <div className="rounded-xl bg-[var(--bg-card)] border border-emerald-400/60 p-4 space-y-3 shadow-md animate-in fade-in">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs sm:text-sm font-black text-[var(--text-primary)]">
-                Additional Preferences &amp; Tools
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveFeatureDrawer(null)}
-                className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                aria-label="Close More Options"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start">
-              {/* Study Medium (Textbook Language) */}
-              <div
-                className={`rounded-xl bg-[var(--bg-elevated)] border transition-colors ${
-                  isMediumMenuOpen ? 'border-cyan-400/70' : 'border-[var(--border-color)] hover:border-cyan-400/50'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsMediumMenuOpen((v) => !v)}
-                  aria-expanded={isMediumMenuOpen}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0">
-                      <Globe className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
-                        Study Medium (Textbook Language)
-                      </span>
-                      <span className="text-[11px] text-[var(--text-secondary)] block truncate tabular-nums">
-                        {activeLanguageObj.flag} {activeLanguageObj.name} · {SUPPORTED_LANGUAGES.length} Languages
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-sky-400 shrink-0">
-                    {isMediumMenuOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </span>
-                </button>
-
-                {isMediumMenuOpen && (
-                  <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--border-color)] space-y-2 animate-in fade-in">
-                    <div className="flex items-center gap-1.5">
-                      <div className="relative flex-1 min-w-0">
-                        <Search className="w-3.5 h-3.5 text-sky-400 absolute left-2.5 top-2 pointer-events-none" />
-                        <AutoGrowPromptInput
-                          value={settingsMediumSearch}
-                          onValueChange={setSettingsMediumSearch}
-                          placeholder="Filter language..."
-                          maxHeightPx={80}
-                          ariaLabel="Filter study medium language"
-                          className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] focus:border-cyan-400 text-xs text-[var(--text-primary)] focus:outline-none"
-                        />
-                        {settingsMediumSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setSettingsMediumSearch('')}
-                            className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleSettingsGoogleCatalogSearch('languages')}
-                        disabled={catalogSearchLoading}
-                        className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 font-bold text-[11px] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-                      >
-                        {catalogSearchLoading ? '...' : 'Verify'}
-                      </button>
-                    </div>
-
-                    {catalogSearchPanel?.section === 'languages' && (
-                      <div className="p-2 rounded-lg bg-[var(--bg-card)] border border-cyan-500/30 space-y-1 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-cyan-400 text-[10px]">Verified Textbook Mediums</span>
-                          <button
-                            type="button"
-                            onClick={() => setCatalogSearchPanel(null)}
-                            className="text-[10px] text-[var(--text-muted)] cursor-pointer"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                        <p className="text-[var(--text-secondary)]">{catalogSearchPanel.summary}</p>
-                      </div>
-                    )}
-
-                    <div className="max-h-52 overflow-y-auto space-y-1 pr-1">
-                      {SUPPORTED_LANGUAGES.filter((lang) => {
-                        if (!settingsMediumSearch.trim()) return true;
-                        const q = settingsMediumSearch.toLowerCase();
-                        return (
-                          lang.name.toLowerCase().includes(q) ||
-                          lang.nativeName.toLowerCase().includes(q) ||
-                          lang.code.toLowerCase().includes(q)
-                        );
-                      }).map((lang) => {
-                        const isSelected = currentLanguage === lang.code;
-                        return (
-                          <button
-                            key={lang.code}
-                            type="button"
-                            onClick={() => handleLanguageSelect(lang.code as LanguageMode)}
-                            className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                              isSelected
-                                ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-400/40'
-                                : 'bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-cyan-400/30 border border-transparent'
-                            }`}
-                          >
-                            <span className="truncate">
-                              {lang.flag} {lang.name}{' '}
-                              <span className="text-[10px] text-[var(--text-muted)]">({lang.nativeName})</span>
-                            </span>
-                            {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Font Style & Typography */}
-              <div
-                className={`rounded-xl bg-[var(--bg-elevated)] border transition-colors ${
-                  isFontMenuOpen ? 'border-[var(--accent-primary)]/70' : 'border-[var(--border-color)] hover:border-[var(--accent-primary)]/50'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsFontMenuOpen((v) => !v)}
-                  aria-expanded={isFontMenuOpen}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div
-                      style={{ fontFamily: activeFontObj.fontFamily }}
-                      className="w-8 h-8 rounded-lg bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/30 text-[var(--accent-primary)] flex items-center justify-center font-bold text-xs shrink-0"
-                    >
-                      Aa
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
-                        Font Style &amp; Typography
-                      </span>
-                      <span
-                        style={{ fontFamily: activeFontObj.fontFamily }}
-                        className="text-[11px] text-[var(--text-secondary)] block truncate"
-                      >
-                        {activeFontObj.name} · {activeFontObj.tag}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[var(--accent-primary)] shrink-0">
-                    {isFontMenuOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </span>
-                </button>
-
-                {isFontMenuOpen && (
-                  <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--border-color)] space-y-1 max-h-56 overflow-y-auto animate-in fade-in">
-                    {fontOptions.map((font) => {
-                      const isSelected = currentFont === font.key;
-                      return (
-                        <button
-                          key={font.key}
-                          type="button"
-                          onClick={() => handleFontSelect(font.key)}
-                          className={`w-full px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                            isSelected
-                              ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-bold border border-[var(--accent-primary)]/40'
-                              : 'bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/30 border border-transparent'
-                          }`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <span style={{ fontFamily: font.fontFamily }} className="text-xs block truncate">
-                              {font.name}
-                            </span>
-                            <span className="text-[10px] text-[var(--text-muted)] block truncate">
-                              {font.tag} · {font.sample}
-                            </span>
+                          <div className="shrink-0 flex items-center">
+                            {isCompulsory ? (
+                              <span className="text-[10px] font-bold text-emerald-400">Required</span>
+                            ) : isSelected ? (
+                              <CheckSquare className="w-3.5 h-3.5 text-cyan-400" />
+                            ) : (
+                              <Square className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                            )}
                           </div>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
-                        </button>
+                        </div>
                       );
                     })}
-                  </div>
-                )}
+                </div>
               </div>
-            </div>
+            );
 
-            {/* Utility Row Inside More Options Dropdown */}
-            <div className={`grid grid-cols-1 gap-2.5 items-stretch ${onOpenVideoTour ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-              {onOpenVideoTour && (
-                <button
-                  type="button"
-                  onClick={onOpenVideoTour}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0">
-                      <Film className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        Master Guide Video &amp; Handbook
-                      </p>
-                      <p className="text-[10px] text-[var(--text-muted)] truncate">
-                        Watch interactive 02:40 walkthrough
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Watch</span>
-                </button>
-              )}
+            return isGuestLocked ? (
+              <LockedFeatureOverlay
+                variant="compact"
+                featureLabel="Study References"
+                onCompleteProfile={triggerCompleteProfile}
+              >
+                {referencesPanel}
+              </LockedFeatureOverlay>
+            ) : (
+              referencesPanel
+            );
+          })()}
+        </div>
 
-              <YouTubeChannelButton variant="card" />
-
-              <PWAInstallButton variant="card" />
-            </div>
-
-            {/* Compact Academic Session Strip */}
-            <div className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-between flex-wrap gap-2 text-[11px]">
-              <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                <Calendar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                  CBSE Academic Session {getDynamicAcademicYear()}
+        {/* SECTION 5: Study Medium (Textbook Language) — Direct Top-Level Feature */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'medium'
+              ? 'border-sky-400/80 ring-1 ring-sky-400/25'
+              : 'border-[var(--border-color)] hover:border-sky-400/50'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setOpenSection((prev) => (prev === 'medium' ? null : 'medium'))}
+            aria-expanded={openSection === 'medium'}
+            className="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0">
+                <Globe className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
+                  Study Medium (Textbook Language)
+                </span>
+                <span className="text-[11px] text-[var(--text-secondary)] block truncate tabular-nums">
+                  {activeLanguageObj.flag} {activeLanguageObj.name} · {SUPPORTED_LANGUAGES.length} Languages
                 </span>
               </div>
-              {onSimulateAutoReset && (
+            </div>
+            <span className="text-sky-400 shrink-0">
+              {openSection === 'medium' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </span>
+          </button>
+
+          {openSection === 'medium' && (
+            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-2 animate-in fade-in">
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-sky-400 absolute left-2.5 top-2 pointer-events-none" />
+                  <AutoGrowPromptInput
+                    value={settingsMediumSearch}
+                    onValueChange={setSettingsMediumSearch}
+                    placeholder="Filter language..."
+                    maxHeightPx={80}
+                    ariaLabel="Filter study medium language"
+                    className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs text-[var(--text-primary)] focus:outline-none"
+                  />
+                  {settingsMediumSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsMediumSearch('')}
+                      className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
-                  onClick={onSimulateAutoReset}
-                  className="text-[11px] font-semibold text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
+                  onClick={() => handleSettingsGoogleCatalogSearch('languages')}
+                  disabled={catalogSearchLoading}
+                  className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 font-bold text-[11px] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
-                  Test Rollover (+5 Days)
+                  {catalogSearchLoading ? '...' : 'Verify'}
                 </button>
+              </div>
+
+              {catalogSearchPanel?.section === 'languages' && (
+                <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-cyan-500/30 space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-cyan-400 text-[10px]">Verified Textbook Mediums</span>
+                    <button
+                      type="button"
+                      onClick={() => setCatalogSearchPanel(null)}
+                      className="text-[10px] text-[var(--text-muted)] cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <p className="text-[var(--text-secondary)]">{catalogSearchPanel.summary}</p>
+                </div>
               )}
+
+              <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                {SUPPORTED_LANGUAGES.filter((lang) => {
+                  if (!settingsMediumSearch.trim()) return true;
+                  const q = settingsMediumSearch.toLowerCase();
+                  return (
+                    lang.name.toLowerCase().includes(q) ||
+                    lang.nativeName.toLowerCase().includes(q) ||
+                    lang.code.toLowerCase().includes(q)
+                  );
+                }).map((lang) => {
+                  const isSelected = currentLanguage === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => handleLanguageSelect(lang.code as LanguageMode)}
+                      className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-400/40'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-cyan-400/30 border border-transparent'
+                      }`}
+                    >
+                      <span className="truncate">
+                        {lang.flag} {lang.name}{' '}
+                        <span className="text-[10px] text-[var(--text-muted)]">({lang.nativeName})</span>
+                      </span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          )}
+        </div>
+
+        {/* SECTION 6: Font Style & Typography — Direct Top-Level Feature */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'font'
+              ? 'border-[var(--accent-primary)]/80 ring-1 ring-[var(--accent-primary)]/25'
+              : 'border-[var(--border-color)] hover:border-[var(--accent-primary)]/50'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setOpenSection((prev) => (prev === 'font' ? null : 'font'))}
+            aria-expanded={openSection === 'font'}
+            className="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/30 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                <Type className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
+                  Font Style &amp; Typography
+                </span>
+                <span
+                  style={{ fontFamily: activeFontObj.fontFamily }}
+                  className="text-[11px] text-[var(--text-secondary)] block truncate"
+                >
+                  {activeFontObj.name} · {activeFontObj.tag}
+                </span>
+              </div>
+            </div>
+            <span className="text-[var(--accent-primary)] shrink-0">
+              {openSection === 'font' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </span>
+          </button>
+
+          {openSection === 'font' && (
+            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-1 max-h-56 overflow-y-auto animate-in fade-in">
+              {fontOptions.map((font) => {
+                const isSelected = currentFont === font.key;
+                return (
+                  <button
+                    key={font.key}
+                    type="button"
+                    onClick={() => handleFontSelect(font.key)}
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-bold border border-[var(--accent-primary)]/40'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/30 border border-transparent'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span style={{ fontFamily: font.fontFamily }} className="text-xs block truncate">
+                        {font.name}
+                      </span>
+                      <span className="text-[10px] text-[var(--text-muted)] block truncate">
+                        {font.tag} · {font.sample}
+                      </span>
+                    </div>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* SECTION 7: Standalone App Guide, YouTube Channel & Offline App Cards */}
+        <div className={`grid grid-cols-1 gap-2.5 items-stretch ${onOpenVideoTour ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+          {onOpenVideoTour && (
+            <button
+              type="button"
+              onClick={onOpenVideoTour}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                  <Film className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    Master Guide Video &amp; Handbook
+                  </p>
+                  <p className="text-[10px] text-[var(--text-muted)] truncate">
+                    Watch interactive 02:40 walkthrough
+                  </p>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Watch</span>
+            </button>
+          )}
+
+          <YouTubeChannelButton variant="card" />
+
+          <PWAInstallButton variant="card" />
+        </div>
+
+        {/* SECTION 8: Standalone Academic Session Strip */}
+        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-between flex-wrap gap-2 text-xs shadow-sm">
+          <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+            <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+              CBSE Academic Session {getDynamicAcademicYear()}
+            </span>
           </div>
-        )}
+          {onSimulateAutoReset && (
+            <button
+              type="button"
+              onClick={onSimulateAutoReset}
+              className="text-xs font-bold text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Test Rollover (+5 Days)
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Chapter Checkbox Picker Modal (Visible When Selecting or Editing a Subject) */}

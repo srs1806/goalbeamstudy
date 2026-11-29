@@ -26,6 +26,9 @@ import {
   Lock,
   ChevronDown,
   ChevronUp,
+  Globe,
+  Film,
+  Compass,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import confetti from 'canvas-confetti';
@@ -33,6 +36,7 @@ import { FlexCertificateModal } from './FlexCertificateModal';
 import { LiveTypingShowcase } from './LiveTypingShowcase';
 import { getT } from '../utils/translations';
 import { ExpandableText } from './ui/ResponsiveTextControls';
+import { IconFrame } from './ui/IconFrame';
 
 const EXTRAS_STORAGE_KEY = 'goalbeam_dash_extras_open';
 
@@ -118,7 +122,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         particleCount: 110,
         spread: 80,
         origin: { y: 0.5 },
-        colors: ['#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1'],
+        colors: ['#38bdf8', '#22c55e', '#eab308', '#f43f5e', '#a78bfa'],
       });
     } catch {}
 
@@ -136,31 +140,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
     dailyTotalStageGoal,
   } = getOverallStats(profile);
 
-  // Dynamic visual modes and color gradient for the circular completion button
   const velocityMode = useMemo(() => {
     if (overallPercent >= 75) {
       return {
         name: 'Elite Velocity',
-        gradientId: 'dash-grad-emerald',
-        stroke1: '#10b981',
-        stroke2: '#06b6d4',
-        glowClass: 'shadow-[0_0_24px_rgba(16,185,129,0.35)]',
+        strokeColor: 'var(--status-green)',
       };
     } else if (overallPercent >= 35) {
       return {
         name: 'Momentum Velocity',
-        gradientId: 'dash-grad-amber',
-        stroke1: '#f59e0b',
-        stroke2: '#ea580c',
-        glowClass: 'shadow-[0_0_24px_rgba(245,158,11,0.35)]',
+        strokeColor: 'var(--status-amber)',
       };
     } else {
       return {
         name: 'Starter Velocity',
-        gradientId: 'dash-grad-cyan',
-        stroke1: '#06b6d4',
-        stroke2: '#3b82f6',
-        glowClass: 'shadow-[0_0_24px_rgba(6,182,212,0.35)]',
+        strokeColor: 'var(--accent-primary)',
       };
     }
   }, [overallPercent]);
@@ -265,56 +259,54 @@ export const Dashboard: React.FC<DashboardProps> = ({
     streakCount > 0 && profile.streak?.lastActiveDate === getLocalStudyDateKey();
 
   return (
-    <div className="space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
+    <div className="space-y-6 pb-20 sm:pb-24 animate-in fade-in min-w-0">
       {/* Top Bar Below Header: 1-Row / Max 2-Line Curiosity Vault (Extras, Community & Achievements) */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-card)] to-amber-500/10 border border-cyan-500/45 shadow-[0_0_20px_rgba(6,182,212,0.12)] hover:border-cyan-400/75 transition-all">
+      <section className="group rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_42%,var(--border-color))] transition-colors">
         <button
           type="button"
           onClick={toggleExtrasShelf}
-          className="w-full px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-elevated)]/40 transition-colors cursor-pointer"
+          className="w-full min-h-[48px] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-elevated)]/40 rounded-2xl transition-colors cursor-pointer"
           aria-expanded={showExtrasShelf}
         >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 animate-pulse" />
-              <h2 className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <IconFrame icon={Compass} size="md" tone="accent" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xs sm:text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
                 Extras, Community &amp; Achievements
               </h2>
+              <p className="text-[11px] sm:text-xs font-mono text-[var(--text-muted)] mt-0.5 line-clamp-2 sm:truncate leading-snug">
+                16:9 Certificate ·{' '}
+                {currentUserRankEntry
+                  ? `Your Rank #${currentUserRankEntry.rank}`
+                  : 'Your Live Rank'}{' '}
+                · Master AI Studio · Flashcards &amp; 10-MCQ
+              </p>
             </div>
-            <p className="text-[11px] sm:text-xs font-semibold text-[var(--accent-primary)] mt-0.5 line-clamp-2 sm:truncate leading-snug">
-              📜 16:9 Certificate · 🏆{' '}
-              {currentUserRankEntry
-                ? `Your Rank #${currentUserRankEntry.rank}`
-                : 'Your Live Rank'}{' '}
-              · ✨ Master AI Studio · ⚡ Flashcards &amp; 10-MCQ
-            </p>
           </div>
 
-          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 text-slate-950 text-[11px] font-black shrink-0 whitespace-nowrap shadow-[0_0_12px_rgba(34,211,238,0.3)]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] text-[11px] font-semibold shrink-0 whitespace-nowrap">
             <span>{showExtrasShelf ? 'Hide' : 'Peek Inside'}</span>
             {showExtrasShelf ? (
-              <ChevronUp className="w-3.5 h-3.5 stroke-[2.5]" />
+              <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.75} />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
+              <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.75} />
             )}
           </span>
         </button>
 
         {showExtrasShelf && (
-          <div className="px-3.5 sm:px-5 pb-3.5 pt-2.5 border-t border-cyan-500/25 space-y-2.5 animate-in fade-in">
+          <div className="px-4 sm:px-6 pb-5 pt-3.5 border-t border-[var(--border-color)] space-y-3.5 animate-in fade-in">
             {/* Compact 1-Row (4-Col Desktop / 2-Col Tablet) Unique Vault Tools */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* 1. 10-Question Live MCQ & Flashcards */}
-              <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 p-3 flex flex-col justify-between gap-2.5 transition-colors">
+              <div className="group rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_45%,var(--border-color))] hover:-translate-y-0.5 p-3.5 flex flex-col justify-between gap-3 transition-all duration-200">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-400 flex items-center justify-center shrink-0">
-                    <CheckSquare className="w-4 h-4" />
-                  </div>
+                  <IconFrame icon={CheckSquare} size="md" tone="accent" />
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
+                    <div className="text-xs font-bold text-[var(--text-primary)] leading-snug">
                       10-MCQ &amp; Flashcards
                     </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                       Quizzes &amp; formula deck
                     </p>
                   </div>
@@ -322,24 +314,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('practice')}
-                  className="w-full py-1.5 px-3 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="w-full min-h-[38px] py-1.5 px-3 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap transition-opacity"
                 >
                   <span>Start Quiz</span>
-                  <ArrowRight className="w-3 h-3" />
+                  <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
                 </button>
               </div>
 
               {/* 2. Goalbeam Master AI Studio */}
               {(() => {
                 const auraCard = (
-                  <div className="dash-spotlight-ai rounded-xl border p-3 flex flex-col justify-between gap-2.5 h-full">
+                  <div className="group dash-spotlight-ai rounded-xl border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_45%,var(--border-color))] hover:-translate-y-0.5 p-3.5 flex flex-col justify-between gap-3 h-full transition-all duration-200">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 flex items-center justify-center shrink-0">
-                        <Sparkles className="w-4 h-4 text-slate-950" />
-                      </div>
+                      <IconFrame icon={Sparkles} size="md" tone="magenta" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1 min-w-0">
-                          <span className="text-xs font-black tracking-tight truncate">
+                          <span className="text-xs font-bold tracking-tight truncate text-[var(--text-primary)]">
                             Master AI Studio
                           </span>
                           <InfoTooltip
@@ -347,7 +337,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             label="Goalbeam AI Studio info"
                           />
                         </div>
-                        <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                           AI doubts, notes &amp; voice
                         </p>
                       </div>
@@ -356,10 +346,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate('aura-ai')}
-                      className="w-full py-1.5 px-3 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="w-full min-h-[38px] py-1.5 px-3 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
                     >
                       <span>Open Studio</span>
-                      <ArrowRight className="w-3 h-3" />
+                      <ArrowRight className="w-3 h-3 text-[var(--accent-primary)]" strokeWidth={1.75} />
                     </button>
                   </div>
                 );
@@ -377,16 +367,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
               })()}
 
               {/* 3. Flex 16:9 Academic Certificate */}
-              <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-3 flex flex-col justify-between gap-2.5">
+              <div className="group rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_45%,var(--border-color))] hover:-translate-y-0.5 p-3.5 flex flex-col justify-between gap-3 transition-all duration-200">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0">
-                    <Award className="w-4 h-4" />
-                  </div>
+                  <IconFrame icon={Award} size="md" tone="amber" />
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
+                    <div className="text-xs font-bold text-[var(--text-primary)] leading-snug">
                       16:9 Certificate
                     </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                       Flex your streak &amp; score
                     </p>
                   </div>
@@ -395,18 +383,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('onboarding')}
-                    className="w-full py-1.5 px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-amber-400/80 text-[var(--text-primary)] font-black text-[10px] flex items-center justify-center gap-1 cursor-pointer"
+                    className="w-full min-h-[38px] py-1.5 px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold text-[11px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
                   >
-                    <Lock className="w-3 h-3 text-amber-400 shrink-0" />
+                    <Lock className="w-3 h-3 text-[var(--status-amber)] shrink-0" strokeWidth={1.75} />
                     <span>Unlock Free</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleFlexProgress}
-                    className="btn-3d-viral-flex keep-dark-surface w-full py-1.5 px-2.5 rounded-lg bg-gradient-to-r from-amber-400 via-rose-500 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center gap-1.5 cursor-pointer border border-amber-300/70 whitespace-nowrap"
+                    className="btn-3d-viral-flex w-full min-h-[38px] py-1.5 px-2.5 rounded-lg font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer border whitespace-nowrap"
                   >
-                    <span>FLEX PROGRESS 📜</span>
+                    <span>FLEX PROGRESS</span>
                   </button>
                 )}
               </div>
@@ -424,17 +412,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         onNavigate('leaderboard');
                       }
                     }}
-                    className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-emerald-400/70 p-3 flex flex-col justify-between gap-2.5 cursor-pointer transition-colors h-full"
+                    className="group rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_45%,var(--border-color))] hover:-translate-y-0.5 p-3.5 flex flex-col justify-between gap-3 cursor-pointer transition-all duration-200 h-full"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-400 flex items-center justify-center shrink-0">
-                        <Trophy className="w-4 h-4" />
-                      </div>
+                      <IconFrame icon={Trophy} size="md" tone="emerald" />
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
+                        <div className="text-xs font-bold text-[var(--text-primary)] leading-snug">
                           Live Leaderboard
                         </div>
-                        <p className="text-[11px] text-[var(--text-secondary)] truncate tabular-nums">
+                        <p className="text-[11px] text-[var(--text-muted)] truncate tabular-nums mt-0.5">
                           {currentUserRankEntry
                             ? `Rank #${currentUserRankEntry.rank} of ${liveUsers.length} · ${currentUserRankEntry.overallPercentExact}%`
                             : `${liveUsers.length} live ranked scholars`}
@@ -447,10 +433,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         e.stopPropagation();
                         onNavigate('leaderboard');
                       }}
-                      className="w-full py-1.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="w-full min-h-[38px] py-1.5 px-3 rounded-lg bg-[var(--bg-card)] hover:border-[var(--status-green)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
                     >
                       <span>View Ranks</span>
-                      <ArrowRight className="w-3 h-3" />
+                      <ArrowRight className="w-3 h-3 text-[var(--status-green)]" strokeWidth={1.75} />
                     </button>
                   </div>
                 );
@@ -469,15 +455,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
 
             {/* Compact Single-Line Live Global Activity Strip */}
-            <div className="dash-live-banner rounded-xl border px-3 py-2 shadow-sm flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                <p className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate">
-                  🌍 <span className="text-emerald-400 font-extrabold">Live Activity:</span> Over{' '}
-                  <strong className="text-emerald-300 font-extrabold tabular-nums">
+            <div className="dash-live-banner rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <Globe className="w-3.5 h-3.5 text-[var(--status-green)] shrink-0" strokeWidth={1.65} />
+                <p className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] truncate">
+                  <span className="text-[var(--status-green)] font-semibold">Live Activity:</span> Over{' '}
+                  <strong className="text-[var(--text-primary)] font-mono font-semibold tabular-nums">
                     {communityCount.toLocaleString()}+
                   </strong>{' '}
                   chapters completed today across India on{' '}
@@ -488,9 +471,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={onOpenGuide}
-                  className="text-[11px] font-black text-cyan-300 hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
                 >
-                  🎬 Guide ↗
+                  <Film className="w-3 h-3" strokeWidth={1.75} />
+                  <span>Guide ↗</span>
                 </button>
               )}
             </div>
@@ -499,15 +483,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </section>
 
       {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions (Resources & Day Streak) */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
-          <div className="flex items-center gap-3 sm:gap-5 min-w-0 w-full sm:w-auto">
-            {/* Circular Completion Button with Animated Velocity Arc around Logo */}
+      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-7">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 min-w-0">
+          <div className="flex items-center gap-4 sm:gap-5 min-w-0 w-full sm:w-auto">
+            {/* Circular Completion Button with Calm Progress Arc around Main Logo */}
             <button
               type="button"
               onClick={isGuestLocked ? () => onNavigate('onboarding') : handleFlexProgress}
-              className={`relative shrink-0 flex items-center justify-center p-2 sm:p-2.5 rounded-full cursor-pointer group transition-colors ${velocityMode.glowClass}`}
+              className="relative shrink-0 flex items-center justify-center p-2 sm:p-2.5 rounded-full cursor-pointer group transition-transform duration-200 hover:-translate-y-0.5"
               title={
                 isGuestLocked
                   ? 'Click on me to unlock for free'
@@ -518,28 +501,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
                 viewBox="0 0 120 120"
               >
-                <defs>
-                  <linearGradient id={velocityMode.gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor={velocityMode.stroke1} />
-                    <stop offset="100%" stopColor={velocityMode.stroke2} />
-                  </linearGradient>
-                </defs>
                 <circle
                   cx="60"
                   cy="60"
                   r="52"
                   fill="transparent"
                   stroke="var(--text-muted)"
-                  strokeOpacity="0.16"
-                  strokeWidth="5"
+                  strokeOpacity="0.18"
+                  strokeWidth="4"
                 />
                 <circle
                   cx="60"
                   cy="60"
                   r="52"
                   fill="transparent"
-                  stroke={`url(#${velocityMode.gradientId})`}
-                  strokeWidth="5.5"
+                  stroke={velocityMode.strokeColor}
+                  strokeWidth="4.5"
                   strokeLinecap="round"
                   strokeDasharray={326.73}
                   strokeDashoffset={
@@ -551,7 +528,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 />
               </svg>
 
-              <div className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950">
+              <div className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)]">
                 <Logo size="hero" borderless={true} className="w-full h-full rounded-full" />
               </div>
             </button>
@@ -559,24 +536,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="min-w-0 flex-1">
               <div className="space-y-2">
                 {isGuestLocked ? (
-                  <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
-                    <span className="shrink-0 select-none">👋</span>
+                  <p className="text-sm sm:text-base md:text-lg font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2 flex-wrap leading-snug">
                     <span className="shrink-0">Welcome back,</span>
                     <button
                       type="button"
                       onClick={() => onNavigate('onboarding')}
-                      className="text-left text-[var(--status-amber)] hover:text-[var(--accent-primary)] underline font-black cursor-pointer transition-colors"
+                      className="text-left text-[var(--accent-primary)] hover:underline font-bold cursor-pointer transition-colors"
                       title="Click on me to unlock for free"
                     >
                       Click on me to unlock for free
                     </button>
                   </p>
                 ) : (
-                  <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
-                    <span className="text-lg sm:text-2xl select-none">👋</span>
+                  <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap">
                     <span>Welcome back, </span>
-                    <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
-                  </p>
+                    <span className="text-[var(--accent-primary)]">{profile.name || 'Scholar'}</span>!
+                  </h1>
                 )}
                 <LiveTypingShowcase />
               </div>
@@ -588,17 +563,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('resources')}
-              className="btn-3d-blue-move dash-btn-resources w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="group dash-btn-resources w-full min-h-[44px] h-11 px-4 rounded-xl border font-semibold text-xs flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
               title="Browse CBSE & NCERT Verified Resources"
             >
-              <span className="inline-flex">
-                <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
-              </span>
+              <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.75} />
               <span>{t('dash.resourcesBtn')}</span>
             </button>
 
             <div
-              className={`btn-3d-amber-move dash-streak-pill w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 select-none ${
+              className={`dash-streak-pill w-full min-h-[44px] h-11 px-4 rounded-xl border font-semibold text-xs flex items-center justify-center gap-2 select-none ${
                 streakCount > 0 ? 'is-active' : ''
               }`}
               title={
@@ -608,10 +581,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
               }
             >
               <FireFlame size="xs" showEmbers={streakCount > 0} className="shrink-0 -my-1" />
-              <span className="dash-streak-count font-black text-sm tabular-nums">
+              <span className="dash-streak-count font-mono font-bold text-sm tabular-nums">
                 {streakCount}
               </span>
-              <span className="dash-streak-label font-extrabold">
+              <span className="dash-streak-label font-medium">
                 Day Streak
               </span>
             </div>
@@ -620,75 +593,83 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Essential 3-KPI Strip: 1st Paper Countdown, Daily Study Target & Overall Progress */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              1st Paper Target Date
-            </span>
-            <span className="font-mono tabular-nums bg-[var(--bg-elevated)] px-2 py-0.5 rounded text-[var(--text-primary)]">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <div className="group rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_42%,var(--border-color))] p-5 sm:p-6 flex flex-col justify-between min-w-0 transition-colors">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <IconFrame icon={Calendar} size="sm" tone="accent" />
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-secondary)] truncate">
+                1st Paper Target Date
+              </span>
+            </div>
+            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] shrink-0">
               {profile.firstPaperDate}
             </span>
           </div>
-          <div className="my-2.5">
-            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-[var(--accent-primary)]">
+          <div className="my-3.5">
+            <div className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums font-mono text-[var(--accent-primary)]">
               {daysRemaining}{' '}
-              <span className="text-base font-semibold text-[var(--text-secondary)]">Days Left</span>
+              <span className="text-sm font-sans font-medium text-[var(--text-secondary)]">Days Left</span>
             </div>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
+          <div className="text-[11px] font-mono text-[var(--text-muted)] border-t border-[var(--border-color)] pt-2.5 flex items-center justify-between gap-2 tabular-nums">
             <span>Daily Rollover</span>
-            <span className="text-emerald-400 font-semibold">5:00 AM</span>
+            <span className="text-[var(--status-green)] font-semibold">5:00 AM</span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <Target className="w-4 h-4 text-amber-400 shrink-0" />
-              Daily Study Target
-            </span>
-            <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold tabular-nums">
+        <div className="group rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_42%,var(--border-color))] p-5 sm:p-6 flex flex-col justify-between min-w-0 transition-colors">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <IconFrame icon={Target} size="sm" tone="amber" />
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-secondary)] truncate">
+                Daily Study Target
+              </span>
+            </div>
+            <span className="font-mono text-[11px] text-[var(--status-amber)] tabular-nums shrink-0">
               {dailyTotalStageGoal} Stages / Day
             </span>
           </div>
-          <div className="my-2.5">
-            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-amber-400">
+          <div className="my-3.5">
+            <div className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums font-mono text-[var(--status-amber)]">
               {dailyTotalStageGoal}{' '}
-              <span className="text-base font-semibold text-[var(--text-secondary)]">stages daily</span>
+              <span className="text-sm font-sans font-medium text-[var(--text-secondary)]">stages daily</span>
             </div>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
+          <div className="text-[11px] font-mono text-[var(--text-muted)] border-t border-[var(--border-color)] pt-2.5 flex items-center justify-between gap-2 tabular-nums">
             <span>Stages Remaining: {stagesRemaining}</span>
             <span className="text-[var(--text-primary)] font-semibold">Goal: {profile.dailyHourGoal} hrs/day</span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
-              Overall Syllabus Progress
+        <div className="group rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_42%,var(--border-color))] p-5 sm:p-6 flex flex-col justify-between min-w-0 transition-colors">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <IconFrame icon={TrendingUp} size="sm" tone="emerald" />
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-secondary)] truncate">
+                Overall Syllabus Progress
+              </span>
+            </div>
+            <span className="font-mono text-sm font-bold tabular-nums text-[var(--status-green)] shrink-0">
+              {overallPercent}%
             </span>
-            <span className="text-emerald-400 font-black text-sm tabular-nums">{overallPercent}%</span>
           </div>
-          <div className="my-2.5">
-            <div className="w-full bg-[var(--bg-elevated)] h-3 rounded-full overflow-hidden mb-2">
+          <div className="my-3.5">
+            <div className="w-full bg-[var(--bg-elevated)] h-2 rounded-full overflow-hidden mb-2.5">
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+                className="h-full bg-[var(--accent-primary)] transition-all duration-500 rounded-full"
                 style={{ width: `${overallPercent}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
+            <div className="flex items-center justify-between text-xs font-mono text-[var(--text-secondary)] tabular-nums">
               <span>{completedChapters} of {totalChapters} chapters done</span>
               <span>{completedStages} / {totalStages} stages</span>
             </div>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between">
-            <span>Readiness:</span>
-            <span className="text-cyan-400 font-bold">
-              {overallPercent >= 80 ? 'Mastery Level 🌟' : overallPercent >= 40 ? 'On Track 👍' : 'In Progress 🚀'}
+          <div className="text-[11px] font-mono text-[var(--text-muted)] border-t border-[var(--border-color)] pt-2.5 flex items-center justify-between">
+            <span>Readiness</span>
+            <span className="text-[var(--accent-primary)] font-semibold">
+              {overallPercent >= 80 ? 'Mastery Level' : overallPercent >= 40 ? 'On Track' : 'In Progress'}
             </span>
           </div>
         </div>
@@ -697,10 +678,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* TIER 2: PRIMARY FOCUS ANCHOR — Today's Target First */}
       {sectionTargets.length > 0 && (() => {
         const targetsPanel = (
-          <div data-scroll="bottom" className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5">
+          <div data-scroll="bottom" className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5 [text-wrap:balance]">
-                <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2.5 [text-wrap:balance]">
+                <IconFrame icon={CheckCircle2} size="sm" tone="accent" />
                 <span>Today&apos;s Target — Section-Wise Priority Focus</span>
               </h2>
               <button
@@ -709,11 +690,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 className="text-xs font-semibold text-[var(--accent-primary)] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <span>All Chapters</span>
-                <ArrowRight className="w-3 h-3" />
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {sectionTargets.map((item) => {
                 const cardKey = `${item.subjectId}:${item.chapterId}`;
                 const isAnimating = animatingCardKey === cardKey;
@@ -721,50 +702,51 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <div
                     key={cardKey}
                     onClick={() => handleTargetCardClick(item)}
-                    className={`p-3.5 rounded-xl bg-gradient-to-br ${item.gradientClass} border-2 ${
+                    className={`group p-4 rounded-xl bg-[var(--bg-elevated)]/65 border transition-all duration-200 flex flex-col justify-between cursor-pointer relative hover:-translate-y-0.5 ${
                       isAnimating
-                        ? 'border-cyan-300 ring-2 ring-cyan-400 shadow-[0_0_24px_rgba(34,211,238,0.5)] animate-target-card-tap'
-                        : item.borderClass
-                    } hover:border-cyan-400/80 hover:shadow-lg flex flex-col justify-between transition-all shadow-sm cursor-pointer group relative`}
+                        ? 'border-[var(--accent-primary)] animate-target-card-tap'
+                        : 'border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_48%,var(--border-color))]'
+                    }`}
                     title={`Click to open ${item.chapterName} in Chapters & focus target stage`}
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${item.badgeBgClass}`}>
-                          {item.colorEmoji} {item.subjectName}
-                        </span>
-                        {item.highYield && (
-                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500 text-white">
-                            High-Yield
-                          </span>
-                        )}
+                    <div className="space-y-2">
+                      {/* Unboxed Metadata Line + Framed Icon */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <IconFrame icon={BookOpen} size="sm" tone="accent" />
+                          <div className="text-[11px] font-mono text-[var(--text-secondary)] leading-snug min-w-0">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              {item.subjectName}
+                            </span>
+                            <span> · {item.sectionName}</span>
+                            {item.highYield && (
+                              <span className="text-[var(--accent-secondary,var(--status-amber))]"> · High-Yield</span>
+                            )}
+                          </div>
+                        </div>
                       </div>
 
-                      <div className={`text-[10px] font-extrabold uppercase tracking-wide ${item.textAccentClass} break-words`}>
-                        Section: {item.sectionName}
-                      </div>
-
-                      <h3 className="text-xs sm:text-sm font-black text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors leading-snug">
+                      <h3 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors leading-snug">
                         <ExpandableText
                           text={`${item.chapterPrefix} ${item.chapterNo}: ${item.chapterName}`}
                           maxChars={72}
                         />
                       </h3>
 
-                      <div className="pt-1 text-[11px] text-[var(--text-secondary)] flex items-center justify-between flex-wrap gap-1 tabular-nums">
+                      <div className="pt-0.5 text-[11px] font-mono text-[var(--text-muted)] flex items-center justify-between flex-wrap gap-1 tabular-nums">
                         <span>
-                          Target Stage: <strong className={item.textAccentClass}>{item.nextStageLabel}</strong>
+                          Target Stage: <strong className="text-[var(--text-primary)] font-semibold">{item.nextStageLabel}</strong>
                         </span>
-                        <span className="font-mono text-[10px]">
+                        <span>
                           {item.completedStagesCount}/{item.totalStagesCount} Done
                         </span>
                       </div>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-[var(--border-color)]/60 flex items-center justify-between text-xs font-bold text-[var(--accent-primary)]">
-                      <span className="flex items-center gap-1 text-[11px] sm:text-xs font-extrabold">
+                    <div className="mt-3.5 pt-2.5 border-t border-[var(--border-color)] flex items-center justify-between text-xs font-semibold text-[var(--accent-primary)]">
+                      <span className="flex items-center gap-1 text-[11px] sm:text-xs">
                         <span>Open Chapter</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
                       </span>
                       {onNavigateToResources && (
                         <button
@@ -773,7 +755,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             e.stopPropagation();
                             onNavigateToResources(item.subjectId);
                           }}
-                          className="px-2 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 text-[10px] font-extrabold text-[var(--accent-primary)] border border-cyan-400/35 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] border border-[var(--border-color)] transition-colors cursor-pointer"
                           title="Open verified study resources for this subject"
                         >
                           Resources ↗
@@ -798,9 +780,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
           targetsPanel
         );
       })()}
-
-      {/* Bottom TIER 3 cards moved cleanly into the Extras, Community & Achievements Vault above */}
-
 
       {/* 16:9 Official Class 10 Academic Certificate Modal */}
       <FlexCertificateModal

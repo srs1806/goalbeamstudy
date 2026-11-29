@@ -32,68 +32,95 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   // 5: Creator signature & target line
   // 6: Progress bar tracks authentic module preloading to 100%
   const [animStage, setAnimStage] = useState<number>(1);
-  const [loadingProgress, setLoadingProgress] = useState<number>(5);
+  const [loadingProgress, setLoadingProgress] = useState<number>(4);
   const [statusText, setStatusText] = useState<string>('Initializing CBSE Class 10 Workspace...');
   const [isFlippingOut, setIsFlippingOut] = useState<boolean>(false);
   const [logoSrc, setLogoSrc] = useState<string>(logoImg256);
   const isTerminatedRef = useRef<boolean>(false);
   const entranceDoneRef = useRef<boolean>(false);
   const preloadDoneRef = useRef<boolean>(false);
+  const realPercentRef = useRef<number>(8);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const tryFinishTransition = () => {
-    if (isTerminatedRef.current) return;
+    if (isTerminatedRef.current || exitTimerRef.current) return;
     if (entranceDoneRef.current && preloadDoneRef.current) {
-      setTimeout(() => {
+      setLoadingProgress(100);
+      setStatusText(`All Pages Ready! Entering Matrix (${targetPercentage}% Target) 🚀`);
+      exitTimerRef.current = setTimeout(() => {
         handleFlipExit();
-      }, 280);
+      }, 420);
     }
   };
 
   useEffect(() => {
     const t2 = setTimeout(() => {
       if (!isTerminatedRef.current) setAnimStage(2);
-    }, 320);
+    }, 520);
 
     const t3 = setTimeout(() => {
       if (!isTerminatedRef.current) setAnimStage(3);
-    }, 650);
+    }, 1050);
 
     const t4 = setTimeout(() => {
       if (!isTerminatedRef.current) setAnimStage(4);
-    }, 980);
+    }, 1600);
 
     const t5 = setTimeout(() => {
       if (!isTerminatedRef.current) setAnimStage(5);
-    }, 1250);
+    }, 2150);
 
     const t6 = setTimeout(() => {
       if (!isTerminatedRef.current) {
         setAnimStage(6);
       }
-    }, 1450);
+    }, 2550);
 
-    // Minimum crisp visual beat so the bar & rings are readable even on cached instant loads
+    // Smooth visual pacing for the progress bar so cached instant loads glide smoothly to 100%
+    const startTime = Date.now();
+    const minDurationMs = 3600;
+    const progressTicker = setInterval(() => {
+      if (isTerminatedRef.current) return;
+      const elapsed = Date.now() - startTime;
+      const pacedCeiling = Math.min(96, Math.round((elapsed / minDurationMs) * 96));
+      const targetBar = preloadDoneRef.current && entranceDoneRef.current
+        ? 100
+        : Math.min(realPercentRef.current, pacedCeiling);
+      setLoadingProgress((prev) => (targetBar > prev ? targetBar : prev));
+    }, 60);
+
+    // Minimum visual beat so the logo entrance, rings, and real loading bar are clearly experienced
     const tMinReady = setTimeout(() => {
       entranceDoneRef.current = true;
       tryFinishTransition();
-    }, 2050);
+    }, minDurationMs);
 
     // Real parallel preloading of ALL 11 workspace views + fonts right from mount
     void preloadAllWorkspacePages((update) => {
       if (isTerminatedRef.current) return;
-      setLoadingProgress((prev) => Math.max(prev, update.percent));
-      setStatusText(update.label);
+      realPercentRef.current = Math.max(realPercentRef.current, update.percent);
+      if (!preloadDoneRef.current) {
+        setStatusText(update.label);
+      }
       if (update.loaded >= update.total) {
         preloadDoneRef.current = true;
-        setLoadingProgress(100);
-        setStatusText(`All Pages Ready! Entering Matrix (${targetPercentage}% Target) 🚀`);
+        realPercentRef.current = 100;
+        setStatusText(
+          entranceDoneRef.current
+            ? `All Pages Ready! Entering Matrix (${targetPercentage}% Target) 🚀`
+            : 'Workspace Cached — Finalizing Entrance Sequence...'
+        );
         tryFinishTransition();
       }
     }).then(() => {
       if (isTerminatedRef.current) return;
       preloadDoneRef.current = true;
-      setLoadingProgress(100);
-      setStatusText(`All Pages Ready! Entering Matrix (${targetPercentage}% Target) 🚀`);
+      realPercentRef.current = 100;
+      setStatusText(
+        entranceDoneRef.current
+          ? `All Pages Ready! Entering Matrix (${targetPercentage}% Target) 🚀`
+          : 'Workspace Cached — Finalizing Entrance Sequence...'
+      );
       tryFinishTransition();
     });
 
@@ -104,6 +131,8 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       clearTimeout(t5);
       clearTimeout(t6);
       clearTimeout(tMinReady);
+      clearInterval(progressTicker);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
   }, [targetPercentage]);
 
@@ -114,7 +143,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     setIsFlippingOut(true);
     setTimeout(() => {
       onComplete();
-    }, 550);
+    }, 760);
   };
 
   const handleLogoError = () => {
@@ -140,10 +169,10 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
       {/* Center Cinematic Composition Container */}
       <div className="relative z-10 w-full max-w-sm sm:max-w-md flex flex-col items-center text-center space-y-4 sm:space-y-5 my-auto px-2 py-4">
-        <div className="relative flex items-center justify-center shrink-0 my-3 sm:my-4">
+        <div className="relative flex items-center justify-center shrink-0 my-4 sm:my-6">
           {animStage >= 3 && (
             <div
-              className="absolute -inset-7 sm:-inset-9 rounded-full bg-gradient-to-tr from-pink-500 via-fuchsia-500 to-rose-500 pink-light-aura pointer-events-none"
+              className="absolute -inset-8 sm:-inset-11 rounded-full bg-gradient-to-tr from-pink-500 via-fuchsia-500 to-rose-500 pink-light-aura pointer-events-none"
               style={{ zIndex: 0 }}
             />
           )}
@@ -151,11 +180,11 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
           {animStage >= 4 && (
             <>
               <div
-                className="absolute -inset-5 sm:-inset-6 rounded-full border-2 border-dashed border-amber-400/80 animate-spin pointer-events-none shadow-[0_0_16px_rgba(245,158,11,0.6)]"
-                style={{ animationDuration: '20s', zIndex: 1 }}
+                className="absolute -inset-6 sm:-inset-8 rounded-full border-2 border-dashed border-amber-400/80 animate-spin pointer-events-none shadow-[0_0_18px_rgba(245,158,11,0.65)]"
+                style={{ animationDuration: '22s', zIndex: 1 }}
               />
               <div
-                className="absolute -inset-2.5 sm:-inset-3 rounded-full border-2 border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.85)] animate-pulse pointer-events-none"
+                className="absolute -inset-3 sm:-inset-4 rounded-full border-2 border-cyan-400 shadow-[0_0_22px_rgba(34,211,238,0.85)] animate-pulse pointer-events-none"
                 style={{ zIndex: 1 }}
               />
             </>
@@ -163,7 +192,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
           {/* Emblem Logo with object-contain + padding so zero edge clipping occurs */}
           <div
-            className={`relative rounded-full overflow-hidden p-1.5 sm:p-2 border-2 border-cyan-400/90 shadow-[0_0_30px_rgba(6,182,212,0.6)] transition-all duration-500 bg-slate-950 ${
+            className={`relative rounded-full overflow-hidden p-1.5 sm:p-2 border-2 border-cyan-400/90 shadow-[0_0_34px_rgba(6,182,212,0.65)] transition-all duration-700 bg-slate-950 ${
               animStage >= 1
                 ? 'panther-entrance opacity-100 scale-100'
                 : 'opacity-0 scale-50'
@@ -175,7 +204,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
               alt="GOALBEAM Official Emblem"
               loading="eager"
               decoding="async"
-              className="w-[clamp(7.5rem,36vmin,12rem)] h-[clamp(7.5rem,36vmin,12rem)] aspect-square object-contain select-none block pointer-events-none rounded-full"
+              className="w-[clamp(9.5rem,42vmin,16rem)] h-[clamp(9.5rem,42vmin,16rem)] aspect-square object-contain select-none block pointer-events-none rounded-full"
               onError={handleLogoError}
             />
           </div>

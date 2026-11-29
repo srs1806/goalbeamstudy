@@ -77,7 +77,8 @@ import {
   getScreenHref,
   SCREEN_SEO_MAP,
 } from './utils/seoMetadata';
-import { BellRing, Sunrise, ArrowLeft } from 'lucide-react';
+import { BellRing, Sunrise, ArrowLeft, PartyPopper, Check, X } from 'lucide-react';
+import { IconFrame } from './components/ui/IconFrame';
 import {
   checkAndTriggerMorningReminder,
   MORNING_NOTIFICATION_EVENT,
@@ -1123,16 +1124,18 @@ export default function App() {
 
       {/* 5-Day Post-Exam Auto-Reset & Academic Year Rollover Toast Banner */}
       {autoResetNotification && (
-        <div className="shrink-0 w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-slate-950 font-bold px-4 py-2.5 shadow-xl flex items-center justify-between gap-3 text-xs sm:text-sm animate-in slide-in-from-top duration-300">
-          <div className="flex items-center gap-2 max-w-5xl">
-            <span className="text-base sm:text-lg">🎉</span>
-            <span>{autoResetNotification}</span>
+        <div className="shrink-0 w-full bg-[var(--bg-card)] border-b border-[var(--border-color)] text-[var(--text-primary)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm animate-in slide-in-from-top duration-300">
+          <div className="flex items-center gap-2.5 max-w-5xl min-w-0">
+            <IconFrame icon={PartyPopper} size="sm" tone="emerald" />
+            <span className="font-semibold text-[var(--text-primary)] break-words">{autoResetNotification}</span>
           </div>
           <button
+            type="button"
             onClick={() => setAutoResetNotification(null)}
-            className="px-3 py-1 bg-slate-950 text-white rounded-lg hover:bg-slate-900 text-xs font-black shrink-0 cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 bg-[var(--accent-primary)] text-[var(--text-inverse)] rounded-xl hover:opacity-90 text-xs font-bold shrink-0 cursor-pointer inline-flex items-center gap-1"
           >
-            Got it ✓
+            <span>Got it</span>
+            <Check className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         </div>
       )}
@@ -1144,14 +1147,14 @@ export default function App() {
         className={
           currentScreen === 'onboarding'
             ? 'relative flex-1 min-h-0 w-full max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-3 overflow-y-auto overflow-x-clip flex flex-col items-center justify-start sm:justify-center'
-            : 'relative flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-5 pb-24 sm:pb-28 overflow-y-auto overflow-x-clip'
+            : 'relative flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-5 sm:pt-6 pb-24 sm:pb-28 overflow-y-auto overflow-x-clip'
         }
       >
         <Suspense
           fallback={
             <div className="w-full py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
-              <div className="w-8 h-8 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
-              <span className="text-xs font-bold tracking-wide">Loading workspace...</span>
+              <div className="w-7 h-7 rounded-full border-2 border-[var(--accent-primary)] border-t-transparent animate-spin" />
+              <span className="text-xs font-medium tracking-wide">Loading workspace...</span>
             </div>
           }
         >
@@ -1387,15 +1390,15 @@ export default function App() {
 
           if (currentScreen === 'aura-ai') {
             const studioView = (
-              <div className="w-full max-w-7xl mx-auto space-y-4 pb-16 sm:pb-20 animate-in fade-in duration-200">
+              <div className="w-full max-w-7xl mx-auto space-y-5 pb-16 sm:pb-20 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setCurrentScreen('dashboard')}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-xs sm:text-sm font-black text-cyan-300 cursor-pointer transition-all"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] cursor-pointer transition-colors"
                   >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>← Back to Home</span>
+                    <ArrowLeft className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.75} />
+                    <span>Back to Home</span>
                   </button>
                 </div>
                 <AuraAIStudio onClose={() => setCurrentScreen('dashboard')} />
@@ -1420,9 +1423,9 @@ export default function App() {
 
         {/* Website Footer (hidden during zero-scroll entry & chapter selection screens) */}
         {!isLockedViewportScreen && (
-          <footer className="mt-8 pt-5 pb-4 border-t border-[var(--border-color)]/60 flex flex-col items-center justify-center text-center gap-2">
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <div className="creator-signature inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[var(--bg-card)] border border-rose-500/30 shadow-sm text-xs sm:text-sm">
+          <footer className="mt-10 pt-6 pb-5 border-t border-[var(--border-color)] flex flex-col items-center justify-center text-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="creator-signature inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-xs sm:text-sm">
                 <span className="creator-prefix">Made with</span>
                 <BlinkingHeart />
                 <span className="creator-author text-base sm:text-lg leading-none">by Shahid Shaikh</span>
@@ -1430,30 +1433,30 @@ export default function App() {
             </div>
             <p className="text-[11px] text-[var(--text-muted)] font-medium flex items-center justify-center gap-1.5 flex-wrap">
               <span className="brand-wordmark text-xs">GOALBEAM</span>
-              <span aria-hidden="true">•</span>
+              <span aria-hidden="true">·</span>
               <span>Strictly CBSE Class 10 Course &amp; Syllabus Mastery Tracker</span>
             </p>
             <div className="flex items-center justify-center gap-3 text-[11px] font-semibold text-[var(--text-secondary)] flex-wrap">
               <button
                 type="button"
                 onClick={() => setActiveLegalModal('about')}
-                className="hover:text-cyan-400 underline-offset-2 hover:underline cursor-pointer transition-colors"
+                className="min-h-[36px] px-1.5 hover:text-[var(--accent-primary)] underline-offset-4 hover:underline cursor-pointer transition-colors"
               >
                 About Us
               </button>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
               <button
                 type="button"
                 onClick={() => setActiveLegalModal('privacy')}
-                className="hover:text-cyan-400 underline-offset-2 hover:underline cursor-pointer transition-colors"
+                className="min-h-[36px] px-1.5 hover:text-[var(--accent-primary)] underline-offset-4 hover:underline cursor-pointer transition-colors"
               >
                 Privacy Policy
               </button>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
               <button
                 type="button"
                 onClick={() => setActiveLegalModal('disclaimer')}
-                className="hover:text-cyan-400 underline-offset-2 hover:underline cursor-pointer transition-colors"
+                className="min-h-[36px] px-1.5 hover:text-[var(--accent-primary)] underline-offset-4 hover:underline cursor-pointer transition-colors"
               >
                 Disclaimer
               </button>
@@ -1491,11 +1494,14 @@ export default function App() {
 
       {/* Standalone Master Video Guide Modal */}
       {showVideoTourModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 overflow-hidden">
-          <div className="w-full max-w-5xl max-h-[94dvh] overflow-y-auto rounded-2xl">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-hidden">
+          <div className="w-full max-w-5xl max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)]">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
             <Suspense
               fallback={
-                <div className="p-10 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] text-center text-xs font-bold text-[var(--text-secondary)]">
+                <div className="p-10 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] text-center text-xs font-semibold text-[var(--text-secondary)]">
                   Loading Video Guide...
                 </div>
               }
@@ -1592,18 +1598,19 @@ export default function App() {
 
       {/* 3-Day Inactivity Notification Resume / Pause Confirmation Prompt */}
       {showInactivityModal && activeProfile && (
-        <div className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-card)] border-2 border-amber-500/60 p-5 sm:p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150">
+          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
+            <div className="sm:hidden flex justify-center -mt-1 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/40 shrink-0">
-                <BellRing className="w-6 h-6 animate-bounce" />
-              </div>
+              <IconFrame icon={BellRing} size="md" tone="amber" />
               <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight">
                   Resume Daily Target Notifications?
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Welcome back, {activeProfile.name}! 🌟
+                  Welcome back, {activeProfile.name}!
                 </p>
               </div>
             </div>
@@ -1629,9 +1636,10 @@ export default function App() {
                     handleUpdateProfile(updatedProfile);
                     setShowInactivityModal(false);
                   }}
-                  className="py-3 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer text-center"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 transition-opacity cursor-pointer text-center"
                 >
-                  <span>✅ Yes, Resume Notifications</span>
+                  <Check className="w-4 h-4 shrink-0" strokeWidth={2} />
+                  <span>Yes, Resume Notifications</span>
                 </button>
 
                 <button
@@ -1649,9 +1657,10 @@ export default function App() {
                     handleUpdateProfile(updatedProfile);
                     setShowInactivityModal(false);
                   }}
-                  className="py-3 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 border border-[var(--border-color)] transition-colors cursor-pointer text-center"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 border border-[var(--border-color)] transition-colors cursor-pointer text-center"
                 >
-                  <span>❌ No, Keep Notifications Off</span>
+                  <X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                  <span>No, Keep Notifications Off</span>
                 </button>
               </div>
 
@@ -1665,9 +1674,10 @@ export default function App() {
                     'screens'
                   );
                 }}
-                className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-emerald-400 to-cyan-400 hover:opacity-95 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <span>🌅 Preview Notification</span>
+                <Sunrise className="w-4 h-4 text-[var(--accent-primary)] shrink-0" strokeWidth={1.75} />
+                <span>Preview Notification</span>
               </button>
             </div>
           </div>
@@ -1676,19 +1686,18 @@ export default function App() {
 
       {/* 2nd Visit Notification Opt-in Prompt Modal (Not shown on 1st visit) */}
       {showSecondVisitPromptModal && activeProfile && !showInactivityModal && (
-        <div className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-card)] border-2 border-amber-400/70 p-5 sm:p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
+          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
+            <div className="sm:hidden flex justify-center -mt-1 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-500/25 to-orange-500/20 text-amber-300 border border-amber-400/50 shrink-0">
-                <Sunrise className="w-7 h-7 animate-pulse text-amber-300" />
-              </div>
+              <IconFrame icon={Sunrise} size="md" tone="amber" />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-400/40">
-                    Visit 2 Prompt
-                  </span>
+                <div className="text-[11px] font-mono font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  Visit 2 Prompt
                 </div>
-                <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)] mt-1">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] mt-0.5 tracking-tight">
                   Enable Daily Study Notifications?
                 </h3>
               </div>
@@ -1719,9 +1728,10 @@ export default function App() {
                     handleUpdateProfile(updatedProfile);
                     await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en');
                   }}
-                  className="py-3 px-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 hover:opacity-95 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer text-center"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 transition-opacity cursor-pointer text-center"
                 >
-                  <span>🌅 Enable Notifications</span>
+                  <Sunrise className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                  <span>Enable Notifications</span>
                 </button>
 
                 <button
@@ -1730,7 +1740,7 @@ export default function App() {
                     dismissMorningNotificationPrompt();
                     setShowSecondVisitPromptModal(false);
                   }}
-                  className="py-3 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 border border-[var(--border-color)] transition-colors cursor-pointer text-center"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 border border-[var(--border-color)] transition-colors cursor-pointer text-center"
                 >
                   <span>Not Now / Dismiss</span>
                 </button>
@@ -1746,9 +1756,10 @@ export default function App() {
                     'screens'
                   );
                 }}
-                className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-emerald-400 to-cyan-400 hover:opacity-95 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <span>🌅 Preview Notification</span>
+                <Sunrise className="w-4 h-4 text-[var(--accent-primary)] shrink-0" strokeWidth={1.75} />
+                <span>Preview Notification</span>
               </button>
             </div>
           </div>
@@ -1760,15 +1771,18 @@ export default function App() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
           onClick={() => setActiveLegalModal(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-2xl space-y-3 text-left"
+            className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-3 text-left max-h-[85dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] pb-2.5">
-              <h3 className="text-base font-black text-[var(--text-primary)]">
+            <div className="sm:hidden flex justify-center -mt-1 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] pb-3">
+              <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
                 {activeLegalModal === 'about'
                   ? <>About <span className="brand-wordmark">GOALBEAM</span> ⚡ — CBSE Class 10 Course Matrix</>
                   : activeLegalModal === 'privacy'
@@ -1778,15 +1792,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveLegalModal(null)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer inline-flex items-center gap-1.5 shrink-0"
               >
-                Close ✕
+                <span>Close</span>
+                <X className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
             </div>
             {activeLegalModal === 'about' && (
-              <div className="space-y-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
-                  <strong className="brand-wordmark">GOALBEAM</strong> <span className="text-amber-400">⚡</span> (<em>Goal + Beam</em>) is a free, student-first CBSE Class 10 Board Course &amp; syllabus tracker, revision vault, quiz trainer, and study timer created by <strong className="text-cyan-400">Shahid Shaikh</strong>.
+                  <strong className="brand-wordmark">GOALBEAM</strong> <span className="text-[var(--accent-primary)]">⚡</span> (<em>Goal + Beam</em>) is a free, student-first CBSE Class 10 Board Course &amp; syllabus tracker, revision vault, quiz trainer, and study timer created by <strong className="text-[var(--accent-primary)]">Shahid Shaikh</strong>.
                 </p>
                 <p>
                   It organizes 54 official CBSE Class 10 course subjects, NCERT/SQP/PYQ portals, multilingual study labels, and daily consistency streaks in one distraction-free workspace.
@@ -1794,7 +1809,7 @@ export default function App() {
               </div>
             )}
             {activeLegalModal === 'privacy' && (
-              <div className="space-y-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
                   <strong className="text-[var(--text-primary)]">Local-First Storage:</strong> Your study profiles, chapter progress, notes, and timetable stay saved locally inside your browser storage unless you export a JSON backup or opt into the public Syllabus Leaderboard.
                 </p>
@@ -1804,7 +1819,7 @@ export default function App() {
               </div>
             )}
             {activeLegalModal === 'disclaimer' && (
-              <div className="space-y-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
                   <span className="brand-wordmark font-extrabold">GOALBEAM</span> is an independent educational study companion and is <strong className="text-[var(--text-primary)]">not officially affiliated with CBSE or NCERT</strong>.
                 </p>

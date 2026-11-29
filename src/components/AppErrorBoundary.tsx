@@ -45,21 +45,21 @@ export class AppErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#03050a] text-slate-100 flex items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0b101b] p-6 text-center shadow-2xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
-              <span>GOALBEAM ⚡</span>
+        <div className="min-h-screen bg-[#0b0f17] text-[#f1f5f9] flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-2xl border border-slate-400/20 bg-[#131a26] p-6 text-center space-y-4">
+            <div className="text-xs font-mono uppercase tracking-widest text-[#38bdf8]">
+              GOALBEAM ⚡
             </div>
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-bold tracking-tight text-[#f1f5f9]">
               Display Refresh Needed
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#94a3b8] leading-relaxed">
               A recent update or cached script interrupted loading. Tap below to reload the latest workspace cleanly without losing your saved progress.
             </p>
             <button
               type="button"
               onClick={this.handleRecover}
-              className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition-colors cursor-pointer"
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#38bdf8] hover:opacity-90 text-[#0b0f17] font-bold text-sm transition-opacity cursor-pointer"
             >
               Reload Website
             </button>

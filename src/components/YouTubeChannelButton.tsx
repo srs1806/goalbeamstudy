@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Youtube, CheckCircle2, ExternalLink, Lock, X, ShieldCheck } from 'lucide-react';
+import { IconFrame } from './ui/IconFrame';
 
 export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@TrendzOfShahid';
 export const YOUTUBE_SUB_CONFIRM_URL = 'https://www.youtube.com/@TrendzOfShahid?sub_confirmation=1';
@@ -63,19 +64,21 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="yt-subscribe-modal-title"
-            className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-[1000] bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
             onClick={() => setIsModalOpen(false)}
           >
             <div
-              className="w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
+              className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] text-[var(--text-primary)] animate-in slide-in-from-bottom sm:zoom-in-95 pb-[env(safe-area-inset-bottom)]"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="pt-2.5 sm:hidden">
+                <div className="w-10 h-1 rounded-full bg-[var(--border-color)] mx-auto" />
+              </div>
+
               {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-gradient-to-r from-rose-500/15 via-[var(--bg-elevated)] to-[var(--bg-card)]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
-                    <Youtube className="w-5 h-5" />
-                  </div>
+              <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconFrame icon={Youtube} size="md" tone="rose" />
                   <div className="min-w-0">
                     <h3
                       id="yt-subscribe-modal-title"
@@ -92,9 +95,9 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   aria-label="Close YouTube confirmation dialog"
-                  className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
 
@@ -109,9 +112,9 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
                     <span>Step 1 · Compulsory Subscribe Link</span>
                     {hasOpenedConfirmLink && (
-                      <span className="text-emerald-400 flex items-center gap-1 text-[11px]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Link opened
+                      <span className="text-[var(--status-green)] flex items-center gap-1 text-[11px]">
+                        <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Link opened</span>
                       </span>
                     )}
                   </div>
@@ -121,11 +124,11 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setHasOpenedConfirmLink(true)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-colors"
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--status-red)] hover:opacity-90 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-opacity"
                   >
-                    <Youtube className="w-4 h-4 shrink-0" />
+                    <Youtube className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                     <span>Open &amp; Subscribe to @TrendzOfShahid</span>
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" />
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" strokeWidth={1.75} />
                   </a>
                   <p className="text-[11px] text-[var(--text-muted)] text-center font-mono break-all">
                     youtube.com/@TrendzOfShahid?sub_confirmation=1
@@ -136,9 +139,9 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
                 <div className="p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                     {hasOpenedConfirmLink ? (
-                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <ShieldCheck className="w-4 h-4 text-[var(--status-green)] shrink-0" strokeWidth={1.75} />
                     ) : (
-                      <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <Lock className="w-3.5 h-3.5 text-[var(--status-amber)] shrink-0" strokeWidth={1.75} />
                     )}
                     <span>
                       {hasOpenedConfirmLink
@@ -151,13 +154,13 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
                     type="button"
                     disabled={!hasOpenedConfirmLink}
                     onClick={handleConfirmSubscription}
-                    className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors ${
+                    className={`w-full min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors ${
                       hasOpenedConfirmLink
-                        ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer shadow-md'
+                        ? 'bg-[var(--status-green)] hover:opacity-90 text-[var(--text-inverse)] cursor-pointer'
                         : 'bg-[var(--bg-main)] text-[var(--text-muted)] border border-[var(--border-color)] cursor-not-allowed'
                     }`}
                   >
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                     <span>
                       {isSubscribed
                         ? 'Subscription Confirmed · Keep Watching'
@@ -178,14 +181,12 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
         <button
           type="button"
           onClick={handleTriggerClick}
-          className={`w-full p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-red-500/70 text-left cursor-pointer transition-all flex items-center justify-between gap-3 ${className}`}
+          className={`group w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_45%,var(--border-color))] text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 ${className}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-lg bg-red-600 text-white shrink-0">
-              <Youtube className="w-4 h-4" />
-            </div>
+            <IconFrame icon={Youtube} size="sm" tone="rose" />
             <div className="min-w-0">
-              <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+              <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                 YouTube · @TrendzOfShahid
               </p>
               <p className="text-[10px] text-[var(--text-muted)] truncate">
@@ -195,14 +196,14 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-red-600/15 text-red-400 border border-red-500/30 text-[11px] font-bold shrink-0 whitespace-nowrap flex items-center gap-1">
+          <span className="text-[11px] font-mono font-semibold shrink-0 whitespace-nowrap flex items-center gap-1">
             {isSubscribed ? (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400">Subscribed</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--status-green)]" strokeWidth={1.75} />
+                <span className="text-[var(--status-green)]">Subscribed</span>
               </>
             ) : (
-              <span>Subscribe</span>
+              <span className="text-[var(--status-red)]">Subscribe</span>
             )}
           </span>
         </button>
@@ -217,19 +218,19 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
         <button
           type="button"
           onClick={handleTriggerClick}
-          className={`inline-flex items-center justify-center gap-1 rounded-lg font-extrabold cursor-pointer transition-colors whitespace-nowrap shrink-0 leading-none shadow-sm ${
+          className={`inline-flex items-center justify-center gap-1 rounded-lg font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 leading-none border ${
             compact
               ? 'py-1 px-2 text-[10px]'
               : 'px-2.5 py-1.5 text-xs'
           } ${
             isSubscribed
-              ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300'
-              : 'bg-red-600 hover:bg-red-500 border border-red-400/60 text-white'
+              ? 'bg-[var(--bg-elevated)] border-[var(--status-green-border)] text-[var(--status-green)]'
+              : 'bg-[var(--bg-elevated)] border-[var(--status-red-border)] text-[var(--status-red)]'
           } ${className}`}
           title={isSubscribed ? 'Subscribed to @TrendzOfShahid' : 'Subscribe to @TrendzOfShahid on YouTube'}
         >
-          <Youtube className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} shrink-0`} />
-          <span>{isSubscribed ? 'Subscribed ✓' : 'Subscribe'}</span>
+          <Youtube className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} shrink-0`} strokeWidth={1.75} />
+          <span>{isSubscribed ? 'Subscribed' : 'Subscribe'}</span>
         </button>
         {modalContent}
       </>
@@ -242,36 +243,35 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
         <button
           type="button"
           onClick={handleTriggerClick}
-          className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-all whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] px-3 py-1.5 rounded-xl font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
             isSubscribed
-              ? 'bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-300'
-              : 'bg-red-600 hover:bg-red-500 text-white'
+              ? 'bg-[var(--bg-elevated)] border-[var(--status-green-border)] text-[var(--status-green)]'
+              : 'bg-[var(--status-red)] border-[var(--status-red)] text-white hover:opacity-90'
           } ${className}`}
           title="Subscribe on YouTube"
         >
-          <Youtube className="w-3.5 h-3.5 shrink-0" />
-          <span>{isSubscribed ? 'Subscribed ✓' : 'Subscribe'}</span>
+          <Youtube className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+          <span>{isSubscribed ? 'Subscribed' : 'Subscribe'}</span>
         </button>
         {modalContent}
       </>
     );
   }
 
-  // Default 'footer' variant
   return (
     <>
       <button
         type="button"
         onClick={handleTriggerClick}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
           isSubscribed
-            ? 'bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/40 text-emerald-300'
-            : 'bg-red-600 hover:bg-red-500 border border-red-400/50 text-white'
+            ? 'bg-[var(--bg-elevated)] border-[var(--status-green-border)] text-[var(--status-green)]'
+            : 'bg-[var(--bg-elevated)] border-[var(--status-red-border)] text-[var(--status-red)]'
         } ${className}`}
         title="Visit @TrendzOfShahid on YouTube (Subscribe Confirmation)"
       >
-        <Youtube className="w-3.5 h-3.5 shrink-0" />
-        <span>{isSubscribed ? 'Subscribed ✓' : 'Subscribe'}</span>
+        <Youtube className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+        <span>{isSubscribed ? 'Subscribed' : 'Subscribe'}</span>
       </button>
       {modalContent}
     </>

@@ -17,31 +17,31 @@ export const THEME_IDENTITIES: ThemeIdentity[] = [
     key: 'dark',
     name: 'Dusk',
     imageUrl: duskIcon,
-    swatchClass: 'bg-slate-900 border border-cyan-400/80 shadow-[0_0_6px_rgba(56,189,248,0.45)]',
+    swatchClass: 'bg-[#38bdf8] border border-[#f1f5f9]/40',
   },
   {
     key: 'light',
     name: 'Pearl',
     imageUrl: pearlIcon,
-    swatchClass: 'bg-white border border-sky-500/80 shadow-[0_0_6px_rgba(56,189,248,0.35)]',
+    swatchClass: 'bg-[#f8fafc] border border-[#0284c7]',
   },
   {
     key: 'gold',
     name: 'Amber',
     imageUrl: amberIcon,
-    swatchClass: 'bg-amber-400 border border-amber-200/80 shadow-[0_0_6px_rgba(251,191,36,0.55)]',
+    swatchClass: 'bg-[#eab308] border border-[#fefce8]/45',
   },
   {
     key: 'matrix',
     name: 'Jade',
     imageUrl: jadeIcon,
-    swatchClass: 'bg-emerald-400 border border-emerald-200/80 shadow-[0_0_6px_rgba(34,197,94,0.55)]',
+    swatchClass: 'bg-[#22c55e] border border-[#ecfdf5]/40',
   },
   {
     key: 'cyberpunk',
     name: 'Prism',
     imageUrl: prismIcon,
-    swatchClass: 'bg-gradient-to-tr from-fuchsia-500 to-cyan-400 border border-fuchsia-300/80 shadow-[0_0_6px_rgba(217,70,239,0.55)]',
+    swatchClass: 'bg-gradient-to-tr from-[#00f0ff] to-[#f43f5e] border border-[#f5f3ff]/40',
   },
 ];
 

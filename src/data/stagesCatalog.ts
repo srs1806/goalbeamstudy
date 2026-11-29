@@ -17,7 +17,7 @@ export const DEFAULT_STAGES_CONFIG: StageDefinition[] = [
     key: 'ref_book',
     label: 'Reference Book Study',
     shortLabel: 'Ref Book',
-    description: 'Reference book deep study (RD Sharma / RS Aggarwal / Lakhmir Singh / All in One)',
+    description: 'RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One, Oswaal, Arihant & Educart',
     icon: 'BookMarked',
     emoji: '📚',
   },
@@ -78,9 +78,9 @@ export const CATALOG_STAGES_OPTIONS: StageDefinition[] = [
   },
   {
     key: 'ref_book',
-    label: 'Reference Books (RD / RS / Lakhmir)',
+    label: 'Reference Books (RD Sharma / RS Aggarwal / Lakhmir Singh / All-in-One)',
     shortLabel: 'Ref Book',
-    description: 'Concept depth from RD Sharma, RS Aggarwal, Lakhmir Singh, or S. Chand',
+    description: 'RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One, Oswaal, Arihant, Educart & S. Chand',
     icon: 'BookOpen',
     emoji: '📚',
   },
@@ -164,14 +164,6 @@ export const CATALOG_STAGES_OPTIONS: StageDefinition[] = [
     icon: 'Award',
     emoji: '🏆',
   },
-  {
-    key: 'oswaal_arihant',
-    label: 'Question Bank (Oswaal / Arihant / Educart)',
-    shortLabel: 'Question Bank 💎',
-    description: 'Chapter-wise question bank with solutions and self-evaluation papers',
-    icon: 'Layers',
-    emoji: '💎',
-  },
 ];
 
 /**
@@ -189,12 +181,41 @@ export const STAGE_EMOJI_OPTIONS = [
  */
 export function getProfileStages(profile?: { selectedStages?: StageDefinition[] } | null): StageDefinition[] {
   if (profile && Array.isArray(profile.selectedStages) && profile.selectedStages.length >= 4) {
-    // Ensure NCERT is always present and compulsory
-    const hasNcert = profile.selectedStages.some((s) => s.key === 'ncert');
-    if (!hasNcert) {
-      return [DEFAULT_STAGES_CONFIG[0], ...profile.selectedStages];
+    const refBookOption = CATALOG_STAGES_OPTIONS.find((s) => s.key === 'ref_book') || DEFAULT_STAGES_CONFIG[1];
+    const hasRefBook = profile.selectedStages.some((s) => s.key === 'ref_book');
+    const normalized: StageDefinition[] = [];
+    const seen = new Set<string>();
+
+    for (const st of profile.selectedStages) {
+      if (st.key === 'oswaal_arihant') {
+        if (!hasRefBook && !seen.has('ref_book')) {
+          normalized.push(refBookOption);
+          seen.add('ref_book');
+        }
+        continue;
+      }
+      if (!seen.has(st.key)) {
+        normalized.push(st);
+        seen.add(st.key);
+      }
     }
-    return profile.selectedStages;
+
+    // Ensure NCERT is always present and compulsory
+    if (!seen.has('ncert')) {
+      normalized.unshift(DEFAULT_STAGES_CONFIG[0]);
+      seen.add('ncert');
+    }
+
+    // Ensure minimum 4 stages if legacy deduplication shortened the array
+    for (const fallback of DEFAULT_STAGES_CONFIG) {
+      if (normalized.length >= 4) break;
+      if (!seen.has(fallback.key)) {
+        normalized.push(fallback);
+        seen.add(fallback.key);
+      }
+    }
+
+    return normalized;
   }
   return DEFAULT_STAGES_CONFIG;
 }

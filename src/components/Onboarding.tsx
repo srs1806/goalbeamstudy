@@ -135,7 +135,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const [customStagesList, setCustomStagesList] = useState<StageDefinition[]>(() => {
     if (existingProfile?.selectedStages) {
       const defaultKeys = new Set(CATALOG_STAGES_OPTIONS.map((s) => s.key));
-      return existingProfile.selectedStages.filter((s) => !defaultKeys.has(s.key));
+      return existingProfile.selectedStages.filter((s) => s.key !== 'oswaal_arihant' && !defaultKeys.has(s.key));
     }
     return [];
   });
