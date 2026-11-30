@@ -35,7 +35,11 @@ import { LockedFeatureOverlay } from './components/LockedFeatureOverlay';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SEOContent } from './components/SEOContent';
 import { BlinkingHeart } from './components/BlinkingHeart';
-import { LaunchPortalTransition, LaunchTransitionMode } from './components/LaunchPortalTransition';
+import {
+  LaunchPortalTransition,
+  LaunchTransitionMode,
+  BrandLogoTargetKind,
+} from './components/LaunchPortalTransition';
 import { MorningNotificationModal } from './components/MorningNotificationModal';
 import { AppUpdateModal } from './components/AppUpdateModal';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
@@ -160,15 +164,14 @@ export default function App() {
     };
   });
 
-  const [currentScreen, setCurrentScreen] = useState<ActiveScreen>(() => {
-    if (typeof window !== 'undefined') {
-      const resolved = resolveScreenFromPath(window.location.pathname);
-      if (resolved) return resolved;
-    }
-    return 'dashboard';
-  });
+  const [currentScreen, setCurrentScreen] = useState<ActiveScreen>('dashboard');
+  const hasNormalizedInitialPathRef = useRef<boolean>(false);
 
-  // Launch & Onboarding transition state (plays when opening app, registering profile, or finishing guide)
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+  // Launch & Onboarding transition state (plays on initial website open for all visitors, onboarding complete, or guide complete — skips smoothly if reduced-motion is enabled)
   const [transitionState, setTransitionState] = useState<{
     isOpen: boolean;
     mode: LaunchTransitionMode;
@@ -178,20 +181,56 @@ export default function App() {
     streakDays: number;
     selectedSubjectsCount: number;
   } | null>(() => {
-    const prof = trackerState.profiles.find((p) => p.id === trackerState.activeProfileId) || trackerState.profiles[0];
-    if (prof && trackerState.profiles.length > 0) {
-      return {
-        isOpen: true,
-        mode: 'welcome-launch',
-        studentName: prof.name,
-        targetPercentage: prof.targetPercentage,
-        firstPaperDate: prof.firstPaperDate,
-        streakDays: prof.streak?.count ?? 0,
-        selectedSubjectsCount: (prof.selectedSubjectIds || []).length || 5,
-      };
-    }
-    return null;
+    if (prefersReducedMotion()) return null;
+    const prof =
+      trackerState.profiles.find((p) => p.id === trackerState.activeProfileId) ||
+      trackerState.profiles[0] ||
+      GUEST_PREVIEW_PROFILE;
+    return {
+      isOpen: true,
+      mode: 'welcome-launch',
+      studentName: prof.name,
+      targetPercentage: prof.targetPercentage,
+      firstPaperDate: prof.firstPaperDate,
+      streakDays: prof.streak?.count ?? 0,
+      selectedSubjectsCount: (prof.selectedSubjectIds || []).length || 5,
+    };
   });
+
+  const [entrancePhase, setEntrancePhase] = useState<'pending' | 'gliding' | 'revealing' | 'ready'>(() =>
+    prefersReducedMotion() ? 'ready' : 'pending'
+  );
+  const [landingTarget, setLandingTarget] = useState<BrandLogoTargetKind>('hero');
+  const entranceRevealTimerRef = useRef<number | null>(null);
+
+  const startEntranceTransition = (payload: {
+    mode: LaunchTransitionMode;
+    studentName: string;
+    targetPercentage: number;
+    firstPaperDate: string;
+    streakDays: number;
+    selectedSubjectsCount: number;
+  }) => {
+    if (entranceRevealTimerRef.current) {
+      window.clearTimeout(entranceRevealTimerRef.current);
+      entranceRevealTimerRef.current = null;
+    }
+    if (prefersReducedMotion()) {
+      setTransitionState(null);
+      setEntrancePhase('ready');
+      return;
+    }
+    setEntrancePhase('pending');
+    setTransitionState({ isOpen: true, ...payload });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (entranceRevealTimerRef.current) {
+        window.clearTimeout(entranceRevealTimerRef.current);
+      }
+    };
+  }, []);
 
   // Ensure all lazy page bundles preload eagerly even when portal splash is skipped
   useEffect(() => {
@@ -279,12 +318,17 @@ export default function App() {
     const targetPath = getScreenHref(currentScreen);
     const normCurrent = window.location.pathname.replace(/\/+$/, '') || '/';
     const normTarget = targetPath.replace(/\/+$/, '') || '/';
+
+    if (!hasNormalizedInitialPathRef.current) {
+      hasNormalizedInitialPathRef.current = true;
+      if (normCurrent !== normTarget || window.location.search.includes('q=')) {
+        window.history.replaceState({ screen: currentScreen }, '', targetPath);
+      }
+      return;
+    }
+
     if (normCurrent !== normTarget) {
-      const keepSearch =
-        currentScreen === 'resources' && window.location.search.includes('q=')
-          ? window.location.search
-          : '';
-      window.history.pushState({ screen: currentScreen }, '', targetPath + keepSearch);
+      window.history.pushState({ screen: currentScreen }, '', targetPath);
     }
   }, [currentScreen]);
 
@@ -437,12 +481,11 @@ export default function App() {
     }
   }, [activeProfile?.id]);
 
-  // Handle URL action (?action=mark_done) and Google/Chrome SearchAction (?q=...)
+  // Handle quick notification action (?action=mark_done) while keeping reload strictly on the Home screen
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const action = params.get('action');
-      const searchQ = params.get('q');
       if (action === 'mark_done' && activeProfile) {
         const payload = buildSectionWiseMorningPayload(activeProfile, trackerState.language || 'en');
         if (payload.sectionTargets && payload.sectionTargets.length > 0) {
@@ -450,11 +493,6 @@ export default function App() {
           handleUpdateStage(top.subjectId, top.chapterId, top.nextStageKey, 'done');
         }
         window.history.replaceState({}, document.title, window.location.pathname);
-      } else if (searchQ && searchQ.trim()) {
-        setResourcesSubjectFilter('all');
-        setResourcesCategoryFilter('all');
-        setResourcesSearchQuery(searchQ.trim());
-        setCurrentScreen('resources');
       }
     }
   }, [activeProfile?.id]);
@@ -800,8 +838,7 @@ export default function App() {
     });
     setIsUpdatingFormInPlace(false);
     setCurrentScreen('dashboard');
-    setTransitionState({
-      isOpen: true,
+    startEntranceTransition({
       mode: 'onboarding-complete',
       studentName: newProfile.name,
       targetPercentage: newProfile.targetPercentage,
@@ -827,6 +864,7 @@ export default function App() {
     setTrackerState(freshState);
     setCurrentScreen('onboarding');
     setTransitionState(null);
+    setEntrancePhase('ready');
     setShowVideoTourModal(false);
   };
 
@@ -1101,7 +1139,11 @@ export default function App() {
   const isLockedViewportScreen = currentScreen === 'onboarding';
 
   return (
-    <div className="h-dvh w-full max-w-full overflow-hidden flex flex-col bg-[var(--bg-main)] text-[var(--text-primary)] antialiased selection:bg-cyan-500 selection:text-black">
+    <div
+      data-entrance-phase={entrancePhase}
+      data-entrance-target={landingTarget}
+      className="h-dvh w-full max-w-full overflow-hidden flex flex-col bg-[var(--bg-main)] text-[var(--text-primary)] antialiased selection:bg-cyan-500 selection:text-black"
+    >
       {/* 5-Mode Quantum Aperture Portal Overlay */}
       <ThemeTransitionOverlay transition={modeTransition} />
 
@@ -1124,7 +1166,7 @@ export default function App() {
 
       {/* 5-Day Post-Exam Auto-Reset & Academic Year Rollover Toast Banner */}
       {autoResetNotification && (
-        <div className="shrink-0 w-full bg-[var(--bg-card)] border-b border-[var(--border-color)] text-[var(--text-primary)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm animate-in slide-in-from-top duration-300">
+        <div className="entrance-reveal-node entrance-delay-1 shrink-0 w-full bg-[var(--bg-card)] border-b border-[var(--border-color)] text-[var(--text-primary)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm animate-in slide-in-from-top duration-300">
           <div className="flex items-center gap-2.5 max-w-5xl min-w-0">
             <IconFrame icon={PartyPopper} size="sm" tone="emerald" />
             <span className="font-semibold text-[var(--text-primary)] break-words">{autoResetNotification}</span>
@@ -1144,11 +1186,13 @@ export default function App() {
       <main
         id="app-main-scroll"
         ref={mainScrollRef}
-        className={
+        className={`${
+          currentScreen !== 'dashboard' ? 'entrance-reveal-node entrance-delay-2 ' : ''
+        }${
           currentScreen === 'onboarding'
             ? 'relative flex-1 min-h-0 w-full max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-3 overflow-y-auto overflow-x-clip flex flex-col items-center justify-start sm:justify-center'
             : 'relative flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-5 sm:pt-6 pb-24 sm:pb-28 overflow-y-auto overflow-x-clip'
-        }
+        }`}
       >
         <Suspense
           fallback={
@@ -1372,17 +1416,15 @@ export default function App() {
                 isIncompleteProfile={isIncompleteProfile}
                 onCompleteProfile={goCompleteProfile}
                 onTriggerLaunchTransition={() => {
-                  if (activeProfile) {
-                    setTransitionState({
-                      isOpen: true,
-                      mode: 'welcome-launch',
-                      studentName: activeProfile.name,
-                      targetPercentage: activeProfile.targetPercentage,
-                      firstPaperDate: activeProfile.firstPaperDate,
-                      streakDays: activeProfile.streak?.count ?? 0,
-                      selectedSubjectsCount: (activeProfile.selectedSubjectIds || []).length || 5,
-                    });
-                  }
+                  const prof = activeProfile || GUEST_PREVIEW_PROFILE;
+                  startEntranceTransition({
+                    mode: 'welcome-launch',
+                    studentName: prof.name,
+                    targetPercentage: prof.targetPercentage,
+                    firstPaperDate: prof.firstPaperDate,
+                    streakDays: prof.streak?.count ?? 0,
+                    selectedSubjectsCount: (prof.selectedSubjectIds || []).length || 5,
+                  });
                 }}
               />
             );
@@ -1423,7 +1465,7 @@ export default function App() {
 
         {/* Website Footer (hidden during zero-scroll entry & chapter selection screens) */}
         {!isLockedViewportScreen && (
-          <footer className="mt-10 pt-6 pb-5 border-t border-[var(--border-color)] flex flex-col items-center justify-center text-center gap-2.5">
+          <footer className="entrance-reveal-node entrance-delay-4 mt-10 pt-6 pb-5 border-t border-[var(--border-color)] flex flex-col items-center justify-center text-center gap-2.5">
             <div className="flex flex-wrap items-center justify-center gap-2">
               <div className="creator-signature inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-xs sm:text-sm">
                 <span className="creator-prefix">Made with</span>
@@ -1470,12 +1512,12 @@ export default function App() {
         <div
           id="app-scroll-gate"
           aria-hidden="true"
-          className="scroll-horizon-gate"
+          className="entrance-reveal-node entrance-delay-3 scroll-horizon-gate"
         />
       )}
 
       {/* Offline Status Indicator */}
-      <OfflineIndicator />
+      {entrancePhase === 'ready' && <OfflineIndicator />}
 
       {/* Bottom Navigation visible across Dashboard & all workspaces */}
       {currentScreen !== 'onboarding' && (
@@ -1512,17 +1554,15 @@ export default function App() {
                 onProceedToDashboard={() => {
                   setShowVideoTourModal(false);
                   setCurrentScreen('dashboard');
-                  if (activeProfile) {
-                    setTransitionState({
-                      isOpen: true,
-                      mode: 'tour-complete',
-                      studentName: activeProfile.name,
-                      targetPercentage: activeProfile.targetPercentage,
-                      firstPaperDate: activeProfile.firstPaperDate,
-                      streakDays: activeProfile.streak?.count ?? 0,
-                      selectedSubjectsCount: (activeProfile.selectedSubjectIds || []).length || 5,
-                    });
-                  }
+                  const prof = activeProfile || GUEST_PREVIEW_PROFILE;
+                  startEntranceTransition({
+                    mode: 'tour-complete',
+                    studentName: prof.name,
+                    targetPercentage: prof.targetPercentage,
+                    firstPaperDate: prof.firstPaperDate,
+                    streakDays: prof.streak?.count ?? 0,
+                    selectedSubjectsCount: (prof.selectedSubjectIds || []).length || 5,
+                  });
                 }}
               />
             </Suspense>
@@ -1539,7 +1579,27 @@ export default function App() {
           firstPaperDate={transitionState.firstPaperDate}
           streakDays={transitionState.streakDays}
           selectedSubjectsCount={transitionState.selectedSubjectsCount}
-          onComplete={() => setTransitionState(null)}
+          onBeforeMeasure={resetScrollToTop}
+          onGlideStart={(targetKind) => {
+            setLandingTarget(targetKind);
+            setEntrancePhase('gliding');
+          }}
+          onComplete={(targetKind) => {
+            flushSync(() => {
+              setLandingTarget(targetKind);
+              setEntrancePhase('revealing');
+            });
+            window.requestAnimationFrame(() => {
+              setTransitionState(null);
+            });
+            if (entranceRevealTimerRef.current) {
+              window.clearTimeout(entranceRevealTimerRef.current);
+            }
+            entranceRevealTimerRef.current = window.setTimeout(() => {
+              setEntrancePhase('ready');
+              entranceRevealTimerRef.current = null;
+            }, 640);
+          }}
         />
       )}
 
@@ -1597,7 +1657,7 @@ export default function App() {
       />
 
       {/* 3-Day Inactivity Notification Resume / Pause Confirmation Prompt */}
-      {showInactivityModal && activeProfile && (
+      {entrancePhase === 'ready' && !transitionState?.isOpen && showInactivityModal && activeProfile && (
         <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150">
           <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="sm:hidden flex justify-center -mt-1 pb-1">
@@ -1685,7 +1745,11 @@ export default function App() {
       )}
 
       {/* 2nd Visit Notification Opt-in Prompt Modal (Not shown on 1st visit) */}
-      {showSecondVisitPromptModal && activeProfile && !showInactivityModal && (
+      {entrancePhase === 'ready' &&
+        !transitionState?.isOpen &&
+        showSecondVisitPromptModal &&
+        activeProfile &&
+        !showInactivityModal && (
         <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
           <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="sm:hidden flex justify-center -mt-1 pb-1">
@@ -1834,7 +1898,7 @@ export default function App() {
 
       {/* Qualifying Website Update Screen (Strictly Form Changes & New Features Only) */}
       <AppUpdateModal
-        update={pendingAppUpdate}
+        update={entrancePhase === 'ready' && !transitionState?.isOpen ? pendingAppUpdate : null}
         onDismiss={() => {
           if (pendingAppUpdate?.latestVersion) {
             try {

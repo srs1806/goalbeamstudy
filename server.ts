@@ -1276,6 +1276,126 @@ app.post('/api/search-education-catalog', async (req: Request, res: Response) =>
 });
 
 // ============================================================================
+// 6.5 Interactive AI Website Guide Q&A (gemini-4-hydrogen + Google Search)
+// ============================================================================
+app.post('/api/guide/interact', async (req: Request, res: Response) => {
+  const {
+    stepIndex = 0,
+    stepTitle = 'GOALBEAM Interactive Website Guide',
+    guideQuestion = '',
+    userAnswer = '',
+    language = 'hinglish',
+    history = [],
+  } = req.body || {};
+
+  const cleanAnswer = String(userAnswer || '').trim().slice(0, 600);
+  if (!cleanAnswer) {
+    return res.status(400).json({ success: false, error: 'Please choose an option or enter your question.' });
+  }
+
+  const langRule =
+    language === 'hinglish'
+      ? 'Respond in warm, natural Hinglish (friendly mix of Hindi in Latin script + English academic terms, concise 3-5 sentences plus 2-3 punchy bullet points).'
+      : 'Respond in clear, encouraging English (concise 3-5 sentences plus 2-3 punchy bullet points).';
+
+  const platformKnowledge = `GOALBEAM ⚡ CBSE Class 10 Course & Study Matrix — Key Features & Why Only GOALBEAM Is Best:
+1. Instant Zero-Login Access + Stage-by-Stage Logo Entrance: Opens immediately with no signup wall, auto-saves progress locally + JSON offline export, PWA installable.
+2. Strictly CBSE Class 10 (54 Official Subjects): Complete rationalized syllabus, Reference Books selector (RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One), custom study stages (NCERT, Ref Book, PYQ/CBQ, Worksheet), personal chapter notes & Batch Catch-Up Wizard.
+3. Red / Yellow / Green Exam Weightage & Difficulty Zones (LAST 90 Blueprint): Maths, Science & Social Science chapters color-coded into Red Zone (high weightage / tougher practice priority), Yellow Zone (medium priority), and Green Zone (scoring/normal).
+4. Resources Vault + Official NCERT & ePathshala/DIKSHA Mirrors: Direct NCERT chapter PDFs paired with secondary official mirrors (ePathshala & DIKSHA) so chapters never stall, plus CBSE SQPs, PYQs, Marking Schemes, Interactive Class 10 SST Map Work Checklist, and Google Search Resource Finder.
+5. Goalbeam AI Study Studio & Practice Arena: Chapter-wise 10-MCQ Google-grounded board sprints + Flip Flashcards, MindDesk Tutor, CanvasCraft Visual Diagrams, Motion Concept Explainers, PulseRadar Search + Voice Mic (gemini-3.5-transcribe), ScholarCast briefings & SonicFlow focus music.
+6. Fast Mobile 3D Focus Garden + Separated Clean Profile Settings + Live Real Leaderboard: Three.js 3D study tree loads lazily on click for ultra-fast budget phones, clean separated Settings (25 textbook languages, 5 themes: Dusk, Pearl, Amber, Jade, Prism, separate font/medium controls), 5:00 AM daily streak, and real SSE-synced Live Syllabus Leaderboard.`;
+
+  const prompt = `${platformKnowledge}
+
+Current Guide Checkpoint (${Number(stepIndex) + 1}/6): ${stepTitle}
+Guide Question Asked: "${String(guideQuestion || '')}"
+Student Selected / Answered: "${cleanAnswer}"
+
+Recent Guide Conversation:
+${Array.isArray(history) ? history.slice(-6).map((h: any) => `${h.role}: ${String(h.text || '').slice(0, 200)}`).join('\n') : ''}
+
+TASK:
+1. Directly respond to the student's choice/question with practical tips on how to use that exact GOALBEAM feature today.
+2. Clearly highlight 1-2 reasons WHY ONLY GOALBEAM is better than ordinary websites or scattered PDFs for that topic.
+3. Use Google Search grounding if the student asks about latest CBSE Class 10 board patterns, SQPs, or syllabus details.
+4. ${langRule}`;
+
+  const fallbackReplies: Record<number, { hinglish: string; english: string }> = {
+    0: {
+      hinglish: `Bahut badhiya choice! **${cleanAnswer}** par focus karne ke liye GOALBEAM bina kisi login wall ke turant open hota hai.\n\n• **Zero-Friction Start**: First Board Paper live countdown aur **5:00 AM daily streak** seedha Home Dashboard par track hote hain.\n• **Why Only GOALBEAM Is Best**: Doosri websites signups aur ads me time waste karti hain, jabki GOALBEAM 1 second me CBSE Class 10 ka poora command center deta hai.`,
+      english: `Great choice! To master **${cleanAnswer}**, GOALBEAM opens straight into your personalized workspace with zero login friction.\n\n• **Instant Tracking**: Watch your real-time First Board Paper countdown and **5:00 AM automatic streak rollover** right on Home.\n• **Why Only GOALBEAM Is Best**: Unlike generic apps full of paywalls and clutter, GOALBEAM launches in 1 second built exclusively for CBSE Class 10.`,
+    },
+    1: {
+      hinglish: `**Red / Yellow / Green Priority Zones** (${cleanAnswer}) board marks boost karne ka sabse smart tareeka hai!\n\n• **LAST 90 Weightage System**: Maths, Science aur SST ke sabhi chapters weightage aur difficulty ke hisaab se Red, Yellow aur Green me arranged hain, saath me Reference Books (**RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One**) aur NCERT stage checklist bhi hai.\n• **Why Only GOALBEAM Is Best**: Koi doosra tracker chapters ko Red/Yellow/Green board weightage + 4-stage completion + personal notes ke saath merge nahi karta.`,
+      english: `Using the **Red / Yellow / Green Priority Zones** for **${cleanAnswer}** is the smartest way to maximize board marks!\n\n• **LAST 90 Blueprint**: Maths, Science, and SST chapters are categorized into Red (high-weightage/tough), Yellow (medium), and Green (quick-scoring) zones alongside 4-stage mastery and Reference Books.\n• **Why Only GOALBEAM Is Best**: Standard checklists treat every chapter equally; GOALBEAM tells you exactly which tough chapters deserve extra practice first.`,
+    },
+    2: {
+      hinglish: `**${cleanAnswer}** ke liye Resources Vault aapka sabse bada time-saver hai!\n\n• **Dual Official Mirrors**: Agar ` + '`ncert.nic.in`' + ` slow ho toh har chapter ke paas seedha **ePathshala aur DIKSHA** ka verified mirror link hai, saath hi **Class 10 SST Map Work Checklist**, 2026-27 SQPs, aur Live Google Search Finder.\n• **Why Only GOALBEAM Is Best**: Dead PDF links aur fake blogs ke bajaye aapko direct official CBSE & NCERT mirrors ek jagah milte hain.`,
+      english: `For **${cleanAnswer}**, the Resources Vault saves hours of searching!\n\n• **NCERT + ePathshala/DIKSHA Mirrors**: Every chapter pairs direct NCERT PDFs with official backup mirrors so downloads never stall, plus our **SST Map Work Checklist**, SQPs, and Live Search.\n• **Why Only GOALBEAM Is Best**: You never hit broken links or clickbait blogs — only verified board materials in 3 clean clicks.`,
+    },
+    3: {
+      hinglish: `**${cleanAnswer}** Goalbeam AI Study Studio ko ek complete multi-modal tutor banata hai!\n\n• **All-In-One Creative Study Engine**: Science/Maths diagrams, 16:9 & 9:16 kinetic motion explainers, Focus music composer, Google Search grounded answers, aur **` + 'gemini-3.5-transcribe`' + ` Voice Mic** sab ek modal me hain.\n• **Why Only GOALBEAM Is Best**: Strict Academic Focus Guard ensure karta hai ki AI 100% Class 10 CBSE board exam mastery par centered rahe.`,
+      english: `Choosing **${cleanAnswer}** showcases why Goalbeam AI Studio goes far beyond ordinary chatbots!\n\n• **Multi-Modal Study Power**: Build Science diagrams, kinetic 16:9 / 9:16 concept motion, ambient focus music, Google-grounded CBSE facts, and **` + 'gemini-3.5-transcribe`' + ` Voice Mic** dictation.\n• **Why Only GOALBEAM Is Best**: Every tool is guard-railed specifically for CBSE Class 10 step-marking and clarity.`,
+    },
+    4: {
+      hinglish: `**${cleanAnswer}** consistency aur exam confidence dono double karta hai!\n\n• **Mobile-Fast 3D Garden & Real Leaderboard**: Three.js 3D tree sirf click par lazy-load hota hai taaki budget phones fast chalein, aur **Live SSE Leaderboard** website ke real students ke beech aapki actual rank dikhata hai.\n• **Why Only GOALBEAM Is Best**: Bot scores nahi, sirf genuine CBSE syllabus progress aur distraction-free Pomodoro focus points!`,
+      english: `**${cleanAnswer}** doubles both consistency and board exam confidence!\n\n• **Lazy-Loaded 3D Garden & Real Ranks**: Our Three.js 3D forest loads strictly on demand so mobile phones stay instant, paired with Google-grounded **10-MCQ Sprints** and the real **SSE Live Leaderboard**.\n• **Why Only GOALBEAM Is Best**: Zero fake bot scores — only real student syllabus metrics and active recall mastery.`,
+    },
+    5: {
+      hinglish: `Yeh hai **5 Reasons Why Only GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **All-in-One CBSE 54-Subject OS**: Chapters + Red/Yellow/Green Zones + NCERT/ePathshala Mirrors + 10-MCQ Quizzes + 3D Focus Garden + Separated Profile Settings (25 Languages, 5 Themes).\n• **100% Offline Backup & Zero Login Wall**: Aapka saara data safe rehta hai — ab neeche **"Start Studying in GOALBEAM"** par click karke apna board target lock karein!`,
+      english: `Here is why **ONLY GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **Complete CBSE 54-Subject Study OS**: Combines Red/Yellow/Green Weightage Zones, NCERT + ePathshala/DIKSHA Mirrors, 10-MCQ Sprints, Lazy 3D Focus Garden, Clean Separated Settings (25 Languages, 5 Themes), and Real Leaderboard.\n• **Zero Paywall & Instant Offline Backup**: Everything stays fast, organized, and yours — click **"Start Studying in GOALBEAM"** whenever ready!`,
+    },
+  };
+
+  try {
+    const { ai } = getGenAIClient();
+    const response = await withTimeoutMs(
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+          systemInstruction:
+            'You are the friendly interactive AI Website Guide inside GOALBEAM CBSE Class 10 Course Tracker. Explain features accurately, show enthusiasm without fluff, and format cleanly in concise markdown.',
+        },
+      }),
+      9000,
+      'Interactive Website Guide'
+    );
+
+    const text = (response.text || '').trim();
+    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const groundingLinks = extractPdfAndPortalLinks(text, rawChunks).slice(0, 4);
+
+    if (text) {
+      return res.json({
+        success: true,
+        reply: text,
+        groundingLinks,
+        model: 'gemini-4-hydrogen',
+        timestamp: new Date().toISOString(),
+      });
+    }
+  } catch (err: any) {
+    console.warn('Guide interact using curated fallback:', err?.message || err);
+  }
+
+  const idx = Math.max(0, Math.min(5, Number(stepIndex) || 0));
+  const fb = fallbackReplies[idx] || fallbackReplies[0];
+  return res.json({
+    success: true,
+    reply: language === 'english' ? fb.english : fb.hinglish,
+    groundingLinks: [
+      { title: 'CBSE Academic Class 10 Portal', url: 'https://cbseacademic.nic.in/', isPdf: false },
+      { title: 'NCERT Official Textbooks', url: 'https://ncert.nic.in/textbook.php', isPdf: false },
+    ],
+    model: 'gemini-4-hydrogen',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// ============================================================================
 // 7. Aura AI Multi-Turn Chat Endpoint (History + Personas + Speed/Deep Tiers)
 // Models: gemini-4-hydrogen (XHIGH/HIGH/MEDIUM/LOW) & gemini-3.1-flash-lite
 // ============================================================================

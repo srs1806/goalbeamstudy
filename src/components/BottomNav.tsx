@@ -40,7 +40,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Primary Mobile Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)]/92 backdrop-blur-md border-t border-[var(--border-color)] px-2 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] select-none"
+      className="entrance-reveal-node entrance-delay-3 fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)]/92 backdrop-blur-md border-t border-[var(--border-color)] px-2 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] select-none"
     >
       <div className="max-w-md mx-auto flex items-center justify-between relative px-0.5 sm:px-1 min-h-[54px] sm:min-h-[58px]">
         {/* Left 2 Items Symmetrically Distributed */}

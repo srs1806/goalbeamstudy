@@ -174,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   return (
-    <header className="sticky top-0 z-50 shrink-0 w-full backdrop-blur-md bg-[var(--bg-card)]/90 border-b border-[var(--border-color)] px-2.5 sm:px-6 py-1.5 sm:py-2.5">
+    <header className="entrance-header-chrome sticky top-0 z-50 shrink-0 w-full backdrop-blur-md bg-[var(--bg-card)]/90 border-b border-[var(--border-color)] px-2.5 sm:px-6 py-1.5 sm:py-2.5">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 min-h-[44px]">
         {/* Left: Brand Lockup (Main Logo Preserved) */}
         <button
@@ -183,10 +183,13 @@ export const Header: React.FC<HeaderProps> = ({
           className="flex items-center gap-2 sm:gap-3 text-left group transition-opacity hover:opacity-90 focus:outline-none min-w-0 cursor-pointer shrink"
           title="GOALBEAM Study Tracker - Go to Dashboard"
         >
-          <div className="shrink-0 rounded-full border border-[var(--border-color)] p-0.5 bg-[var(--bg-elevated)]">
+          <div
+            data-brand-logo-target="header"
+            className="shrink-0 rounded-full border border-[var(--border-color)] p-0.5 bg-[var(--bg-elevated)]"
+          >
             <Logo size="sm" className="w-7 h-7 sm:w-9 sm:h-9 rounded-full" />
           </div>
-          <div className="min-w-0 flex flex-col justify-center">
+          <div className="entrance-reveal-node entrance-delay-1 min-w-0 flex flex-col justify-center">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-sm sm:text-lg lg:text-xl flex items-center gap-1 leading-none truncate">
                 <span className="brand-wordmark">GOALBEAM</span>
@@ -202,7 +205,7 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* Right Controls: Strictly Single Row on Every Viewport */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
+        <div className="entrance-reveal-node entrance-delay-1 flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
           <PWAInstallButton variant="header-mobile" className="sm:hidden" />
           <PWAInstallButton variant="header-desktop" className="hidden sm:inline-flex" />
 

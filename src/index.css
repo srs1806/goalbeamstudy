@@ -752,70 +752,349 @@ body {
   display: inline-block;
 }
 
-/* Cinematic Full-Screen Logo Entrance & 3D Flip Exit */
-@keyframes portal-3d-flip-exit {
+/* Calm Stage-by-Stage Logo Fusion Glow, Orbital Framing, Shockwave Rings & Sheen */
+@keyframes portal-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes portal-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.portal-orbit-cw {
+  animation: portal-orbit-cw 14s linear infinite;
+}
+
+.portal-orbit-ccw {
+  animation: portal-orbit-ccw 9s linear infinite;
+}
+
+@keyframes logo-fusion-bloom {
   0% {
-    transform: perspective(1200px) rotateY(0deg) scale(1);
-    opacity: 1;
-    filter: brightness(1);
-  }
-  50% {
-    transform: perspective(1200px) rotateY(45deg) scale(1.06);
-    opacity: 0.75;
-    filter: brightness(1.5) contrast(1.2);
-  }
-  100% {
-    transform: perspective(1200px) rotateY(90deg) scale(0.8);
-    opacity: 0;
-    filter: brightness(2.5);
-  }
-}
-
-.portal-exit-flip {
-  animation: portal-3d-flip-exit 0.75s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards !important;
-  transform-origin: center center;
-  pointer-events: none;
-}
-
-@keyframes pink-aura-burst {
-  0% {
-    transform: scale(0.5);
-    opacity: 0;
-    filter: blur(25px);
-  }
-  55% {
-    transform: scale(1.25);
-    opacity: 0.95;
-    filter: blur(35px);
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0.8;
-    filter: blur(28px);
-  }
-}
-
-.pink-light-aura {
-  animation: pink-aura-burst 1.6s ease-out forwards;
-}
-
-@keyframes pan-in-bounce {
-  0% {
-    transform: scale(0.2) rotate(-8deg);
+    transform: scale(0.72);
     opacity: 0;
   }
-  65% {
-    transform: scale(1.06) rotate(2deg);
-    opacity: 1;
+  38% {
+    transform: scale(1.22);
+    opacity: 0.96;
   }
   100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
+    transform: scale(1.06);
+    opacity: 0;
   }
 }
 
-.panther-entrance {
-  animation: pan-in-bounce 1.15s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+.logo-fusion-bloom {
+  animation: logo-fusion-bloom 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes logo-fusion-ring {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.66);
+    opacity: 0;
+  }
+}
+
+.logo-fusion-ring {
+  animation: logo-fusion-ring 0.96s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.logo-fusion-ring-delayed {
+  opacity: 0;
+  animation: logo-fusion-ring 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+
+@keyframes logo-glint-pop {
+  0% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.18) rotate(35deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0) rotate(80deg);
+    opacity: 0;
+  }
+}
+
+.logo-glint-pop {
+  opacity: 0;
+  animation: logo-glint-pop 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes portal-bar-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+.portal-bar-shimmer {
+  animation: portal-bar-shimmer 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes logo-fusion-sheen {
+  0% {
+    transform: translate3d(-165%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.98;
+  }
+  80% {
+    opacity: 0.98;
+  }
+  100% {
+    transform: translate3d(175%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.logo-fusion-sheen {
+  animation: logo-fusion-sheen 0.9s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@keyframes logo-piece-base-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, -120px) scale(0.45);
+  }
+  20% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes logo-piece-left-cyan-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(-1 * min(30vw, 310px)), min(20vh, 180px), 0) rotate(-32deg) scale(1.26);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(calc(-1 * min(26vw, 270px)), min(17vh, 152px), 0) rotate(-26deg) scale(1.22);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(-8px, 6px, 0) rotate(-3deg) scale(1.03);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(2px, -2px, 0) rotate(1.4deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes logo-piece-gold-crest-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(-1 * min(24vw, 260px)), calc(-1 * min(22vh, 190px)), 0) rotate(28deg) scale(1.26);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(calc(-1 * min(20vw, 220px)), calc(-1 * min(19vh, 162px)), 0) rotate(22deg) scale(1.22);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(-6px, -8px, 0) rotate(3deg) scale(1.03);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(2px, 2px, 0) rotate(-1.2deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes logo-piece-right-leaf-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(min(30vw, 310px), calc(-1 * min(18vh, 175px)), 0) rotate(30deg) scale(1.26);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(min(26vw, 270px), calc(-1 * min(15vh, 148px)), 0) rotate(24deg) scale(1.22);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(8px, -6px, 0) rotate(3deg) scale(1.03);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(-2px, 2px, 0) rotate(-1.4deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes logo-piece-center-s-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(min(6vw, 60px), min(22vh, 185px), 150px) rotate(-20deg) scale(2.05);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(min(4.5vw, 48px), min(18vh, 150px), 120px) rotate(-15deg) scale(1.86);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, 5px, 12px) rotate(-2deg) scale(1.08);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) rotate(1deg) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes logo-lock-ping {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+.logo-piece-base-in {
+  animation: logo-piece-base-in 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.logo-piece-left-cyan-in {
+  animation: logo-piece-left-cyan-in 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.logo-piece-gold-crest-in {
+  animation: logo-piece-gold-crest-in 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.logo-piece-right-leaf-in {
+  animation: logo-piece-right-leaf-in 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.logo-piece-center-s-in {
+  animation: logo-piece-center-s-in 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.logo-lock-ping {
+  animation: logo-lock-ping 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Entrance Choreography Shell:
+   Keeps header chrome, navigation, hero headline/buttons & page content hidden cleanly
+   until the formed emblem glides & docks into its exact target slot. */
+[data-entrance-phase="pending"] .entrance-reveal-node,
+[data-entrance-phase="gliding"] .entrance-reveal-node {
+  opacity: 0 !important;
+  transform: translate3d(0, 12px, 0) !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+[data-entrance-phase="pending"] .entrance-header-chrome,
+[data-entrance-phase="gliding"] .entrance-header-chrome,
+[data-entrance-phase="pending"] .entrance-hero-chrome,
+[data-entrance-phase="gliding"] .entrance-hero-chrome {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+
+[data-entrance-phase="pending"] .entrance-hero-chrome::before,
+[data-entrance-phase="gliding"] .entrance-hero-chrome::before,
+[data-entrance-phase="pending"] .entrance-hero-chrome > .hero-ambient-glow,
+[data-entrance-phase="gliding"] .entrance-hero-chrome > .hero-ambient-glow {
+  opacity: 0 !important;
+}
+
+[data-entrance-phase="pending"] [data-brand-logo-target],
+[data-entrance-phase="gliding"] [data-brand-logo-target] {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* Instant zero-flicker pixel lock on whichever brand slot received the flying emblem */
+[data-entrance-phase="revealing"][data-entrance-target="hero"] [data-brand-logo-target="hero"],
+[data-entrance-phase="revealing"][data-entrance-target="header"] [data-brand-logo-target="header"] {
+  opacity: 1 !important;
+  transition: none !important;
+}
+
+[data-entrance-phase="revealing"][data-entrance-target="hero"] [data-brand-logo-target="header"] {
+  opacity: 1;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.04s;
+}
+
+[data-entrance-phase="revealing"] .entrance-header-chrome,
+[data-entrance-phase="revealing"] .entrance-hero-chrome {
+  transition:
+    background-color 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-entrance-phase="revealing"] .entrance-reveal-node {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.56s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-entrance-phase="revealing"] .entrance-delay-1 {
+  transition-delay: 40ms !important;
+}
+
+[data-entrance-phase="revealing"] .entrance-delay-2 {
+  transition-delay: 110ms !important;
+}
+
+[data-entrance-phase="revealing"] .entrance-delay-3 {
+  transition-delay: 180ms !important;
+}
+
+[data-entrance-phase="revealing"] .entrance-delay-4 {
+  transition-delay: 250ms !important;
 }
 
 /* Static Guide Icon (motion removed for smooth rendering) */
@@ -1480,15 +1759,26 @@ html.theme-transitioning.theme-vt-cyberpunk::view-transition-new(mode-portal-fx)
   .heart-blink,
   .heart-beat-glow,
   .animate-border-blink-only,
-  .stage-targeted-beacon {
+  .stage-targeted-beacon,
+  .portal-orbit-cw,
+  .portal-orbit-ccw,
+  .logo-fusion-bloom,
+  .logo-fusion-ring,
+  .logo-fusion-ring-delayed,
+  .logo-glint-pop,
+  .portal-bar-shimmer,
+  .logo-fusion-sheen {
     animation: none !important;
   }
 
-  [data-scroll-dir] {
+  [data-scroll-dir],
+  .entrance-reveal-node,
+  [data-brand-logo-target] {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
     transition: none !important;
+    pointer-events: auto !important;
   }
 
   .scroll-horizon-gate,

@@ -26,6 +26,7 @@ import {
   Lock,
   ChevronDown,
   ChevronUp,
+  Film,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import confetti from 'canvas-confetti';
@@ -268,7 +269,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
       {/* Top Bar Below Header: 1-Row / Max 2-Line Curiosity Vault (Extras, Community & Achievements) */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-card)] to-amber-500/10 border border-cyan-500/45 shadow-[0_0_20px_rgba(6,182,212,0.12)] hover:border-cyan-400/75 transition-all">
+      <section
+        data-scroll-skip="true"
+        className="entrance-reveal-node entrance-delay-3 relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-card)] to-amber-500/10 border border-cyan-500/45 shadow-[0_0_20px_rgba(6,182,212,0.12)] hover:border-cyan-400/75 transition-all"
+      >
         <button
           type="button"
           onClick={toggleExtrasShelf}
@@ -499,16 +503,51 @@ export const Dashboard: React.FC<DashboardProps> = ({
         )}
       </section>
 
+      {/* Dedicated Single-Row Website Guide Bar directly below Extras, Community & Achievements */}
+      {onOpenGuide && (
+        <div
+          data-scroll-skip="true"
+          className="entrance-reveal-node entrance-delay-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/70 px-3.5 sm:px-5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+              <Film className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
+                Website Video Guide
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                Every Feature Walkthrough, Priority Zones, Dual Mirrors &amp; Why Only GOALBEAM Is Best
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-all"
+          >
+            <Film className="w-3.5 h-3.5 shrink-0" />
+            <span>Website Guide</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        </div>
+      )}
+
       {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions (Resources & Day Streak) */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div
+        data-scroll-skip="true"
+        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl"
+      >
+        <div className="hero-ambient-glow absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
           <div className="flex items-center gap-3 sm:gap-5 min-w-0 w-full sm:w-auto">
             {/* Circular Completion Button with Animated Velocity Arc around Logo */}
             <button
               type="button"
               onClick={isGuestLocked ? () => onNavigate('onboarding') : handleFlexProgress}
-              className={`relative shrink-0 flex items-center justify-center p-2 sm:p-2.5 rounded-full cursor-pointer group transition-colors ${velocityMode.glowClass}`}
+              className={`entrance-hero-chrome relative shrink-0 flex items-center justify-center p-2 sm:p-2.5 rounded-full cursor-pointer group transition-colors ${velocityMode.glowClass}`}
               title={
                 isGuestLocked
                   ? 'Click on me to unlock for free'
@@ -516,7 +555,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               }
             >
               <svg
-                className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+                className="entrance-reveal-node entrance-delay-2 absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
                 viewBox="0 0 120 120"
               >
                 <defs>
@@ -552,12 +591,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 />
               </svg>
 
-              <div className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950">
+              <div
+                data-brand-logo-target="hero"
+                className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950"
+              >
                 <Logo size="hero" borderless={true} className="w-full h-full rounded-full" />
               </div>
             </button>
 
-            <div className="min-w-0 flex-1">
+            <div className="entrance-reveal-node entrance-delay-2 min-w-0 flex-1">
               <div className="space-y-2">
                 {isGuestLocked ? (
                   <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
@@ -585,7 +627,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Core Daily Actions (Resources + Day Streak) */}
-          <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
+          <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2.5 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
             <button
               type="button"
               onClick={() => onNavigate('resources')}
@@ -621,7 +663,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Essential 3-KPI Strip: 1st Paper Countdown, Daily Study Target & Overall Progress */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div
+        data-scroll-skip="true"
+        className="entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
+      >
         <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
@@ -698,7 +743,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* TIER 2: PRIMARY FOCUS ANCHOR — Today's Target First */}
       {sectionTargets.length > 0 && (() => {
         const targetsPanel = (
-          <div data-scroll="bottom" className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5">
+          <div
+            data-scroll="bottom"
+            className="entrance-reveal-node entrance-delay-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
+          >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5 [text-wrap:balance]">
                 <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
