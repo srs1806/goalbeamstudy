@@ -415,3 +415,57 @@ export function resetTrackerState(): TrackerState {
   saveTrackerState(newState);
   return newState;
 }
+
+/**
+ * Resets ONLY the student's chapter section activities (any stage marked 'in_progress' or 'done'
+ * and chapter completion flag) while preserving their profile name, exam date, subjects,
+ * selected stages, syllabus, and notes.
+ */
+export function resetChapterActivities(profile: Profile): Profile {
+  const stageKeysToClear = new Set<string>(STAGES_CONFIG.map((s) => s.key));
+  (profile.selectedStages || []).forEach((s) => {
+    if (s?.key) stageKeysToClear.add(s.key);
+  });
+
+  const clearedProgress: Record<string, Record<string, ChapterProgress>> = {};
+  const subjectIds = new Set<string>([
+    ...CLASS_10_SUBJECTS.map((s) => s.id),
+    ...Object.keys(profile.progress || {}),
+  ]);
+
+  subjectIds.forEach((subjectId) => {
+    const existingSubProg = profile.progress?.[subjectId] || {};
+    const subjectMeta = CLASS_10_SUBJECTS.find((s) => s.id === subjectId);
+    const chapterIds = new Set<string>(Object.keys(existingSubProg));
+
+    if (subjectMeta) {
+      subjectMeta.groups.forEach((g) => {
+        g.chapters.forEach((ch) => chapterIds.add(ch.id));
+      });
+    }
+
+    clearedProgress[subjectId] = {};
+    chapterIds.forEach((chapterId) => {
+      const existingChapter = existingSubProg[chapterId];
+      const clearedStages: Record<string, StageStatus> = {};
+
+      stageKeysToClear.forEach((key) => {
+        clearedStages[key] = 'none';
+      });
+      Object.keys(existingChapter?.stages || {}).forEach((key) => {
+        clearedStages[key] = 'none';
+      });
+
+      clearedProgress[subjectId][chapterId] = {
+        ...(existingChapter || {}),
+        stages: clearedStages,
+        completed: false,
+      };
+    });
+  });
+
+  return {
+    ...profile,
+    progress: clearedProgress,
+  };
+}

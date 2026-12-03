@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import logoImg256 from '../assets/logo-256.png';
 import { getAppAssetUrl } from '../utils/seoMetadata';
+import { LazyImage } from './ui/LazyImage';
 
 interface LogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'hero';
@@ -43,11 +44,10 @@ export const Logo: React.FC<LogoProps> = ({
       className={`relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden p-[2px] ${borderless ? 'border-0' : 'border-2 border-cyan-500/80'} bg-slate-950 shadow-md select-none ${sizeMap[size]} ${className}`}
     >
       {!imgError ? (
-        <img
+        <LazyImage
           src={currentSrc}
           alt="GOALBEAM Official Emblem"
-          loading="eager"
-          decoding="sync"
+          wrapperClassName="w-full h-full rounded-full"
           className="w-full h-full object-contain select-none block pointer-events-none rounded-full"
           style={{ 
             imageRendering: '-webkit-optimize-contrast',

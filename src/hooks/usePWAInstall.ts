@@ -29,15 +29,12 @@ function getOfflineCacheRoutes(): string[] {
     getAppAssetUrl('site.webmanifest'),
     getAppAssetUrl('favicon.png'),
     getAppAssetUrl('favicon-192x192.png'),
-    getAppAssetUrl('favicon-512x512.png'),
-    getAppAssetUrl('pwa-maskable-512x512.png'),
-    getAppAssetUrl('apple-touch-icon.png'),
     getAppAssetUrl('logo.png'),
   ];
   const isStaticHost =
     typeof window !== 'undefined' && /\.github\.io$/i.test(window.location.hostname || '');
   if (!isStaticHost) {
-    routes.push('/api/leaderboard', '/api/app-updates');
+    routes.push('/api/leaderboard');
   }
   return Array.from(new Set(routes));
 }

@@ -59,6 +59,7 @@ interface ResourcesViewProps {
   profile?: Profile;
   onUpdateProfile?: (profile: Profile) => void;
   onRecordStudyActivity?: () => void;
+  onOpenDigrajTest?: () => void;
   initialSubjectFilter?: string;
   initialCategoryFilter?: ResourceCategory | 'all';
   initialSearchQuery?: string;
@@ -83,10 +84,10 @@ interface RequirementOption {
 const REQUIREMENT_OPTIONS: RequirementOption[] = [
   {
     id: 'digraj_singh_rajput',
-    label: 'Digraj Singh Rajput Resources (One-Shot Notes, Mind Maps, PYQs, Map Work & MCQs)',
-    shortLabel: 'Digraj Singh Rajput 📘',
-    badge: 'digrajsinghrajput.com Official SST Hub',
-    desc: 'All Digraj Singh Rajput Class 10 SST One-Shot Notes, Marathon PDFs, Sure-Shot PYQs, Map Work Checklist & Test Series',
+    label: 'DIGRAJ SINGH RAJPUT RESOURCE (One-Shot Notes, Mind Maps, PYQs, Map Work & MCQs)',
+    shortLabel: 'DIGRAJ SINGH RAJPUT RESOURCE',
+    badge: 'digrajsinghrajput.com · Official SST Resource Hub',
+    desc: 'All DIGRAJ SINGH RAJPUT RESOURCE packs: Class 10 SST One-Shot Notes, Marathon PDFs, SQP Guides, Map Work Checklist & Test Series',
     icon: '📘',
     category: 'digraj_singh_rajput',
     matchFn: (res) => res.category === 'digraj_singh_rajput',
@@ -324,6 +325,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   profile,
   onUpdateProfile,
   onRecordStudyActivity,
+  onOpenDigrajTest,
   initialSubjectFilter = 'all',
   initialCategoryFilter = 'all',
   initialSearchQuery = '',
@@ -763,7 +765,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       {/* ========================================================================= */}
       {/* OFFICIAL CBSE PORTALS DIRECT QUICK BAR (Compact Single Row)               */}
       {/* ========================================================================= */}
-      <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3 py-2 text-xs flex items-center justify-between flex-wrap gap-2 shadow-sm">
+      <div
+        data-guide-target="resources-controls"
+        className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3 py-2 text-xs flex items-center justify-between flex-wrap gap-2 shadow-sm"
+      >
         <div className="flex items-center gap-1.5 text-[var(--text-muted)] font-black text-[11px] uppercase tracking-wider shrink-0">
           <Globe className="w-3.5 h-3.5 text-cyan-400" />
           <span className="text-[var(--text-primary)]">CBSE Official Tabs:</span>
@@ -1148,18 +1153,29 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             </button>
           </div>
 
-          {/* Contextual SST & Digraj Singh Rajput Guide inside Step 2 */}
+          {/* Contextual SST & DIGRAJ SINGH RAJPUT RESOURCE Guide inside Step 2 */}
           {selectedSubject === 'sst' && (
             <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="text-[var(--text-secondary)] leading-snug">
-                <span className="font-bold text-amber-300">Digraj Singh Rajput Resources</span>
+                <span className="font-bold text-amber-300">DIGRAJ SINGH RAJPUT RESOURCE</span>
                 <span> has its own dedicated filter below (covering </span>
                 <span className="font-semibold text-[var(--text-primary)]">History · Geography · Civics · Economics · Map Work · MCQs</span>
                 <span>) — kept separate from general Notes, PYQs &amp; Extra Q&amp;A.</span>
               </div>
-              <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap shrink-0">
-                Source: digrajsinghrajput.com
-              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                {onOpenDigrajTest && (
+                  <button
+                    type="button"
+                    onClick={onOpenDigrajTest}
+                    className="font-bold text-cyan-400 hover:text-cyan-300 underline underline-offset-2 cursor-pointer whitespace-nowrap"
+                  >
+                    Open DIGRAJ SINGH RAJPUT test →
+                  </button>
+                )}
+                <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap">
+                  Source: digrajsinghrajput.com
+                </span>
+              </div>
             </div>
           )}
 
@@ -1543,22 +1559,34 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     })}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowMapChecklistPanel((prev) => !prev)}
-                    className={`px-3.5 py-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
-                      showMapChecklistPanel || selectedSstSection === 'map_work'
-                        ? 'bg-emerald-600 text-white border-emerald-500'
-                        : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-emerald-500/50'
-                    }`}
-                  >
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {showMapChecklistPanel || selectedSstSection === 'map_work'
-                        ? `Hide Map Checklist (${sstMapStats.done}/${sstMapStats.total})`
-                        : `Interactive Map Checklist (${sstMapStats.done}/${sstMapStats.total})`}
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {onOpenDigrajTest && (
+                      <button
+                        type="button"
+                        onClick={onOpenDigrajTest}
+                        className="px-3.5 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>DIGRAJ SINGH RAJPUT test</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowMapChecklistPanel((prev) => !prev)}
+                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                        showMapChecklistPanel || selectedSstSection === 'map_work'
+                          ? 'bg-emerald-600 text-white border-emerald-500'
+                          : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-emerald-500/50'
+                      }`}
+                    >
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {showMapChecklistPanel || selectedSstSection === 'map_work'
+                          ? `Hide Map Checklist (${sstMapStats.done}/${sstMapStats.total})`
+                          : `Interactive Map Checklist (${sstMapStats.done}/${sstMapStats.total})`}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 {selectedSstSection !== 'all' && (

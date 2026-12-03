@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Logo } from './Logo';
 import logoImg256 from '../assets/logo-256.png';
+import { LazyImage } from './ui/LazyImage';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { Profile, Subject, LanguageMode, StageDefinition } from '../types/tracker';
 import { DEFAULT_STAGES_CONFIG, CATALOG_STAGES_OPTIONS, STAGE_EMOJI_OPTIONS, getProfileStages } from '../data/stagesCatalog';
@@ -41,6 +42,7 @@ import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls
 interface OnboardingProps {
   onComplete: (profile: Profile) => void;
   onSkipToExplore?: () => void;
+  onStartGuide?: (profile?: Profile) => void;
   existingProfile?: Profile | null;
   preserveProgress?: boolean;
   currentLanguage?: LanguageMode;
@@ -83,6 +85,7 @@ function generateStepLogos(stepKey: string, count = 36) {
 export const Onboarding: React.FC<OnboardingProps> = ({ 
   onComplete, 
   onSkipToExplore,
+  onStartGuide,
   existingProfile,
   preserveProgress = false,
   currentLanguage = 'en',
@@ -440,9 +443,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
         {/* Soft background central watermark emblem */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 sm:w-96 sm:h-96 opacity-[0.09] rounded-full overflow-hidden blur-[1px]">
-          <img
+          <LazyImage
             src={logoImg256}
             alt="Watermark"
+            wrapperClassName="w-full h-full rounded-full"
             className="w-full h-full object-cover filter contrast-125 brightness-110"
           />
         </div>
@@ -460,11 +464,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               transform: `rotate(${item.rotate}deg)`,
             }}
           >
-            <img
+            <LazyImage
               src={logoImg256}
               alt="Floating Logo"
-              loading="eager"
-              decoding="sync"
+              wrapperClassName="w-full h-full rounded-full"
               className="w-full h-full object-cover filter contrast-125 brightness-110"
             />
           </div>
@@ -1899,7 +1902,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setPhase('videotour')}
+                onClick={() => {
+                  if (onStartGuide) {
+                    onStartGuide();
+                  } else {
+                    setPhase('videotour');
+                  }
+                }}
                 className="px-3 py-2.5 sm:py-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Play className="w-3.5 h-3.5 fill-cyan-300" />

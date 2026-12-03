@@ -644,7 +644,10 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
       )}
 
       {/* Unified Control Center (Scrolls naturally with the Chapters view) */}
-      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-4 shadow-sm space-y-2.5">
+      <div
+        data-guide-target="chapters-controls"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-4 shadow-sm space-y-2.5"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           {/* Section Title & Single Unified Subject Dropdown + Fast Catch-Up Action */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap">

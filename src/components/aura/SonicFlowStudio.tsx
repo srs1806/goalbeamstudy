@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { AutoGrowPromptInput } from '../ui/ResponsiveTextControls';
+import { LazyImage } from '../ui/LazyImage';
 
 interface ComposedTrack {
   title: string;
@@ -320,7 +321,12 @@ export const SonicFlowStudio: React.FC = () => {
         {refImage && (
           <div className="inline-flex items-center gap-2 p-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
             <ImageIcon className="w-4 h-4 text-emerald-400" />
-            <img src={refImage} alt="Mood inspiration" className="w-10 h-10 rounded-lg object-cover" />
+            <LazyImage
+              src={refImage}
+              alt="Mood inspiration"
+              wrapperClassName="w-10 h-10 rounded-lg shrink-0"
+              className="w-full h-full object-cover"
+            />
             <span className="text-xs font-semibold">Visual inspiration attached</span>
             <button
               type="button"

@@ -93,6 +93,7 @@ export function saveOfflineLeaderboardCache(data: { users: RealLeaderboardEntry[
         updatedAt: data.updatedAt || new Date().toISOString(),
       })
     );
+    window.dispatchEvent(new CustomEvent('goalbeam:leaderboard-cache-updated'));
   } catch {
     // Ignore storage quota errors
   }

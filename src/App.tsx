@@ -22,7 +22,8 @@ import {
   saveTheme, 
   applyFontToDOM,
   saveFont,
-  resetTrackerState, 
+  resetTrackerState,
+  resetChapterActivities,
   updateStreak,
   syncStreakOnRollover,
   checkAndApplyMonthlyAutoSync,
@@ -43,6 +44,7 @@ import {
 import { MorningNotificationModal } from './components/MorningNotificationModal';
 import { AppUpdateModal } from './components/AppUpdateModal';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
+import { LiveOnScreenGuide } from './components/LiveOnScreenGuide';
 import { attachScrollChoreography } from './utils/scrollChoreography';
 
 import {
@@ -56,8 +58,6 @@ import {
   loadLeaderboardView,
   loadSettingsView,
   loadAuraAIStudio,
-  loadManualVideoTour,
-  preloadAllWorkspacePages,
 } from './utils/pagePreloader';
 
 const Onboarding = lazy(() => loadOnboarding().then((m) => ({ default: m.Onboarding })));
@@ -70,10 +70,9 @@ const FocusTimerView = lazy(() => loadFocusTimerView().then((m) => ({ default: m
 const LeaderboardView = lazy(() => loadLeaderboardView().then((m) => ({ default: m.LeaderboardView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
 const AuraAIStudio = lazy(() => loadAuraAIStudio().then((m) => ({ default: m.AuraAIStudio })));
-const ManualVideoTour = lazy(() => loadManualVideoTour().then((m) => ({ default: m.ManualVideoTour })));
 import { CLASS_10_SUBJECTS, STAGES_CONFIG } from './data/chaptersData';
 import { getProfileStages } from './data/stagesCatalog';
-import { ResourceCategory } from './data/resourcesData';
+import type { ResourceCategory } from './data/resourcesData';
 import { checkExamOverAndAutoReset } from './utils/academicYear';
 import {
   resolveScreenFromPath,
@@ -99,10 +98,6 @@ import {
   dismissMorningNotificationPrompt,
   requestNotificationPermission,
 } from './utils/notifications';
-import {
-  computeRealSyllabusMetrics,
-  syncProfileToRealLeaderboard,
-} from './utils/leaderboardSync';
 import {
   APP_RELEASES,
   AppReleaseEntry,
@@ -232,13 +227,9 @@ export default function App() {
     };
   }, []);
 
-  // Ensure all lazy page bundles preload eagerly even when portal splash is skipped
-  useEffect(() => {
-    void preloadAllWorkspacePages();
-  }, []);
-
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(CLASS_10_SUBJECTS[0].id);
-  const [showVideoTourModal, setShowVideoTourModal] = useState<boolean>(false);
+  const [isLiveGuideOpen, setIsLiveGuideOpen] = useState<boolean>(false);
+  const [guideExpandExtras, setGuideExpandExtras] = useState<boolean>(false);
   const [autoResetNotification, setAutoResetNotification] = useState<string | null>(null);
   const [morningNotificationPayload, setMorningNotificationPayload] =
     useState<MorningNotificationPayload | null>(null);
@@ -247,6 +238,7 @@ export default function App() {
   const [activeLegalModal, setActiveLegalModal] = useState<'about' | 'privacy' | 'disclaimer' | null>(null);
   const [pendingAppUpdate, setPendingAppUpdate] = useState<PendingAppUpdateSummary | null>(null);
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
+  const [resetNonce, setResetNonce] = useState<number>(0);
   const [modeTransition, setModeTransition] = useState<ActiveModeTransition | null>(null);
   const modeTransitionTimerRef = useRef<number | null>(null);
 
@@ -431,34 +423,7 @@ export default function App() {
     };
   }, [activeProfile?.id]);
 
-  // Live 100% Real Syllabus Leaderboard Sync whenever real profile syllabus metrics change
-  const leaderboardMetricsSignature = React.useMemo(() => {
-    if (!activeProfile?.id || activeProfile.id === 'guest-preview') return '';
-    const metrics = computeRealSyllabusMetrics(activeProfile);
-    return JSON.stringify({
-      profileId: metrics.profileId,
-      name: metrics.name,
-      board: metrics.board,
-      overallPercentExact: metrics.overallPercentExact,
-      avgSubjectPercent: metrics.avgSubjectPercent,
-      completedChapters: metrics.completedChapters,
-      totalChapters: metrics.totalChapters,
-      completedStages: metrics.completedStages,
-      totalStages: metrics.totalStages,
-      subjectCount: metrics.subjectCount,
-      streakDays: metrics.streakDays,
-    });
-  }, [activeProfile]);
-
-  useEffect(() => {
-    if (!activeProfile?.id || activeProfile.id === 'guest-preview' || !leaderboardMetricsSignature) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void syncProfileToRealLeaderboard(activeProfile);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [activeProfile, leaderboardMetricsSignature]);
+  // Leaderboard ranks sync on demand when viewing Leaderboard (keeping Home startup lean)
 
   // Check 3-day inactivity: If student ignored website for 3 days continuously, notifications are stopped.
   // Next time they open the website, ask them with a Yes or No dialog to resume or keep off.
@@ -601,37 +566,46 @@ export default function App() {
     trackerState.language,
   ]);
 
-  // Monitor qualifying website updates (form changes & new features ONLY):
-  // - Returning user opening site sees the Update Screen automatically.
-  // - Active user currently using the site receives a live notification + Update Screen when a qualifying update deploys.
-  // - Main-screen-only edits or tweaks in sections accessible without resetting NEVER appear in this banner/notification.
+  // Lightweight one-time update check on startup when online (no aggressive background polling)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (transitionState?.isOpen) return;
 
-    const evaluateReleases = async (isLivePoll: boolean) => {
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const evaluateReleases = async () => {
       let releases: AppReleaseEntry[] = APP_RELEASES;
       let latestVersion = CURRENT_APP_VERSION;
 
-      try {
-        const res = await fetch('/api/app-updates', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data?.releases) && data.releases.length > 0) {
-            releases = data.releases;
-            latestVersion = String(data.version || data.releases[data.releases.length - 1].version);
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+        try {
+          const res = await fetch('/api/app-updates', {
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data?.releases) && data.releases.length > 0) {
+              releases = data.releases;
+              latestVersion = String(data.version || data.releases[data.releases.length - 1].version);
+            }
           }
+        } catch {
+          // Offline or slow connection cleanly falls back to bundled APP_RELEASES
+        } finally {
+          window.clearTimeout(timeoutId);
         }
-      } catch {
-        // Offline / local fallback cleanly uses bundled APP_RELEASES
       }
+
+      if (cancelled) return;
 
       let storedSeen: string | null = null;
       try {
         storedSeen = localStorage.getItem(SEEN_APP_VERSION_KEY);
       } catch {}
 
-      // First-time visitor without any existing saved profile: silently record baseline without interrupting onboarding
       const hasSavedProfile = trackerState.profiles.length > 0;
       if (!storedSeen && !hasSavedProfile) {
         try {
@@ -657,13 +631,12 @@ export default function App() {
         isLiveServerUpdate: isFromLiveServer,
       });
 
-      // Notify active user immediately if they are using the website when a qualifying update is detected
       let alreadyNotifiedVersion: string | null = null;
       try {
         alreadyNotifiedVersion = localStorage.getItem(NOTIFIED_APP_VERSION_KEY);
       } catch {}
 
-      if ((isLivePoll || isFromLiveServer || document.visibilityState === 'visible') && alreadyNotifiedVersion !== pending.latestVersion) {
+      if (isFromLiveServer && alreadyNotifiedVersion !== pending.latestVersion) {
         try {
           localStorage.setItem(NOTIFIED_APP_VERSION_KEY, pending.latestVersion);
         } catch {}
@@ -680,47 +653,11 @@ export default function App() {
       }
     };
 
-    void evaluateReleases(false);
-    const pollInterval = window.setInterval(() => {
-      void evaluateReleases(true);
-    }, 45000);
-
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        void evaluateReleases(true);
-      }
-    };
-
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-
-    let swReg: ServiceWorkerRegistration | null = null;
-    const handleSwUpdate = () => {
-      void evaluateReleases(true);
-    };
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistration()
-        .then((reg) => {
-          if (reg) {
-            swReg = reg;
-            reg.addEventListener('updatefound', handleSwUpdate);
-          }
-        })
-        .catch(() => {});
-      navigator.serviceWorker.addEventListener('controllerchange', handleSwUpdate);
-    }
+    void evaluateReleases();
 
     return () => {
-      window.clearInterval(pollInterval);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      if (swReg) {
-        swReg.removeEventListener('updatefound', handleSwUpdate);
-      }
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('controllerchange', handleSwUpdate);
-      }
+      cancelled = true;
+      controller.abort();
     };
   }, [transitionState?.isOpen, trackerState.profiles.length]);
 
@@ -858,14 +795,32 @@ export default function App() {
     setCurrentScreen('onboarding');
   };
 
-  // Reset tracker completely back to Step 1
+  // Reset profile completely back to Step 1 (writing name & choosing all steps)
   const handleResetTracker = () => {
     const freshState = resetTrackerState();
+    setResetNonce((n) => n + 1);
     setTrackerState(freshState);
+    setIsUpdatingFormInPlace(false);
+    setTargetChapterFocus(null);
     setCurrentScreen('onboarding');
     setTransitionState(null);
     setEntrancePhase('ready');
-    setShowVideoTourModal(false);
+    setIsLiveGuideOpen(false);
+    setGuideExpandExtras(false);
+  };
+
+  // Reset ONLY study activities in the chapter section (clear in_progress & done stages)
+  const handleResetActivities = () => {
+    setTrackerState((prev) => {
+      const currentActive = prev.profiles.find((p) => p.id === prev.activeProfileId) || prev.profiles[0];
+      if (!currentActive) return prev;
+      const clearedProfile = resetChapterActivities(currentActive);
+      return {
+        ...prev,
+        profiles: prev.profiles.map((p) => (p.id === clearedProfile.id ? clearedProfile : p)),
+      };
+    });
+    setTargetChapterFocus(null);
   };
 
   // Record qualifying study activity (Chapters started/in-progress/done, Resources PDF opened, Test/Quiz taken)
@@ -1159,7 +1114,11 @@ export default function App() {
           setCurrentScreen('dashboard');
           resetScrollToTop();
         }}
-        onOpenVideoTour={() => setShowVideoTourModal(true)}
+        onOpenVideoTour={() => {
+          setCurrentScreen('dashboard');
+          resetScrollToTop();
+          setIsLiveGuideOpen(true);
+        }}
         currentLanguage={trackerState.language || 'en'}
         onLanguageChange={handleLanguageChange}
       />
@@ -1210,11 +1169,21 @@ export default function App() {
           if (currentScreen === 'onboarding') {
             return (
               <Onboarding
-                key={activeProfile ? `profile-${activeProfile.id}` : `onboarding-fresh-${trackerState.profiles.length}`}
+                key={activeProfile ? `profile-${activeProfile.id}` : `onboarding-fresh-${trackerState.profiles.length}-${resetNonce}`}
                 onComplete={handleOnboardingComplete}
                 onSkipToExplore={() => {
                   setIsUpdatingFormInPlace(false);
                   setCurrentScreen('dashboard');
+                }}
+                onStartGuide={(prof) => {
+                  if (prof) {
+                    handleOnboardingComplete(prof);
+                  } else {
+                    setIsUpdatingFormInPlace(false);
+                    setCurrentScreen('dashboard');
+                  }
+                  resetScrollToTop();
+                  setIsLiveGuideOpen(true);
                 }}
                 existingProfile={activeProfile}
                 preserveProgress={isUpdatingFormInPlace}
@@ -1245,7 +1214,12 @@ export default function App() {
                   handleUpdateStage(subId, chId, stg, 'done');
                 }}
                 onUpdateProfile={handleUpdateProfile}
-                onOpenGuide={() => setShowVideoTourModal(true)}
+                onOpenGuide={() => {
+                  setCurrentScreen('dashboard');
+                  resetScrollToTop();
+                  setIsLiveGuideOpen(true);
+                }}
+                forceExpandExtras={guideExpandExtras}
                 language={trackerState.language || 'en'}
               />
             );
@@ -1402,7 +1376,12 @@ export default function App() {
                 currentLanguage={trackerState.language || 'en'}
                 onLanguageChange={handleLanguageChange}
                 onResetTracker={handleResetTracker}
-                onOpenVideoTour={() => setShowVideoTourModal(true)}
+                onResetActivities={handleResetActivities}
+                onOpenVideoTour={() => {
+                  setCurrentScreen('dashboard');
+                  resetScrollToTop();
+                  setIsLiveGuideOpen(true);
+                }}
                 onSimulateAutoReset={handleSimulateAutoReset}
                 onUpdateSelectedSubjects={handleUpdateSelectedSubjects}
                 onUpdateProfile={handleUpdateProfile}
@@ -1534,41 +1513,17 @@ export default function App() {
         />
       )}
 
-      {/* Standalone Master Video Guide Modal */}
-      {showVideoTourModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-hidden">
-          <div className="w-full max-w-5xl max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)]">
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
-            </div>
-            <Suspense
-              fallback={
-                <div className="p-10 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] text-center text-xs font-semibold text-[var(--text-secondary)]">
-                  Loading Video Guide...
-                </div>
-              }
-            >
-              <ManualVideoTour
-                isModal
-                onClose={() => setShowVideoTourModal(false)}
-                onProceedToDashboard={() => {
-                  setShowVideoTourModal(false);
-                  setCurrentScreen('dashboard');
-                  const prof = activeProfile || GUEST_PREVIEW_PROFILE;
-                  startEntranceTransition({
-                    mode: 'tour-complete',
-                    studentName: prof.name,
-                    targetPercentage: prof.targetPercentage,
-                    firstPaperDate: prof.firstPaperDate,
-                    streakDays: prof.streak?.count ?? 0,
-                    selectedSubjectsCount: (prof.selectedSubjectIds || []).length || 5,
-                  });
-                }}
-              />
-            </Suspense>
-          </div>
-        </div>
-      )}
+      {/* Live On-Screen Guided Walkthrough (Direct Main-Screen Movement + MCQ Pause Gate) */}
+      <LiveOnScreenGuide
+        isOpen={isLiveGuideOpen}
+        currentScreen={currentScreen}
+        onNavigateScreen={(screen) => setCurrentScreen(screen)}
+        onExpandExtras={() => setGuideExpandExtras(true)}
+        onClose={() => {
+          setIsLiveGuideOpen(false);
+          setGuideExpandExtras(false);
+        }}
+      />
 
       {/* Full-Screen Launch & Entry Portal Transition */}
       {transitionState && transitionState.isOpen && (

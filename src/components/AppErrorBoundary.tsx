@@ -24,9 +24,32 @@ export class AppErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Goalbeam UI recovery boundary caught error:', error, info);
+    const msg = String(error?.message || '');
+    const isStaleBundleMismatch =
+      msg.includes("reading 'useState'") ||
+      msg.includes("reading 'useEffect'") ||
+      msg.includes("reading 'useRef'") ||
+      msg.includes('Invalid hook call') ||
+      msg.includes('dynamically imported module');
+
+    if (isStaleBundleMismatch) {
+      try {
+        const key = 'goalbeam_hook_recover';
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          window.location.reload();
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+    }
   }
 
-  private handleRecover = async () => {
+  private handleSimpleReload = () => {
+    window.location.reload();
+  };
+
+  private handleHardResetCache = async () => {
     try {
       if ('caches' in window) {
         const keys = await caches.keys();
@@ -34,7 +57,11 @@ export class AppErrorBoundary extends Component<Props, State> {
       }
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        await Promise.all(
+          regs.map((r) =>
+            import.meta.env.PROD ? r.update().catch(() => {}) : r.unregister().catch(() => false)
+          )
+        );
       }
     } catch {
       // Ignore cache cleanup errors
@@ -51,18 +78,27 @@ export class AppErrorBoundary extends Component<Props, State> {
               GOALBEAM ⚡
             </div>
             <h2 className="text-lg font-bold tracking-tight text-[#f1f5f9]">
-              Display Refresh Needed
+              Page Load Interrupted
             </h2>
             <p className="text-xs sm:text-sm text-[#94a3b8] leading-relaxed">
-              A recent update or cached script interrupted loading. Tap below to reload the latest workspace cleanly without losing your saved progress.
+              Your connection may have dipped while opening this section. Your saved study progress and offline cache are safe—tap below to try again.
             </p>
-            <button
-              type="button"
-              onClick={this.handleRecover}
-              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#38bdf8] hover:opacity-90 text-[#0b0f17] font-bold text-sm transition-opacity cursor-pointer"
-            >
-              Reload Website
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={this.handleSimpleReload}
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#38bdf8] hover:opacity-90 text-[#0b0f17] font-bold text-sm transition-opacity cursor-pointer"
+              >
+                Retry Section
+              </button>
+              <button
+                type="button"
+                onClick={this.handleHardResetCache}
+                className="w-full min-h-[40px] py-2 px-4 rounded-xl border border-slate-600/60 hover:border-slate-400 text-[#cbd5e1] font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Clear App Cache &amp; Reload
+              </button>
+            </div>
           </div>
         </div>
       );

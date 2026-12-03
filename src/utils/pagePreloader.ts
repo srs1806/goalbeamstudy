@@ -1,6 +1,17 @@
-// Shared memoized page loaders so LaunchPortalTransition and React.lazy()
-// share the exact same in-flight/resolved module promises — zero duplicate fetches
-// and zero Suspense loading delay when switching tabs.
+// On-demand memoized page loaders so each section downloads only when clicked.
+// Failed dynamic imports reset their cached promise and retry once cleanly on flaky mobile networks.
+
+function loadWithRetry<T>(factory: () => Promise<T>, setCache: (p: Promise<T> | null) => void): Promise<T> {
+  const promise = factory().catch(async (firstErr) => {
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    return factory().catch((secondErr) => {
+      setCache(null);
+      throw secondErr ?? firstErr;
+    });
+  });
+  setCache(promise);
+  return promise;
+}
 
 let onboardingPromise: Promise<typeof import('../components/Onboarding')> | null = null;
 let chaptersPromise: Promise<typeof import('../components/ChaptersView')> | null = null;
@@ -12,108 +23,63 @@ let focusPromise: Promise<typeof import('../components/FocusTimerView')> | null 
 let leaderboardPromise: Promise<typeof import('../components/LeaderboardView')> | null = null;
 let settingsPromise: Promise<typeof import('../components/SettingsView')> | null = null;
 let auraAIPromise: Promise<typeof import('../components/AuraAIStudio')> | null = null;
-let tourPromise: Promise<typeof import('../components/ManualVideoTour')> | null = null;
 
 export const loadOnboarding = () =>
-  (onboardingPromise ??= import('../components/Onboarding'));
+  onboardingPromise ??
+  loadWithRetry(() => import('../components/Onboarding'), (p) => {
+    onboardingPromise = p;
+  });
 
 export const loadChaptersView = () =>
-  (chaptersPromise ??= import('../components/ChaptersView'));
+  chaptersPromise ??
+  loadWithRetry(() => import('../components/ChaptersView'), (p) => {
+    chaptersPromise = p;
+  });
 
 export const loadPracticeView = () =>
-  (practicePromise ??= import('../components/PracticeView'));
+  practicePromise ??
+  loadWithRetry(() => import('../components/PracticeView'), (p) => {
+    practicePromise = p;
+  });
 
 export const loadPlannerView = () =>
-  (plannerPromise ??= import('../components/PlannerView'));
+  plannerPromise ??
+  loadWithRetry(() => import('../components/PlannerView'), (p) => {
+    plannerPromise = p;
+  });
 
 export const loadInsightsView = () =>
-  (insightsPromise ??= import('../components/InsightsView'));
+  insightsPromise ??
+  loadWithRetry(() => import('../components/InsightsView'), (p) => {
+    insightsPromise = p;
+  });
 
 export const loadResourcesView = () =>
-  (resourcesPromise ??= import('../components/ResourcesView'));
+  resourcesPromise ??
+  loadWithRetry(() => import('../components/ResourcesView'), (p) => {
+    resourcesPromise = p;
+  });
 
 export const loadFocusTimerView = () =>
-  (focusPromise ??= import('../components/FocusTimerView'));
+  focusPromise ??
+  loadWithRetry(() => import('../components/FocusTimerView'), (p) => {
+    focusPromise = p;
+  });
 
 export const loadLeaderboardView = () =>
-  (leaderboardPromise ??= import('../components/LeaderboardView'));
+  leaderboardPromise ??
+  loadWithRetry(() => import('../components/LeaderboardView'), (p) => {
+    leaderboardPromise = p;
+  });
 
 export const loadSettingsView = () =>
-  (settingsPromise ??= import('../components/SettingsView'));
+  settingsPromise ??
+  loadWithRetry(() => import('../components/SettingsView'), (p) => {
+    settingsPromise = p;
+  });
 
 export const loadAuraAIStudio = () =>
-  (auraAIPromise ??= import('../components/AuraAIStudio'));
-
-export const loadManualVideoTour = () =>
-  (tourPromise ??= import('../components/ManualVideoTour'));
-
-export interface PreloadProgressUpdate {
-  loaded: number;
-  total: number;
-  percent: number;
-  label: string;
-}
-
-let allPreloadPromise: Promise<void> | null = null;
-
-export function preloadAllWorkspacePages(
-  onProgress?: (update: PreloadProgressUpdate) => void
-): Promise<void> {
-  const tasks: Array<{ label: string; run: () => Promise<unknown> }> = [
-    { label: 'Loading Chapters & 54 CBSE Subjects...', run: loadChaptersView },
-    { label: 'Loading NCERT, PYQ & Resources Vault...', run: loadResourcesView },
-    { label: 'Loading Study Insights & Analytics...', run: loadInsightsView },
-    { label: 'Loading 10-MCQ Quizzes & Flashcards...', run: loadPracticeView },
-    { label: 'Loading Goalbeam Master AI Studio...', run: loadAuraAIStudio },
-    { label: 'Loading Timetable & Exam Planner...', run: loadPlannerView },
-    { label: 'Loading 3D Focus Garden & Timer...', run: loadFocusTimerView },
-    { label: 'Loading Live Syllabus Leaderboard...', run: loadLeaderboardView },
-    { label: 'Loading Profile & Preferences...', run: loadSettingsView },
-    { label: 'Loading Website Master Guide...', run: loadManualVideoTour },
-    { label: 'Loading Student Setup Engine...', run: loadOnboarding },
-    {
-      label: 'Syncing Typography & UI Ready...',
-      run: () =>
-        typeof document !== 'undefined' && document.fonts?.ready
-          ? document.fonts.ready.catch(() => undefined)
-          : Promise.resolve(),
-    },
-  ];
-
-  const total = tasks.length;
-
-  if (allPreloadPromise) {
-    onProgress?.({
-      loaded: total,
-      total,
-      percent: 100,
-      label: 'All Workspace Pages Ready! Instant Tab Switch Active 🚀',
-    });
-    return allPreloadPromise;
-  }
-
-  let completed = 0;
-
-  allPreloadPromise = Promise.all(
-    tasks.map((task) =>
-      task
-        .run()
-        .catch(() => undefined)
-        .finally(() => {
-          completed += 1;
-          const percent = Math.round((completed / total) * 100);
-          onProgress?.({
-            loaded: completed,
-            total,
-            percent,
-            label:
-              completed >= total
-                ? 'All Workspace Pages Loaded — Instant Switching Ready! 🚀'
-                : task.label,
-          });
-        })
-    )
-  ).then(() => undefined);
-
-  return allPreloadPromise;
-}
+  auraAIPromise ??
+  loadWithRetry(() => import('../components/AuraAIStudio'), (p) => {
+    auraAIPromise = p;
+  });

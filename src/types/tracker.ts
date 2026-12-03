@@ -99,11 +99,15 @@ export interface Profile {
   flashcardProgress?: Record<string, FlashcardProgress>;
   customFlashcards?: FlashcardItem[];
   quizHistory?: QuizAttempt[];
+  mistakeBank?: MistakeEntry[];
+  subjectiveAttempts?: SubjectiveAttempt[];
+  mockPaperAttempts?: MockPaperAttempt[];
+  activeMockDraft?: MockPaperDraft | null;
   notificationSettings?: {
     enabled: boolean;
-    morningReminderTime: string; // e.g. "05:00"
-    studyStartTime?: string; // e.g. "05:00"
-    studyEndTime?: string; // e.g. "22:00"
+    morningReminderTime: string;
+    studyStartTime?: string;
+    studyEndTime?: string;
     lastNotifiedDate?: string;
     soundType?: MorningSoundType;
   };
@@ -112,13 +116,13 @@ export interface Profile {
 
 export interface TimetableSlot {
   id: string;
-  startTime: string; // HH:MM (24h)
-  endTime: string;   // HH:MM (24h)
+  startTime: string;
+  endTime: string;
   subjectId: string;
   chapterId?: string;
   taskType: 'study' | 'mcq' | 'flashcards' | 'revision';
   title?: string;
-  completedDate?: string; // YYYY-MM-DD (5:00 AM study day key)
+  completedDate?: string;
 }
 
 export interface FlashcardItem {
@@ -134,8 +138,8 @@ export interface FlashcardItem {
 export interface FlashcardProgress {
   status: 'new' | 'review' | 'mastered';
   reviewCount: number;
-  lastReviewedDate: string; // YYYY-MM-DD
-  nextReviewDate: string;   // YYYY-MM-DD
+  lastReviewedDate: string;
+  nextReviewDate: string;
 }
 
 export interface QuizQuestion {
@@ -164,6 +168,163 @@ export interface QuizAttempt {
   xpEarned: number;
   timeSpentSeconds: number;
   completedAt: string;
+}
+
+export type BoardPracticeTab = 'mcq' | 'competency' | 'mock' | 'tracker' | 'digraj' | 'flashcards';
+
+export interface AssertionReasonItem {
+  id: string;
+  subjectId: string;
+  chapterId: string;
+  chapterName: string;
+  assertion: string;
+  reason: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  topicTag: string;
+}
+
+export interface CaseStudySubQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  marks: number;
+}
+
+export interface CaseStudyPassage {
+  id: string;
+  subjectId: string;
+  chapterId: string;
+  chapterName: string;
+  title: string;
+  passage: string;
+  subQuestions: CaseStudySubQuestion[];
+}
+
+export interface SubjectiveQuestionItem {
+  id: string;
+  subjectId: string;
+  chapterId: string;
+  chapterName: string;
+  marks: 2 | 3 | 5;
+  question: string;
+  markingKeywords: string[];
+  modelAnswer: string;
+  topicTag: string;
+}
+
+export interface SubjectiveAiEvaluation {
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  awardedMarks: number;
+  maxMarks: number;
+  examinerFeedback: string;
+  evaluatedAt: string;
+  mode: 'ai' | 'offline-keyword';
+}
+
+export interface SubjectiveAttempt {
+  id: string;
+  subjectId: string;
+  subjectName: string;
+  chapterId: string;
+  chapterName: string;
+  marks: 2 | 3 | 5;
+  question: string;
+  studentAnswer: string;
+  aiEvaluation?: SubjectiveAiEvaluation;
+  checkedKeywords: string[];
+  finalMarks: number;
+  attemptedAt: string;
+}
+
+export interface MistakeEntry {
+  id: string;
+  source: 'mcq' | 'assertion_reason' | 'case_study' | 'subjective' | 'mock';
+  subjectId: string;
+  subjectName: string;
+  chapterId: string;
+  chapterName: string;
+  topicTag: string;
+  question: string;
+  options?: string[];
+  correctIndex?: number;
+  userSelectedIndex?: number;
+  userAnswerText?: string;
+  expectedAnswer: string;
+  keywords?: string[];
+  missCount: number;
+  lastMissedAt: string;
+  status: 'active' | 'mastered';
+}
+
+export type MockSectionCode = 'A' | 'B' | 'C' | 'D' | 'E';
+
+export interface MockQuestionItem {
+  id: string;
+  qNumber: number;
+  section: MockSectionCode;
+  marks: 1 | 2 | 3 | 4 | 5;
+  kind: 'mcq' | 'assertion_reason' | 'subjective' | 'case_study';
+  subjectId: string;
+  chapterId: string;
+  chapterName: string;
+  topicTag: string;
+  question: string;
+  passage?: string;
+  options?: string[];
+  correctIndex?: number;
+  subQuestions?: CaseStudySubQuestion[];
+  markingKeywords?: string[];
+  modelAnswer: string;
+}
+
+export interface MockPaperSectionScore {
+  section: MockSectionCode;
+  label: string;
+  scored: number;
+  maxMarks: number;
+}
+
+export interface MockChapterBreakdown {
+  chapterId: string;
+  chapterName: string;
+  subjectId: string;
+  marksEarned: number;
+  marksPossible: number;
+  marksLost: number;
+}
+
+export interface MockPaperAttempt {
+  id: string;
+  title: string;
+  sourceType: 'simulated' | 'external_sqp';
+  subjectId: string;
+  subjectName: string;
+  scoreOutOf80: number;
+  totalMaxMarks: number;
+  durationMinutes: number;
+  sectionScores?: MockPaperSectionScore[];
+  weakChapters?: MockChapterBreakdown[];
+  notes?: string;
+  completedAt: string;
+}
+
+export interface MockPaperDraft {
+  id: string;
+  subjectId: string;
+  subjectName: string;
+  title: string;
+  startedAt: string;
+  secondsRemaining: number;
+  questions: MockQuestionItem[];
+  objectiveAnswers: Record<string, number>;
+  subjectiveAnswers: Record<string, string>;
+  checkedRubrics: Record<string, string[]>;
+  flaggedIds: string[];
 }
 
 export type FontMode = 'sans' | 'cursive' | 'dancing' | 'serif' | 'rounded' | 'mono' | 'display';

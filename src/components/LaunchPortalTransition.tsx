@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useRef, useId } from 'react';
 import logoImg256 from '../assets/logo-256.png';
-import { getAppAssetUrl } from '../utils/seoMetadata';
 import { playSoftStartupChime } from '../utils/audio';
-import { preloadAllWorkspacePages } from '../utils/pagePreloader';
+import { LazyImage } from './ui/LazyImage';
 
 export type LaunchTransitionMode = 'welcome-launch' | 'onboarding-complete' | 'tour-complete';
 export type BrandLogoTargetKind = 'hero' | 'header';
@@ -32,7 +31,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   const [step, setStep] = useState<number>(0);
   const [isGliding, setIsGliding] = useState<boolean>(false);
   const [glideTransform, setGlideTransform] = useState<string>('translate3d(0px, 0px, 0) scale(1)');
-  const [loadingProgress, setLoadingProgress] = useState<number>(8);
+  const [loadingProgress, setLoadingProgress] = useState<number>(20);
   const [statusText, setStatusText] = useState<string>('Preparing study workspace...');
   const [logoSrc, setLogoSrc] = useState<string>(logoImg256);
 
@@ -44,23 +43,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   onGlideStartRef.current = onGlideStart;
   onCompleteRef.current = onComplete;
 
-  // Pre-decode higher-res emblem asset cleanly while parts assemble
-  useEffect(() => {
-    let active = true;
-    const hiResSrc = getAppAssetUrl('favicon-512x512.png');
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (active) {
-        setLogoSrc(hiResSrc);
-      }
-    };
-    img.src = hiResSrc;
-    return () => {
-      active = false;
-    };
-  }, []);
-
   useEffect(() => {
     // Immediately skip entrance for visitors with reduced-motion enabled
     const prefersReduced =
@@ -68,19 +50,15 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
     if (prefersReduced) {
-      void preloadAllWorkspacePages();
       onCompleteRef.current('hero');
       return;
     }
 
     let cancelled = false;
-    let fusionDone = false;
-    let preloadDone = false;
     let glideStarted = false;
-    let realPercent = 8;
 
     const startedAt = Date.now();
-    const totalEntranceMs = 4200;
+    const totalEntranceMs = 1100;
     const timeoutIds: number[] = [];
     const rafIds: number[] = [];
 
@@ -118,7 +96,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
     const startGlideToTarget = () => {
       if (cancelled || glideStarted) return;
-      if (!fusionDone || !preloadDone) return;
       glideStarted = true;
 
       setLoadingProgress(100);
@@ -174,13 +151,13 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
           if (cancelled) return;
           cancelled = true;
           onCompleteRef.current(targetKind);
-        }, 900);
+        }, 560);
         timeoutIds.push(doneTimer);
       });
       rafIds.push(measureRaf);
     };
 
-    // Unhurried, clearly visible choreography (~4.2s assembly + fusion + 0.9s glide)
+    // Fast, crisp zero-network entrance choreography (~1.1s assembly + 0.56s glide)
     setStep(0);
     setIsGliding(false);
     setGlideTransform('translate3d(0px, 0px, 0) scale(1)');
@@ -192,66 +169,30 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     );
 
     timeoutIds.push(
-      window.setTimeout(() => !cancelled && setStep(2), 550),
-      window.setTimeout(() => !cancelled && setStep(3), 1180),
-      window.setTimeout(() => !cancelled && setStep(4), 1820),
-      window.setTimeout(() => !cancelled && setStep(5), 2460),
-      window.setTimeout(() => !cancelled && setStep(6), 3320),
-      window.setTimeout(() => !cancelled && setStep(7), 3680),
+      window.setTimeout(() => !cancelled && setStep(2), 140),
+      window.setTimeout(() => !cancelled && setStep(3), 280),
+      window.setTimeout(() => !cancelled && setStep(4), 430),
+      window.setTimeout(() => !cancelled && setStep(5), 590),
+      window.setTimeout(() => !cancelled && setStep(6), 760),
+      window.setTimeout(() => !cancelled && setStep(7), 900),
       window.setTimeout(() => {
         if (cancelled) return;
-        fusionDone = true;
         startGlideToTarget();
-      }, 4250),
-      window.setTimeout(() => {
-        if (cancelled) return;
-        preloadDone = true;
-        fusionDone = true;
-        startGlideToTarget();
-      }, 5600)
+      }, 1120)
     );
 
     const progressTicker = window.setInterval(() => {
       if (cancelled || glideStarted) return;
       const elapsed = Date.now() - startedAt;
-      const timeCap = Math.min(95, Math.round((elapsed / totalEntranceMs) * 95));
-      const allowedTarget =
-        fusionDone && preloadDone
-          ? 100
-          : Math.min(Math.max(realPercent, timeCap), 96);
-
+      const allowedTarget = Math.min(98, 20 + Math.round((elapsed / totalEntranceMs) * 78));
       setLoadingProgress((prev) => Math.max(prev, allowedTarget));
 
-      if (elapsed < 1050) {
-        setStatusText('Loading syllabus modules...');
-      } else if (elapsed < 2200) {
-        setStatusText('Assembling Class 10 workspace...');
-      } else if (elapsed < 3300) {
-        setStatusText('Syncing chapters & priority zones...');
+      if (elapsed < 550) {
+        setStatusText('Opening your workspace...');
       } else {
         setStatusText(`Calibrated for ${targetPercentage}% target`);
       }
-    }, 70);
-
-    void preloadAllWorkspacePages((update) => {
-      if (cancelled) return;
-      realPercent = Math.max(realPercent, update.percent);
-      if (update.loaded >= update.total) {
-        preloadDone = true;
-        startGlideToTarget();
-      }
-    })
-      .then(() => {
-        if (cancelled) return;
-        realPercent = 100;
-        preloadDone = true;
-        startGlideToTarget();
-      })
-      .catch(() => {
-        if (cancelled) return;
-        preloadDone = true;
-        startGlideToTarget();
-      });
+    }, 60);
 
     return () => {
       cancelled = true;
@@ -685,18 +626,17 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
               </div>
 
               {/* Unified Crisp Finished GOALBEAM Emblem (fuses seamlessly at Step 7 and NEVER hides) */}
-              <img
+              <LazyImage
                 src={logoSrc}
                 alt="GOALBEAM Official Emblem"
-                loading="eager"
-                decoding="sync"
                 onError={handleLogoError}
-                className="absolute inset-[2px] w-[calc(100%-4px)] h-[calc(100%-4px)] aspect-square object-contain rounded-full block pointer-events-none select-none"
-                style={{
+                wrapperClassName="absolute inset-[2px] w-[calc(100%-4px)] h-[calc(100%-4px)] aspect-square rounded-full block pointer-events-none select-none"
+                wrapperStyle={{
                   opacity: isFused ? 1 : 0,
                   transform: isFused ? 'scale(1)' : 'scale(0.985)',
                   transition: 'opacity 360ms ease-out, transform 360ms ease-out',
                 }}
+                className="w-full h-full object-contain rounded-full block"
               />
 
               {/* Fusion Radial Plasma Bloom, Double Shockwaves, Glints & Diagonal Light Sheen */}

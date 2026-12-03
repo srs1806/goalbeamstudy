@@ -10,6 +10,8 @@ import {
   ArrowRight,
   BarChart3,
   Layers,
+  RefreshCw,
+  WifiOff,
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
 import { AutoGrowPromptInput } from './ui/ResponsiveTextControls';
@@ -38,7 +40,10 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     const cached = loadOfflineLeaderboardCache(profile);
     return cached.users.length === 0;
   });
-  const [streamLive, setStreamLive] = useState<boolean>(false);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [syncStatus, setSyncStatus] = useState<'cached' | 'syncing' | 'synced' | 'offline'>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'cached'
+  );
   const [lastUpdated, setLastUpdated] = useState<string>(() => {
     const cached = loadOfflineLeaderboardCache(profile);
     return cached.users.length > 0 ? cached.updatedAt : '';
@@ -49,115 +54,65 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   const isGuestPreview = !profile?.id || profile.id === 'guest-preview';
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadInitial = async () => {
+  const loadStandingsOnDemand = React.useCallback(
+    async (isManual = false) => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         const offlineSnapshot = loadOfflineLeaderboardCache(profile);
-        if (isMounted) {
-          setUsers(offlineSnapshot.users);
-          setLastUpdated(offlineSnapshot.updatedAt);
-          setIsLoading(false);
-          setStreamLive(false);
-        }
+        setUsers(offlineSnapshot.users);
+        setLastUpdated(offlineSnapshot.updatedAt);
+        setIsLoading(false);
+        setIsRefreshing(false);
+        setSyncStatus('offline');
         return;
       }
+
+      if (isManual) setIsRefreshing(true);
+      setSyncStatus('syncing');
+
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 6000);
 
       try {
         if (!isGuestPreview) {
           const synced = await syncProfileToRealLeaderboard(profile);
-          if (isMounted && synced && Array.isArray(synced.users)) {
+          if (synced && Array.isArray(synced.users)) {
             setUsers(synced.users);
             setLastUpdated(synced.updatedAt || new Date().toISOString());
             setIsLoading(false);
           }
         }
 
-        const res = await fetch('/api/leaderboard');
+        const res = await fetch('/api/leaderboard', { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
-          if (isMounted && Array.isArray(data?.users)) {
+          if (Array.isArray(data?.users)) {
             setUsers(data.users);
             setLastUpdated(data.updatedAt || new Date().toISOString());
             saveOfflineLeaderboardCache({ users: data.users, updatedAt: data.updatedAt });
+            setSyncStatus('synced');
           }
+        } else {
+          setSyncStatus('cached');
         }
       } catch {
         const offlineSnapshot = loadOfflineLeaderboardCache(profile);
-        if (isMounted && offlineSnapshot.users.length > 0) {
+        if (offlineSnapshot.users.length > 0) {
           setUsers(offlineSnapshot.users);
           setLastUpdated(offlineSnapshot.updatedAt);
         }
+        setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'cached');
       } finally {
-        if (isMounted) setIsLoading(false);
+        window.clearTimeout(timeoutId);
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    };
+    },
+    [profile, isGuestPreview]
+  );
 
-    void loadInitial();
-
-    let eventSource: EventSource | null = null;
-    const connectStream = () => {
-      if (typeof window === 'undefined' || !('EventSource' in window)) return;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      eventSource?.close();
-      eventSource = new EventSource('/api/leaderboard/stream');
-      eventSource.addEventListener('open', () => {
-        if (isMounted) setStreamLive(true);
-      });
-      eventSource.addEventListener('leaderboard', (evt: MessageEvent) => {
-        if (!isMounted) return;
-        try {
-          const parsed = JSON.parse(evt.data);
-          if (Array.isArray(parsed?.users)) {
-            setUsers(parsed.users);
-            setLastUpdated(parsed.updatedAt || new Date().toISOString());
-            saveOfflineLeaderboardCache({ users: parsed.users, updatedAt: parsed.updatedAt });
-            setIsLoading(false);
-            setStreamLive(true);
-          }
-        } catch {
-          // Ignore malformed SSE packet
-        }
-      });
-      eventSource.addEventListener('error', () => {
-        if (isMounted) setStreamLive(false);
-      });
-    };
-
-    connectStream();
-
-    const handleOnline = () => {
-      void loadInitial();
-      connectStream();
-    };
-    window.addEventListener('online', handleOnline);
-
-    const fallbackPoll = window.setInterval(async () => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      try {
-        const res = await fetch('/api/leaderboard');
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && Array.isArray(data?.users)) {
-            setUsers(data.users);
-            setLastUpdated(data.updatedAt || new Date().toISOString());
-            saveOfflineLeaderboardCache({ users: data.users, updatedAt: data.updatedAt });
-            setIsLoading(false);
-          }
-        }
-      } catch {
-        // Ignore transient network poll error
-      }
-    }, 20000);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener('online', handleOnline);
-      window.clearInterval(fallbackPoll);
-      eventSource?.close();
-    };
-  }, [profile?.id, isGuestPreview]);
+  useEffect(() => {
+    void loadStandingsOnDemand(false);
+  }, [profile?.id]);
 
   const rankedUsers = useMemo(() => {
     const sorted = [...users].sort((a, b) => {
@@ -249,18 +204,36 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 <h1 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight">
                   Live Leaderboard of Syllabus
                 </h1>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-400">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      streamLive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-                    }`}
-                  />
-                  <span>100% Real · Live</span>
+                <span
+                  className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${
+                    syncStatus === 'synced'
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+                      : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                  }`}
+                >
+                  {syncStatus === 'offline' ? (
+                    <>
+                      <WifiOff className="w-3 h-3 shrink-0" />
+                      <span>Offline Snapshot</span>
+                    </>
+                  ) : syncStatus === 'syncing' ? (
+                    <>
+                      <RefreshCw className="w-3 h-3 animate-spin shrink-0" />
+                      <span>Syncing...</span>
+                    </>
+                  ) : syncStatus === 'synced' ? (
+                    <>
+                      <Check className="w-3 h-3 shrink-0" />
+                      <span>100% Real · Synced</span>
+                    </>
+                  ) : (
+                    <span>Cached Ranks</span>
+                  )}
                 </span>
-                <InfoTooltip text="100% real rankings across all registered students on this website based on syllabus completed overall and average across all enrolled subjects." />
+                <InfoTooltip text="100% real rankings across all registered students on this website. Live standings load on demand and stay saved offline." />
               </div>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                All real website users ranked live by overall syllabus completion % and all-subject average %
+                All real students ranked by overall syllabus completion % and all-subject average %
               </p>
             </div>
           </div>
@@ -275,8 +248,18 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
             <button
               type="button"
+              onClick={() => void loadStandingsOnDemand(true)}
+              disabled={isRefreshing}
+              className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>{isRefreshing ? 'Refreshing...' : 'Refresh Ranks'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleShareWebsite}
-              className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             >
               {copiedShare ? (
                 <>

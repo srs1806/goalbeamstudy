@@ -329,7 +329,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   return (
     <div className="space-y-4 animate-in fade-in duration-300 min-w-0">
       {/* Header Banner - Compact & Space Efficient */}
-      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div
+        data-guide-target="insights-header"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
         <div className="flex items-center gap-2">
           <LineChartIcon className="w-5 h-5 text-cyan-400 shrink-0" />
           <h1 className="text-lg sm:text-xl font-black tracking-tight text-[var(--text-primary)]">

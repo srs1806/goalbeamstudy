@@ -95,8 +95,27 @@ export default defineConfig(() => {
         },
         workbox: {
           importScripts: [`${swPrefix}sw-notifications.js`],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2,webmanifest,json}'],
-          maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,webmanifest,json}'],
+          globIgnores: [
+            '**/*focus-garden-3d-engine*.js',
+            '**/*cbse-resources-vault-data*.js',
+            '**/*ResourcesView*.js',
+            '**/*ai-study-studio*.js',
+            '**/*FocusTimerView*.js',
+            '**/*ChaptersView*.js',
+            '**/*PracticeView*.js',
+            '**/*InsightsView*.js',
+            '**/*PlannerView*.js',
+            '**/*LeaderboardView*.js',
+            '**/*SettingsView*.js',
+            '**/*Onboarding*.js',
+            '**/*multilingual-study-translations*.js',
+            '**/*favicon-512x512.png',
+            '**/*pwa-maskable-512x512.png',
+            '**/*og-card.png',
+            'assets/images/**',
+          ],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
@@ -104,13 +123,13 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [/\/api\//],
           runtimeCaching: [
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              urlPattern: /\/assets\/scripts\/.*\.js$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'google-fonts-cache',
+                cacheName: 'on-demand-route-chunks',
                 expiration: {
-                  maxEntries: 15,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -118,13 +137,13 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              urlPattern: /\/assets\/images\/.*\.(?:png|jpe?g|webp|svg)$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'gstatic-fonts-cache',
+                cacheName: 'on-demand-images-cache',
                 expiration: {
-                  maxEntries: 25,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -136,7 +155,7 @@ export default defineConfig(() => {
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'app-updates-cache',
-                networkTimeoutSeconds: 4,
+                networkTimeoutSeconds: 3,
                 cacheableResponse: {
                   statuses: [0, 200],
                 },
@@ -156,9 +175,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
-          navigateFallback: '/index.html',
+          enabled: false,
         },
       }),
     ],
@@ -220,7 +237,6 @@ export default defineConfig(() => {
         'react/jsx-dev-runtime',
         'lucide-react',
         'canvas-confetti',
-        'three',
       ],
     },
     server: {

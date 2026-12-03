@@ -72,6 +72,7 @@ interface SettingsViewProps {
   currentLanguage: LanguageMode;
   onLanguageChange: (lang: LanguageMode) => void;
   onResetTracker: () => void;
+  onResetActivities?: () => void;
   onOpenVideoTour?: () => void;
   onSimulateAutoReset?: () => void;
   onUpdatePomodoroMinutes?: (minutes: number) => void;
@@ -95,6 +96,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   currentLanguage,
   onLanguageChange,
   onResetTracker,
+  onResetActivities,
   onOpenVideoTour,
   onSimulateAutoReset,
   onUpdateSelectedSubjects,
@@ -437,13 +439,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 4. Font Options
   // ========================================================
   const fontOptions: Array<{ key: FontMode; name: string; tag: string; sample: string; fontFamily: string }> = [
-    { key: 'sans', name: 'Inter Clean', tag: 'Modern Sans', sample: 'Class 10 CBSE Board Mastery', fontFamily: 'Inter, sans-serif' },
-    { key: 'cursive', name: 'Caveat Notes', tag: 'Topper Notes', sample: 'CBSE 10th Handwriting Formulae', fontFamily: 'Caveat, cursive' },
-    { key: 'dancing', name: 'Dancing Script', tag: 'Calligraphy', sample: 'Toppers Vault Signature 100%', fontFamily: '"Dancing Script", cursive' },
-    { key: 'serif', name: 'Lora Classical', tag: 'NCERT Textbook', sample: 'Theorem 1.1 Fundamental Arithmetic', fontFamily: 'Lora, serif' },
-    { key: 'mono', name: 'JetBrains Code', tag: 'STEM / Coding', sample: 'def cbse_target(): return 100', fontFamily: '"JetBrains Mono", monospace' },
-    { key: 'rounded', name: 'Quicksand Rounded', tag: 'Youth Focus', sample: 'Daily 4-Hour Focused Study Habit', fontFamily: 'Quicksand, sans-serif' },
-    { key: 'display', name: 'Outfit Editorial', tag: 'Syllabus Matrix', sample: '7 Stages Milestones Completed', fontFamily: 'Outfit, sans-serif' },
+    { key: 'sans', name: 'System Clean', tag: 'Default Sans', sample: 'Class 10 CBSE Board Mastery', fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' },
+    { key: 'cursive', name: 'Handwritten Notes', tag: 'Topper Notes', sample: 'CBSE 10th Handwriting Formulae', fontFamily: '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive' },
+    { key: 'dancing', name: 'Script Signature', tag: 'Calligraphy', sample: 'Toppers Vault Signature 100%', fontFamily: '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive' },
+    { key: 'serif', name: 'Classical Textbook', tag: 'NCERT Textbook', sample: 'Theorem 1.1 Fundamental Arithmetic', fontFamily: 'Georgia, Cambria, "Times New Roman", serif' },
+    { key: 'mono', name: 'System Monospace', tag: 'STEM / Coding', sample: 'def cbse_target(): return 100', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },
+    { key: 'rounded', name: 'Rounded Friendly', tag: 'Youth Focus', sample: 'Daily 4-Hour Focused Study Habit', fontFamily: 'ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif' },
+    { key: 'display', name: 'Bold Editorial', tag: 'Syllabus Matrix', sample: '7 Stages Milestones Completed', fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
   ];
 
   const handleFontSelect = (key: FontMode) => {
@@ -671,36 +673,81 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Reset Tracker Confirmation Modal */}
+      {/* Two-Option Reset Modal: 1. Reset Profile  2. Reset Activities */}
       {showProfileResetConfirm && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-sm bg-[var(--bg-card)] border-2 border-rose-500/60 rounded-2xl shadow-2xl p-5 space-y-3 animate-in zoom-in-95">
-            <div className="flex items-center gap-2.5 text-rose-400">
-              <RotateCcw className="w-5 h-5 shrink-0 text-rose-400" />
-              <h3 className="font-extrabold text-sm text-[var(--text-primary)]">
-                Reset Study Tracker?
-              </h3>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              This will clear completed milestones and return directly to <strong>Step 1</strong> of setup.
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="w-full max-w-md bg-[var(--bg-card)] border-2 border-rose-500/55 rounded-2xl shadow-2xl p-5 space-y-3.5 animate-in zoom-in-95">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 text-rose-400">
+                <RotateCcw className="w-5 h-5 shrink-0 text-rose-400" />
+                <h3 className="font-extrabold text-sm sm:text-base text-[var(--text-primary)]">
+                  Choose What to Reset
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowProfileResetConfirm(false)}
-                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                aria-label="Close reset options"
               >
-                Cancel
+                <X className="w-4 h-4" />
               </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {/* Option 1: Reset Profile */}
               <button
                 type="button"
                 onClick={() => {
                   setShowProfileResetConfirm(false);
                   onResetTracker();
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-rose-500 to-red-600 hover:opacity-95 text-white text-xs font-extrabold cursor-pointer shadow-md"
+                className="w-full text-left p-3.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/45 hover:border-rose-400 transition-all cursor-pointer flex items-start gap-3"
               >
-                Yes, Reset to Step 1
+                <div className="w-9 h-9 rounded-lg bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <User className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                    1. Reset Profile
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    Clears your profile and takes you straight to Step 1 to enter your name and choose all setup steps again.
+                  </p>
+                </div>
+              </button>
+
+              {/* Option 2: Reset Activities */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileResetConfirm(false);
+                  onResetActivities?.();
+                  showToast('Chapter activities cleared! All In Progress & Completed marks reset ✓');
+                }}
+                className="w-full text-left p-3.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/45 hover:border-amber-400 transition-all cursor-pointer flex items-start gap-3"
+              >
+                <div className="w-9 h-9 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                    2. Reset Activities
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    Resets only what you marked In Progress or Completed in the Chapters section while keeping your profile.
+                  </p>
+                </div>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowProfileResetConfirm(false)}
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-main)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
+              >
+                Cancel
               </button>
             </div>
           </div>
@@ -1681,14 +1728,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[var(--text-primary)] truncate">
-                    Master Guide Video &amp; Handbook
+                    Interactive Website Guide
                   </p>
                   <p className="text-[10px] text-[var(--text-muted)] truncate">
-                    Watch interactive 02:40 walkthrough
+                    Live on-screen walkthrough with MCQs
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Watch</span>
+              <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Start</span>
             </button>
           )}
 

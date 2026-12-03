@@ -1396,6 +1396,95 @@ TASK:
 });
 
 // ============================================================================
+// 6.6 Normal Studio-Quality Voice TTS for Interactive Live Website Guide
+// Model: gemini-3.8-flash-lite-tts (cached in-memory WAV per spoken sentence)
+// ============================================================================
+const guideTtsAudioCache = new Map<string, string>();
+const guideTtsInFlight = new Map<string, Promise<string | null>>();
+
+app.post('/api/guide/tts', async (req: Request, res: Response) => {
+  const rawText = String(req.body?.text || '').trim().slice(0, 900);
+  if (!rawText) {
+    return res.status(400).json({ success: false, error: 'Text is required for TTS.' });
+  }
+
+  const cached = guideTtsAudioCache.get(rawText);
+  if (cached) {
+    return res.json({ success: true, audioBase64: cached, mimeType: 'audio/wav', cached: true });
+  }
+
+  try {
+    let pending = guideTtsInFlight.get(rawText);
+    if (!pending) {
+      pending = (async () => {
+        const { ai } = getGenAIClient();
+        const interaction = await withTimeoutMs(
+          ai.interactions.create({
+            model: 'gemini-3.8-flash-lite-tts',
+            input: [
+              {
+                type: 'text',
+                text: rawText,
+                annotations: [
+                  {
+                    type: 'speech_metadata',
+                    style:
+                      'Warm, friendly speaker talking a little bit slowly and very clearly, with gentle pauses between sentences so everyone understands easily',
+                  },
+                ],
+              },
+            ],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [
+                {
+                  language: 'en-US',
+                  voice: 'Kore',
+                },
+              ],
+            },
+          }),
+          10000,
+          'Guide TTS'
+        );
+
+        const base64Audio = interaction.output_audio?.data;
+        if (base64Audio && typeof base64Audio === 'string') {
+          if (guideTtsAudioCache.size >= 80) {
+            const oldestKey = guideTtsAudioCache.keys().next().value;
+            if (oldestKey) guideTtsAudioCache.delete(oldestKey);
+          }
+          guideTtsAudioCache.set(rawText, base64Audio);
+          return base64Audio;
+        }
+        return null;
+      })().finally(() => {
+        guideTtsInFlight.delete(rawText);
+      });
+
+      guideTtsInFlight.set(rawText, pending);
+    }
+
+    const audioBase64 = await pending;
+    if (!audioBase64) {
+      return res.status(502).json({ success: false, error: 'No audio returned from TTS model.' });
+    }
+
+    return res.json({
+      success: true,
+      audioBase64,
+      mimeType: 'audio/wav',
+    });
+  } catch (err: any) {
+    console.warn('Guide TTS failed cleanly (client will fallback):', err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Failed to generate guide voice.',
+    });
+  }
+});
+
+// ============================================================================
 // 7. Aura AI Multi-Turn Chat Endpoint (History + Personas + Speed/Deep Tiers)
 // Models: gemini-4-hydrogen (XHIGH/HIGH/MEDIUM/LOW) & gemini-3.1-flash-lite
 // ============================================================================
@@ -2027,6 +2116,362 @@ Strict requirements:
       notice:
         'Live Gemini API is temporarily unavailable — loaded a fresh 10-question NCERT/CBSE Sprint so your practice continues smoothly.',
       timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+// ============================================================================
+// CBSE 95+ Board Mastery: Competency Drill Generator & Subjective AI Examiner
+// ============================================================================
+app.post('/api/board/generate-drill', async (req: Request, res: Response) => {
+  try {
+    const {
+      drillType = 'assertion_reason',
+      subjectId = 'science',
+      subjectName = 'Science',
+      chapterId = '',
+      chapterName = 'Core Concepts',
+      subjectiveMarks = 3,
+      seedToken = String(Date.now()),
+    } = req.body || {};
+
+    const cleanType = ['assertion_reason', 'case_study', 'subjective'].includes(drillType)
+      ? drillType
+      : 'assertion_reason';
+    const cleanSubject = String(subjectName || 'Science').trim().slice(0, 80);
+    const cleanChapter = String(chapterName || 'Core Concepts').trim().slice(0, 120);
+    const cleanMarks = subjectiveMarks === 2 || subjectiveMarks === 5 ? subjectiveMarks : 3;
+
+    if (Date.now() < quizQuotaCooldownUntil) {
+      return res.status(429).json({
+        success: false,
+        error: 'Live AI drill generator is cooling down from rate limits.',
+      });
+    }
+
+    const { ai } = getGenAIClient();
+
+    if (cleanType === 'assertion_reason') {
+      const prompt = `Generate 5 fresh, authentic CBSE Class 10 ${cleanSubject} Assertion-Reason questions strictly from NCERT Chapter "${cleanChapter}" (Seed: ${seedToken}).
+Return valid JSON matching the schema. Use standard CBSE A-D reasoning rules where:
+0 = Both A and R are true, and R is the correct explanation of A.
+1 = Both A and R are true, but R is NOT the correct explanation of A.
+2 = A is true, but R is false.
+3 = A is false, but R is true.`;
+
+      const schema = {
+        type: Type.OBJECT,
+        properties: {
+          items: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                assertion: { type: Type.STRING },
+                reason: { type: Type.STRING },
+                correctIndex: { type: Type.INTEGER },
+                explanation: { type: Type.STRING },
+                topicTag: { type: Type.STRING },
+              },
+            },
+          },
+        },
+      };
+
+      const response = await withTimeoutMs(
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are a CBSE Class 10 Board Exam setter. Create clear, unambiguous NCERT Assertion-Reason questions.',
+            responseMimeType: 'application/json',
+            responseSchema: schema,
+          },
+        }),
+        9000,
+        'Gemini Assertion-Reason'
+      );
+
+      const parsed = JSON.parse((response.text || '{}').trim());
+      const items = (Array.isArray(parsed?.items) ? parsed.items : [])
+        .slice(0, 5)
+        .filter((x: any) => x?.assertion && x?.reason)
+        .map((x: any, idx: number) => ({
+          id: `ai-ar-${Date.now()}-${idx + 1}`,
+          subjectId: String(subjectId),
+          chapterId: String(chapterId || `${subjectId}_ch`),
+          chapterName: cleanChapter,
+          assertion: String(x.assertion).trim(),
+          reason: String(x.reason).trim(),
+          options: [
+            'Both Assertion (A) and Reason (R) are true, and R is the correct explanation of A.',
+            'Both Assertion (A) and Reason (R) are true, but R is NOT the correct explanation of A.',
+            'Assertion (A) is true, but Reason (R) is false.',
+            'Assertion (A) is false, but Reason (R) is true.',
+          ],
+          correctIndex:
+            Number.isInteger(Number(x.correctIndex)) && Number(x.correctIndex) >= 0 && Number(x.correctIndex) <= 3
+              ? Number(x.correctIndex)
+              : 0,
+          explanation: String(x.explanation || 'Verify NCERT textbook rule carefully.').trim(),
+          topicTag: String(x.topicTag || cleanChapter).trim().slice(0, 60),
+        }));
+
+      if (items.length === 0) {
+        return res.status(502).json({ success: false, error: 'Model returned empty Assertion-Reason items.' });
+      }
+      return res.json({ success: true, drillType: 'assertion_reason', items, model: 'gemini-4-hydrogen' });
+    }
+
+    if (cleanType === 'case_study') {
+      const prompt = `Generate 1 CBSE Class 10 ${cleanSubject} 4-mark Case-Study passage with 4 competency sub-questions strictly on NCERT Chapter "${cleanChapter}" (Seed: ${seedToken}).`;
+      const schema = {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          passage: { type: Type.STRING },
+          subQuestions: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                question: { type: Type.STRING },
+                options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                correctIndex: { type: Type.INTEGER },
+                explanation: { type: Type.STRING },
+              },
+            },
+          },
+        },
+      };
+
+      const response = await withTimeoutMs(
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are a CBSE Class 10 competency-paper setter. Write a concise, realistic 4-6 sentence passage followed by 4 accurate MCQ sub-questions of 1 mark each.',
+            responseMimeType: 'application/json',
+            responseSchema: schema,
+          },
+        }),
+        9000,
+        'Gemini Case-Study'
+      );
+
+      const parsed = JSON.parse((response.text || '{}').trim());
+      const subQuestions = (Array.isArray(parsed?.subQuestions) ? parsed.subQuestions : [])
+        .slice(0, 4)
+        .filter((sq: any) => sq?.question && Array.isArray(sq?.options) && sq.options.length >= 4)
+        .map((sq: any, idx: number) => ({
+          id: `ai-cs-sq-${Date.now()}-${idx + 1}`,
+          question: String(sq.question).trim(),
+          options: sq.options.slice(0, 4).map((o: any) => String(o).trim()),
+          correctIndex:
+            Number.isInteger(Number(sq.correctIndex)) && Number(sq.correctIndex) >= 0 && Number(sq.correctIndex) <= 3
+              ? Number(sq.correctIndex)
+              : 0,
+          explanation: String(sq.explanation || 'Apply NCERT chapter concept to the case data.').trim(),
+          marks: 1,
+        }));
+
+      if (!parsed?.passage || subQuestions.length < 3) {
+        return res.status(502).json({ success: false, error: 'Model returned incomplete Case-Study passage.' });
+      }
+
+      return res.json({
+        success: true,
+        drillType: 'case_study',
+        item: {
+          id: `ai-cs-${Date.now()}`,
+          subjectId: String(subjectId),
+          chapterId: String(chapterId || `${subjectId}_ch`),
+          chapterName: cleanChapter,
+          title: String(parsed.title || `${cleanChapter} Case Analysis`).trim(),
+          passage: String(parsed.passage).trim(),
+          subQuestions,
+        },
+        model: 'gemini-4-hydrogen',
+      });
+    }
+
+    // Subjective 2M / 3M / 5M questions with CBSE marking scheme keywords
+    const prompt = `Generate 3 fresh CBSE Class 10 ${cleanSubject} ${cleanMarks}-mark Subjective Board Exam questions strictly from NCERT Chapter "${cleanChapter}" (Seed: ${seedToken}). For each question include exact CBSE Marking Scheme value points (markingKeywords array of ${cleanMarks === 2 ? '2-3' : cleanMarks === 3 ? '3-4' : '4-5'} crisp points) and a high-scoring modelAnswer.`;
+    const schema = {
+      type: Type.OBJECT,
+      properties: {
+        items: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              question: { type: Type.STRING },
+              markingKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+              modelAnswer: { type: Type.STRING },
+              topicTag: { type: Type.STRING },
+            },
+          },
+        },
+      },
+    };
+
+    const response = await withTimeoutMs(
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are a senior CBSE Class 10 Board Marking-Scheme author. Output exam-accurate subjective questions with crisp keyword checklists.',
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+        },
+      }),
+      9000,
+      'Gemini Subjective Questions'
+    );
+
+    const parsed = JSON.parse((response.text || '{}').trim());
+    const items = (Array.isArray(parsed?.items) ? parsed.items : [])
+      .slice(0, 3)
+      .filter((x: any) => x?.question && Array.isArray(x?.markingKeywords))
+      .map((x: any, idx: number) => ({
+        id: `ai-sub-${Date.now()}-${idx + 1}`,
+        subjectId: String(subjectId),
+        chapterId: String(chapterId || `${subjectId}_ch`),
+        chapterName: cleanChapter,
+        marks: cleanMarks as 2 | 3 | 5,
+        question: String(x.question).trim(),
+        markingKeywords: x.markingKeywords.map((k: any) => String(k).trim()).filter(Boolean).slice(0, 6),
+        modelAnswer: String(x.modelAnswer || '').trim(),
+        topicTag: String(x.topicTag || cleanChapter).trim().slice(0, 60),
+      }));
+
+    if (items.length === 0) {
+      return res.status(502).json({ success: false, error: 'Model returned empty subjective questions.' });
+    }
+    return res.json({ success: true, drillType: 'subjective', items, model: 'gemini-4-hydrogen' });
+  } catch (err: any) {
+    if (isQuotaOrRateLimitError(err)) {
+      quizQuotaCooldownUntil = Date.now() + 60_000;
+      return res.status(429).json({
+        success: false,
+        error: 'Live Gemini API is temporarily busy. Using offline NCERT bank.',
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Unable to generate live board drill right now.',
+    });
+  }
+});
+
+app.post('/api/board/evaluate-answer', async (req: Request, res: Response) => {
+  try {
+    const {
+      subjectName = 'Science',
+      chapterName = 'Core Chapter',
+      question = '',
+      studentAnswer = '',
+      maxMarks = 3,
+      markingKeywords = [],
+      modelAnswer = '',
+    } = req.body || {};
+
+    const cleanAnswer = String(studentAnswer || '').trim();
+    if (!cleanAnswer) {
+      return res.status(400).json({ success: false, error: 'Please write an answer before checking.' });
+    }
+    const safeMax = Number(maxMarks) === 2 || Number(maxMarks) === 5 ? Number(maxMarks) : 3;
+    const expectedList = Array.isArray(markingKeywords)
+      ? markingKeywords.map((k: any) => String(k).trim()).filter(Boolean).slice(0, 8)
+      : [];
+
+    if (Date.now() < quizQuotaCooldownUntil) {
+      return res.status(429).json({
+        success: false,
+        error: 'AI Examiner is cooling down from rate limits.',
+      });
+    }
+
+    const { ai } = getGenAIClient();
+    const prompt = `Evaluate this CBSE Class 10 student's ${safeMax}-mark subjective board exam answer strictly against the CBSE Marking Scheme.
+
+Subject: ${String(subjectName).slice(0, 80)}
+Chapter: ${String(chapterName).slice(0, 120)}
+Question (${safeMax} Marks): ${String(question).slice(0, 800)}
+Expected CBSE Marking Scheme Keywords/Points:
+${expectedList.map((k, i) => `${i + 1}. ${k}`).join('\n')}
+Reference Model Answer: ${String(modelAnswer).slice(0, 1200)}
+
+Student's Written Answer:
+${cleanAnswer.slice(0, 3000)}
+
+Return JSON grading strictly out of ${safeMax} in 0.5 mark increments, listing which expected points were matched, which are missing, and a 1-2 sentence CBSE examiner tip to score full marks.`;
+
+    const evalSchema = {
+      type: Type.OBJECT,
+      properties: {
+        matchedKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+        missingKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+        awardedMarks: { type: Type.NUMBER },
+        examinerFeedback: { type: Type.STRING },
+      },
+    };
+
+    const response = await withTimeoutMs(
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are an experienced CBSE Class 10 Board Head Examiner. Grade fairly using step-marking and exact NCERT keywords.',
+          responseMimeType: 'application/json',
+          responseSchema: evalSchema,
+        },
+      }),
+      9000,
+      'Gemini Subjective Examiner'
+    );
+
+    const parsed = JSON.parse((response.text || '{}').trim());
+    const rawMarks = Number(parsed?.awardedMarks ?? 0);
+    const clampedMarks = Math.min(
+      safeMax,
+      Math.max(0, Math.round((Number.isFinite(rawMarks) ? rawMarks : 0) * 2) / 2)
+    );
+
+    return res.json({
+      success: true,
+      evaluation: {
+        matchedKeywords: Array.isArray(parsed?.matchedKeywords)
+          ? parsed.matchedKeywords.map((k: any) => String(k).trim()).filter(Boolean)
+          : [],
+        missingKeywords: Array.isArray(parsed?.missingKeywords)
+          ? parsed.missingKeywords.map((k: any) => String(k).trim()).filter(Boolean)
+          : expectedList,
+        awardedMarks: clampedMarks,
+        maxMarks: safeMax,
+        examinerFeedback: String(
+          parsed?.examinerFeedback || 'Structure your response in bullet points with underlined NCERT keywords.'
+        ).trim(),
+        evaluatedAt: new Date().toISOString(),
+        mode: 'ai',
+      },
+      model: 'gemini-4-hydrogen',
+    });
+  } catch (err: any) {
+    if (isQuotaOrRateLimitError(err)) {
+      quizQuotaCooldownUntil = Date.now() + 60_000;
+      return res.status(429).json({
+        success: false,
+        error: 'Live AI Examiner is temporarily busy.',
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Unable to run AI examiner right now.',
     });
   }
 });

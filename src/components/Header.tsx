@@ -1,17 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Logo } from './Logo';
 import { BlinkingHeart } from './BlinkingHeart';
-import { YouTubeChannelButton } from './YouTubeChannelButton';
 import { ThemeMode, LanguageMode } from '../types/tracker';
 import { THEME_IDENTITIES, getThemeIdentity } from '../data/themesCatalog';
-import { Palette, ChevronDown, Check, RotateCcw, Film, MoreHorizontal, Globe } from 'lucide-react';
+import { Palette, ChevronDown, Check, Globe, ExternalLink } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
-import { IconFrame } from './ui/IconFrame';
+import { LazyImage } from './ui/LazyImage';
 
 interface HeaderProps {
   currentTheme: ThemeMode;
   onThemeChange: (theme: ThemeMode, origin?: { x: number; y: number }) => void;
-  onResetTracker: () => void;
+  onResetTracker?: () => void;
   onBrandClick: () => void;
   onOpenVideoTour?: () => void;
   currentLanguage?: LanguageMode;
@@ -21,16 +20,11 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   currentTheme,
   onThemeChange,
-  onResetTracker,
   onBrandClick,
-  onOpenVideoTour,
 }) => {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
-  const [isStudyMenuOpen, setIsStudyMenuOpen] = useState(false);
-  const [showHeaderResetConfirm, setShowHeaderResetConfirm] = useState(false);
 
   const themeMenuRef = useRef<HTMLDivElement>(null);
-  const studyMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -38,15 +32,11 @@ export const Header: React.FC<HeaderProps> = ({
       if (!themeMenuRef.current?.contains(target)) {
         setIsThemeOpen(false);
       }
-      if (!studyMenuRef.current?.contains(target)) {
-        setIsStudyMenuOpen(false);
-      }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsThemeOpen(false);
-        setIsStudyMenuOpen(false);
       }
     };
 
@@ -56,18 +46,6 @@ export const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
-
-  // Pre-decode all 5 mode icons immediately so opening the menu renders every photo instantaneously
-  useEffect(() => {
-    THEME_IDENTITIES.forEach((theme) => {
-      const img = new Image();
-      img.decoding = 'sync';
-      img.src = theme.imageUrl;
-      if (typeof img.decode === 'function') {
-        img.decode().catch(() => {});
-      }
-    });
   }, []);
 
   const currentThemeObj = getThemeIdentity(currentTheme);
@@ -98,14 +76,14 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <img
+              <LazyImage
                 src={theme.imageUrl}
+                placeholderSrc={theme.placeholderUrl}
                 alt={theme.name}
                 width={20}
                 height={20}
-                loading="eager"
-                decoding="sync"
-                className="w-5 h-5 rounded-md object-cover shrink-0 border border-[var(--border-color)]"
+                wrapperClassName="w-5 h-5 rounded-md shrink-0 border border-[var(--border-color)]"
+                className="w-full h-full object-cover block"
               />
               <span className="truncate">{theme.name}</span>
             </div>
@@ -119,57 +97,6 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         );
       })}
-    </div>
-  );
-
-  const renderStudyMenuDropdown = () => (
-    <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1rem)] max-h-[75dvh] overflow-y-auto rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-lg shadow-black/15 p-1.5 z-50 animate-in fade-in zoom-in-95 space-y-1">
-      <div className="px-2.5 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-color)] mb-1">
-        Study Tools &amp; Options
-      </div>
-
-      {onOpenVideoTour && (
-        <button
-          type="button"
-          onClick={() => {
-            setIsStudyMenuOpen(false);
-            onOpenVideoTour();
-          }}
-          className="group w-full min-h-[44px] sm:min-h-[38px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent hover:border-[var(--border-color)] transition-colors cursor-pointer text-left"
-        >
-          <IconFrame icon={Film} size="sm" tone="accent" />
-          <span>Website Master Guide</span>
-        </button>
-      )}
-
-      <div onClick={() => setIsStudyMenuOpen(false)} className="w-full">
-        <YouTubeChannelButton variant="card" className="w-full justify-between" />
-      </div>
-
-      <a
-        href="https://srshub.ai.studio/"
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => setIsStudyMenuOpen(false)}
-        className="group w-full min-h-[44px] sm:min-h-[38px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent hover:border-[var(--border-color)] transition-colors cursor-pointer text-left no-underline"
-      >
-        <IconFrame icon={Globe} size="sm" tone="amber" />
-        <span className="leading-snug">SRS Hub (Other Websites by Shahid Shaikh)</span>
-      </a>
-
-      <div className="pt-1 border-t border-[var(--border-color)]">
-        <button
-          type="button"
-          onClick={() => {
-            setIsStudyMenuOpen(false);
-            setShowHeaderResetConfirm(true);
-          }}
-          className="group w-full min-h-[44px] sm:min-h-[38px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--status-red)] hover:bg-[var(--status-red-bg)] transition-colors cursor-pointer text-left"
-        >
-          <IconFrame icon={RotateCcw} size="sm" tone="rose" />
-          <span>Reset Tracker to Step 1</span>
-        </button>
-      </div>
     </div>
   );
 
@@ -205,7 +132,10 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* Right Controls: Strictly Single Row on Every Viewport */}
-        <div className="entrance-reveal-node entrance-delay-1 flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
+        <div
+          data-guide-target="header-controls"
+          className="entrance-reveal-node entrance-delay-1 flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap"
+        >
           <PWAInstallButton variant="header-mobile" className="sm:hidden" />
           <PWAInstallButton variant="header-desktop" className="hidden sm:inline-flex" />
 
@@ -214,21 +144,20 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => {
-                setIsStudyMenuOpen(false);
                 setIsThemeOpen(!isThemeOpen);
               }}
               className="group min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap"
               title="Select Theme"
               aria-expanded={isThemeOpen}
             >
-              <img
+              <LazyImage
                 src={currentThemeObj.imageUrl}
+                placeholderSrc={currentThemeObj.placeholderUrl}
                 alt={currentThemeObj.name}
                 width={16}
                 height={16}
-                loading="eager"
-                decoding="sync"
-                className="w-4 h-4 rounded object-cover shrink-0"
+                wrapperClassName="w-4 h-4 rounded shrink-0"
+                className="w-full h-full object-cover block"
               />
               <span className="font-semibold max-[340px]:hidden">{currentThemeObj.name}</span>
               <span
@@ -241,72 +170,20 @@ export const Header: React.FC<HeaderProps> = ({
             {isThemeOpen && renderThemeDropdown()}
           </div>
 
-          {/* Study Tools & Menu */}
-          <div className="relative shrink-0" ref={studyMenuRef}>
-            <button
-              type="button"
-              onClick={() => {
-                setIsThemeOpen(false);
-                setIsStudyMenuOpen(!isStudyMenuOpen);
-              }}
-              className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap"
-              title="Study Guide, YouTube Channel & Reset Options"
-              aria-expanded={isStudyMenuOpen}
-            >
-              <MoreHorizontal className="w-4 h-4 text-[var(--accent-primary)] shrink-0" strokeWidth={1.65} />
-              <span className="max-[379px]:hidden">Menu</span>
-              <ChevronDown className="w-3 h-3 text-[var(--text-muted)] hidden sm:inline shrink-0" strokeWidth={1.65} />
-            </button>
-
-            {isStudyMenuOpen && renderStudyMenuDropdown()}
-          </div>
+          {/* Direct SRS Hub Button */}
+          <a
+            href="https://srshub.ai.studio/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0 no-underline"
+            title="SRS Hub (Other Websites by Shahid Shaikh)"
+          >
+            <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" strokeWidth={1.75} />
+            <span>SRS Hub</span>
+            <ExternalLink className="w-3 h-3 text-[var(--text-muted)] hidden sm:inline shrink-0" strokeWidth={1.65} />
+          </a>
         </div>
       </div>
-
-      {/* Header Reset Confirmation Modal (Slide-up Bottom Sheet on Mobile) */}
-      {showHeaderResetConfirm && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in"
-          onClick={() => setShowHeaderResetConfirm(false)}
-        >
-          <div
-            className="w-full sm:max-w-sm bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] rounded-t-2xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom sm:zoom-in-95"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-1 rounded-full bg-[var(--border-color)] mx-auto sm:hidden" />
-            <div className="flex items-center gap-3">
-              <IconFrame icon={RotateCcw} size="md" tone="rose" />
-              <h3 className="font-bold text-sm sm:text-base text-[var(--text-primary)]">
-                Reset Study Tracker?
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              This will clear completed milestones and return directly to <strong>Step 1</strong> of setup.
-            </p>
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowHeaderResetConfirm(false)}
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer hover:border-[var(--accent-primary)] transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowHeaderResetConfirm(false);
-                  onResetTracker();
-                }}
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-[var(--status-red)] hover:opacity-90 text-white text-xs font-bold cursor-pointer transition-opacity"
-              >
-                Yes, Reset to Step 1
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </header>
   );
 };

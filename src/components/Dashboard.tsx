@@ -6,8 +6,6 @@ import { buildSectionWiseMorningPayload } from '../utils/notifications';
 import {
   RealLeaderboardEntry,
   loadOfflineLeaderboardCache,
-  saveOfflineLeaderboardCache,
-  syncProfileToRealLeaderboard,
 } from '../utils/leaderboardSync';
 import { Logo } from './Logo';
 import { InfoTooltip } from './InfoTooltip';
@@ -32,6 +30,7 @@ import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import confetti from 'canvas-confetti';
 import { FlexCertificateModal } from './FlexCertificateModal';
 import { LiveTypingShowcase } from './LiveTypingShowcase';
+import { YouTubeChannelButton } from './YouTubeChannelButton';
 import { getT } from '../utils/translations';
 import { PRIORITY_ZONE_META } from '../data/priorityZones';
 import { ExpandableText } from './ui/ResponsiveTextControls';
@@ -47,6 +46,7 @@ interface DashboardProps {
   onQuickMarkStageDone: (subjectId: string, chapterId: string, stageKey: any) => void;
   onUpdateProfile?: (profile: Profile) => void;
   onOpenGuide?: () => void;
+  forceExpandExtras?: boolean;
   isIncompleteProfile?: boolean;
   language?: LanguageMode;
 }
@@ -58,6 +58,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToChapterTarget,
   onNavigateToResources,
   onOpenGuide,
+  forceExpandExtras = false,
   isIncompleteProfile = false,
   language = 'en',
 }) => {
@@ -100,6 +101,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
       return next;
     });
   };
+
+  useEffect(() => {
+    if (forceExpandExtras) {
+      setShowExtrasShelf(true);
+    }
+  }, [forceExpandExtras]);
 
   // Dynamic Community Counter Widget - Track overall platform-wide user activity across India
   const [communityCount, setCommunityCount] = useState<number>(() => {
@@ -202,60 +209,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
   );
 
   useEffect(() => {
-    let isMounted = true;
-
-    const loadSummary = async () => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        if (isMounted) setLiveUsers(loadOfflineLeaderboardCache(profile).users);
-        return;
-      }
-      try {
-        if (profile?.id && profile.id !== 'guest-preview') {
-          const synced = await syncProfileToRealLeaderboard(profile);
-          if (isMounted && synced && Array.isArray(synced.users)) {
-            setLiveUsers(synced.users);
-          }
-        }
-
-        const res = await fetch('/api/leaderboard');
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && Array.isArray(data?.users)) {
-            setLiveUsers(data.users);
-            saveOfflineLeaderboardCache({ users: data.users, updatedAt: data.updatedAt });
-          }
-        }
-      } catch {
-        if (isMounted) setLiveUsers(loadOfflineLeaderboardCache(profile).users);
-      }
+    const refreshCachedUsers = () => {
+      setLiveUsers(loadOfflineLeaderboardCache(profile).users);
     };
 
-    void loadSummary();
-
-    let eventSource: EventSource | null = null;
-    if (
-      typeof window !== 'undefined' &&
-      'EventSource' in window &&
-      (typeof navigator === 'undefined' || navigator.onLine)
-    ) {
-      eventSource = new EventSource('/api/leaderboard/stream');
-      eventSource.addEventListener('leaderboard', (evt: MessageEvent) => {
-        if (!isMounted) return;
-        try {
-          const parsed = JSON.parse(evt.data);
-          if (Array.isArray(parsed?.users)) {
-            setLiveUsers(parsed.users);
-            saveOfflineLeaderboardCache({ users: parsed.users, updatedAt: parsed.updatedAt });
-          }
-        } catch {}
-      });
-    }
+    refreshCachedUsers();
+    window.addEventListener('goalbeam:leaderboard-cache-updated', refreshCachedUsers);
+    window.addEventListener('storage', refreshCachedUsers);
 
     return () => {
-      isMounted = false;
-      eventSource?.close();
+      window.removeEventListener('goalbeam:leaderboard-cache-updated', refreshCachedUsers);
+      window.removeEventListener('storage', refreshCachedUsers);
     };
-  }, [profile?.id]);
+  }, [profile]);
 
   const currentUserRankEntry = useMemo(() => {
     if (!profile?.id || profile.id === 'guest-preview') return null;
@@ -270,6 +236,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     <div className="space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
       {/* Top Bar Below Header: 1-Row / Max 2-Line Curiosity Vault (Extras, Community & Achievements) */}
       <section
+        data-guide-target="extras-vault"
         data-scroll-skip="true"
         className="entrance-reveal-node entrance-delay-3 relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-card)] to-amber-500/10 border border-cyan-500/45 shadow-[0_0_20px_rgba(6,182,212,0.12)] hover:border-cyan-400/75 transition-all"
       >
@@ -291,7 +258,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {currentUserRankEntry
                 ? `Your Rank #${currentUserRankEntry.rank}`
                 : 'Your Live Rank'}{' '}
-              · ✨ Master AI Studio · ⚡ Flashcards &amp; 10-MCQ
+              · ✨ Master AI Studio · ⚡ Flashcards &amp; 10-MCQ · ▶ YouTube
             </p>
           </div>
 
@@ -473,6 +440,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
               })()}
             </div>
 
+            {/* YouTube Channel Subscription Link */}
+            <YouTubeChannelButton
+              variant="card"
+              className="w-full rounded-xl bg-[var(--bg-elevated)] p-3"
+            />
+
             {/* Compact Single-Line Live Global Activity Strip */}
             <div className="dash-live-banner rounded-xl border px-3 py-2 shadow-sm flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -515,10 +488,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
-                Website Video Guide
+                Interactive Website Guide
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                Every Feature Walkthrough, Priority Zones, Dual Mirrors &amp; Why Only GOALBEAM Is Best
+                Live On-Screen Walkthrough with Automatic Movement &amp; MCQ Checkpoints
               </p>
             </div>
           </div>
@@ -537,6 +510,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions (Resources & Day Streak) */}
       <div
+        data-guide-target="hero-welcome"
         data-scroll-skip="true"
         className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl"
       >
@@ -664,6 +638,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Essential 3-KPI Strip: 1st Paper Countdown, Daily Study Target & Overall Progress */}
       <div
+        data-guide-target="kpi-strip"
         data-scroll-skip="true"
         className="entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
       >
