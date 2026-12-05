@@ -8,7 +8,7 @@ import {
 } from '../data/resourcesData';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
-import { LanguageMode, Profile, Subject } from '../types/tracker';
+import { BoardPracticeTab, LanguageMode, Profile, Subject } from '../types/tracker';
 import {
   BookOpen,
   ExternalLink,
@@ -38,6 +38,7 @@ import {
   Circle,
   Compass,
   Lock,
+  Layers,
 } from 'lucide-react';
 import {
   getLocalizedSubjectName,
@@ -59,7 +60,12 @@ interface ResourcesViewProps {
   profile?: Profile;
   onUpdateProfile?: (profile: Profile) => void;
   onRecordStudyActivity?: () => void;
-  onOpenDigrajTest?: () => void;
+  onOpenPractice?: (
+    tab: BoardPracticeTab,
+    subjectId?: string,
+    chapterId?: string,
+    mcqSource?: 'standard' | 'digraj'
+  ) => void;
   initialSubjectFilter?: string;
   initialCategoryFilter?: ResourceCategory | 'all';
   initialSearchQuery?: string;
@@ -325,7 +331,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   profile,
   onUpdateProfile,
   onRecordStudyActivity,
-  onOpenDigrajTest,
+  onOpenPractice,
   initialSubjectFilter = 'all',
   initialCategoryFilter = 'all',
   initialSearchQuery = '',
@@ -848,6 +854,61 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       </div>
 
       {/* ========================================================================= */}
+      {/* 10-MCQ QUIZZES, FLASHCARDS & DIGRAJ SST TESTS BAR (IN RESOURCES)          */}
+      {/* ========================================================================= */}
+      {onOpenPractice && (
+        <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+              <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>10-MCQ Sprints, Flashcards &amp; DIGRAJ SINGH RAJPUT test</span>
+            </div>
+            <p className="text-[11px] text-[var(--text-secondary)] truncate">
+              Launch chapter-locked 10-MCQ practice, recall flashcards, or Digraj Sir Class 10 SST quizzes directly from Resources.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                onOpenPractice(
+                  'mcq',
+                  selectedSubject !== 'all' ? selectedSubject : undefined,
+                  undefined,
+                  'standard'
+                )
+              }
+              className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Start 10-MCQ Quiz</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenPractice(
+                  'flashcards',
+                  selectedSubject !== 'all' ? selectedSubject : undefined
+                )
+              }
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-cyan-400/60 border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>Flashcards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPractice('mcq', 'sst', undefined, 'digraj')}
+              className="px-3 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/45 text-amber-300 font-extrabold text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>DIGRAJ SINGH RAJPUT test</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* GUIDED RESOURCE FINDER WIZARD                                            */}
       {/* ========================================================================= */}
       
@@ -1163,10 +1224,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 <span>) — kept separate from general Notes, PYQs &amp; Extra Q&amp;A.</span>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                {onOpenDigrajTest && (
+                {onOpenPractice && (
                   <button
                     type="button"
-                    onClick={onOpenDigrajTest}
+                    onClick={() => onOpenPractice('mcq', 'sst', undefined, 'digraj')}
                     className="font-bold text-cyan-400 hover:text-cyan-300 underline underline-offset-2 cursor-pointer whitespace-nowrap"
                   >
                     Open DIGRAJ SINGH RAJPUT test →
@@ -1560,10 +1621,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {onOpenDigrajTest && (
+                    {onOpenPractice && (
                       <button
                         type="button"
-                        onClick={onOpenDigrajTest}
+                        onClick={() => onOpenPractice('mcq', 'sst', undefined, 'digraj')}
                         className="px-3.5 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <PlayCircle className="w-3.5 h-3.5 shrink-0" />

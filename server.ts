@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { generateCuratedFallbackQuiz } from './src/data/mcqFallbackBank.ts';
 import { APP_RELEASES, CURRENT_APP_VERSION } from './src/data/appUpdates.ts';
@@ -1304,7 +1305,7 @@ app.post('/api/guide/interact', async (req: Request, res: Response) => {
 3. Red / Yellow / Green Exam Weightage & Difficulty Zones (LAST 90 Blueprint): Maths, Science & Social Science chapters color-coded into Red Zone (high weightage / tougher practice priority), Yellow Zone (medium priority), and Green Zone (scoring/normal).
 4. Resources Vault + Official NCERT & ePathshala/DIKSHA Mirrors: Direct NCERT chapter PDFs paired with secondary official mirrors (ePathshala & DIKSHA) so chapters never stall, plus CBSE SQPs, PYQs, Marking Schemes, Interactive Class 10 SST Map Work Checklist, and Google Search Resource Finder.
 5. Goalbeam AI Study Studio & Practice Arena: Chapter-wise 10-MCQ Google-grounded board sprints + Flip Flashcards, MindDesk Tutor, CanvasCraft Visual Diagrams, Motion Concept Explainers, PulseRadar Search + Voice Mic (gemini-3.5-transcribe), ScholarCast briefings & SonicFlow focus music.
-6. Fast Mobile 3D Focus Garden + Separated Clean Profile Settings + Live Real Leaderboard: Three.js 3D study tree loads lazily on click for ultra-fast budget phones, clean separated Settings (25 textbook languages, 5 themes: Dusk, Pearl, Amber, Jade, Prism, separate font/medium controls), 5:00 AM daily streak, and real SSE-synced Live Syllabus Leaderboard.`;
+6. Fast Mobile 3D Focus Garden + Separated Clean Profile Settings + Cross-Device Sync: Three.js 3D study tree loads lazily on click for ultra-fast budget phones, clean separated Settings (25 textbook languages, 5 themes: Dusk, Pearl, Amber, Jade, Prism, separate font/medium controls), 5:00 AM daily streak, and Username/Password Cross-Device Syllabus Sync.`;
 
   const prompt = `${platformKnowledge}
 
@@ -1323,8 +1324,8 @@ TASK:
 
   const fallbackReplies: Record<number, { hinglish: string; english: string }> = {
     0: {
-      hinglish: `Bahut badhiya choice! **${cleanAnswer}** par focus karne ke liye GOALBEAM bina kisi login wall ke turant open hota hai.\n\n• **Zero-Friction Start**: First Board Paper live countdown aur **5:00 AM daily streak** seedha Home Dashboard par track hote hain.\n• **Why Only GOALBEAM Is Best**: Doosri websites signups aur ads me time waste karti hain, jabki GOALBEAM 1 second me CBSE Class 10 ka poora command center deta hai.`,
-      english: `Great choice! To master **${cleanAnswer}**, GOALBEAM opens straight into your personalized workspace with zero login friction.\n\n• **Instant Tracking**: Watch your real-time First Board Paper countdown and **5:00 AM automatic streak rollover** right on Home.\n• **Why Only GOALBEAM Is Best**: Unlike generic apps full of paywalls and clutter, GOALBEAM launches in 1 second built exclusively for CBSE Class 10.`,
+      hinglish: `Bahut badhiya choice! **${cleanAnswer}** par focus karne ke liye GOALBEAM bina kisi forced barrier ke turant open hota hai.\n\n• **Instant Start & Sync**: First Board Paper live countdown aur **5:00 AM daily streak** seedha Home Dashboard par track hote hain.\n• **Why Only GOALBEAM Is Best**: Doosri websites clutter aur ads me time waste karti hain, jabki GOALBEAM 1 second me CBSE Class 10 ka poora command center deta hai.`,
+      english: `Great choice! To master **${cleanAnswer}**, GOALBEAM opens straight into your personalized workspace with zero clutter.\n\n• **Instant Tracking**: Watch your real-time First Board Paper countdown and **5:00 AM automatic streak rollover** right on Home.\n• **Why Only GOALBEAM Is Best**: Unlike generic apps full of paywalls and clutter, GOALBEAM launches in 1 second built exclusively for CBSE Class 10.`,
     },
     1: {
       hinglish: `**Red / Yellow / Green Priority Zones** (${cleanAnswer}) board marks boost karne ka sabse smart tareeka hai!\n\n• **LAST 90 Weightage System**: Maths, Science aur SST ke sabhi chapters weightage aur difficulty ke hisaab se Red, Yellow aur Green me arranged hain, saath me Reference Books (**RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One**) aur NCERT stage checklist bhi hai.\n• **Why Only GOALBEAM Is Best**: Koi doosra tracker chapters ko Red/Yellow/Green board weightage + 4-stage completion + personal notes ke saath merge nahi karta.`,
@@ -1339,12 +1340,12 @@ TASK:
       english: `Choosing **${cleanAnswer}** showcases why Goalbeam AI Studio goes far beyond ordinary chatbots!\n\n• **Multi-Modal Study Power**: Build Science diagrams, kinetic 16:9 / 9:16 concept motion, ambient focus music, Google-grounded CBSE facts, and **` + 'gemini-3.5-transcribe`' + ` Voice Mic** dictation.\n• **Why Only GOALBEAM Is Best**: Every tool is guard-railed specifically for CBSE Class 10 step-marking and clarity.`,
     },
     4: {
-      hinglish: `**${cleanAnswer}** consistency aur exam confidence dono double karta hai!\n\n• **Mobile-Fast 3D Garden & Real Leaderboard**: Three.js 3D tree sirf click par lazy-load hota hai taaki budget phones fast chalein, aur **Live SSE Leaderboard** website ke real students ke beech aapki actual rank dikhata hai.\n• **Why Only GOALBEAM Is Best**: Bot scores nahi, sirf genuine CBSE syllabus progress aur distraction-free Pomodoro focus points!`,
-      english: `**${cleanAnswer}** doubles both consistency and board exam confidence!\n\n• **Lazy-Loaded 3D Garden & Real Ranks**: Our Three.js 3D forest loads strictly on demand so mobile phones stay instant, paired with Google-grounded **10-MCQ Sprints** and the real **SSE Live Leaderboard**.\n• **Why Only GOALBEAM Is Best**: Zero fake bot scores — only real student syllabus metrics and active recall mastery.`,
+      hinglish: `**${cleanAnswer}** consistency aur exam confidence dono double karta hai!\n\n• **Mobile-Fast 3D Garden & 95+ Hub**: Three.js 3D tree sirf click par lazy-load hota hai taaki budget phones fast chalein, aur **Mistake Notebook + 80-Mark Mock Simulator** board confidence double karte hain.\n• **Why Only GOALBEAM Is Best**: Sirf genuine CBSE syllabus progress, chapter-locked MCQs, aur distraction-free Pomodoro focus points!`,
+      english: `**${cleanAnswer}** doubles both consistency and board exam confidence!\n\n• **Lazy-Loaded 3D Garden & 95+ Hub**: Our Three.js 3D forest loads strictly on demand so mobile phones stay instant, paired with chapter-locked **10-MCQ Sprints** and **80-Mark Mock Papers**.\n• **Why Only GOALBEAM Is Best**: Real student syllabus metrics, weak-chapter alerts, and active recall mastery.`,
     },
     5: {
-      hinglish: `Yeh hai **5 Reasons Why Only GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **All-in-One CBSE 54-Subject OS**: Chapters + Red/Yellow/Green Zones + NCERT/ePathshala Mirrors + 10-MCQ Quizzes + 3D Focus Garden + Separated Profile Settings (25 Languages, 5 Themes).\n• **100% Offline Backup & Zero Login Wall**: Aapka saara data safe rehta hai — ab neeche **"Start Studying in GOALBEAM"** par click karke apna board target lock karein!`,
-      english: `Here is why **ONLY GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **Complete CBSE 54-Subject Study OS**: Combines Red/Yellow/Green Weightage Zones, NCERT + ePathshala/DIKSHA Mirrors, 10-MCQ Sprints, Lazy 3D Focus Garden, Clean Separated Settings (25 Languages, 5 Themes), and Real Leaderboard.\n• **Zero Paywall & Instant Offline Backup**: Everything stays fast, organized, and yours — click **"Start Studying in GOALBEAM"** whenever ready!`,
+      hinglish: `Yeh hai **5 Reasons Why Only GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **All-in-One CBSE 54-Subject OS**: Chapters + Red/Yellow/Green Zones + NCERT/ePathshala Mirrors + 10-MCQ Quizzes + 3D Focus Garden + Separated Profile Settings (25 Languages, 5 Themes).\n• **100% Free & Cross-Device Sync**: Username aur password se kisi bhi device par apni syllabus progress turant restore karein!`,
+      english: `Here is why **ONLY GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **Complete CBSE 54-Subject Study OS**: Combines Red/Yellow/Green Weightage Zones, NCERT + ePathshala/DIKSHA Mirrors, 10-MCQ Sprints, Lazy 3D Focus Garden, Clean Separated Settings (25 Languages, 5 Themes), and Cross-Device Sync.\n• **Zero Paywall & Instant Restoration**: Everything stays fast, organized, and yours across any phone or laptop!`,
     },
   };
 
@@ -1396,90 +1397,268 @@ TASK:
 });
 
 // ============================================================================
-// 6.6 Normal Studio-Quality Voice TTS for Interactive Live Website Guide
-// Model: gemini-3.8-flash-lite-tts (cached in-memory WAV per spoken sentence)
+// 6.6 Gemini AI Voice TTS for Interactive On-Page Website Guide
+// Model: gemini-3.8-flash-lite-tts (v1beta, audio/wav, LRU + coalescing + retry)
 // ============================================================================
-const guideTtsAudioCache = new Map<string, string>();
-const guideTtsInFlight = new Map<string, Promise<string | null>>();
+type GuideTtsLang = 'hi' | 'hinglish' | 'en';
+
+const GUIDE_TTS_VOICE_MAP: Record<GuideTtsLang, { voiceName: string; style: string }> = {
+  hi: {
+    voiceName: 'Kore',
+    style: 'Warm, expressive native Hindi speaker naturally guiding a user live through a website',
+  },
+  hinglish: {
+    voiceName: 'Puck',
+    style: 'Friendly, energetic Indian host speaking natural conversational Hindi and English (Hinglish) smoothly',
+  },
+  en: {
+    voiceName: 'Kore',
+    style: 'Warm, clear, energetic host guiding a user live through an interactive website',
+  },
+};
+
+const GUIDE_TTS_CACHE_MAX = 150;
+const guideTtsWavCache = new Map<string, Buffer>();
+const guideTtsInFlight = new Map<string, Promise<Buffer>>();
+const guideTtsRateLimits = new Map<string, number[]>();
+let cachedGuideTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
+
+function getGuideTtsClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY || '';
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY environment variable is not configured.');
+  }
+  if (cachedGuideTtsClient && cachedGuideTtsClient.apiKey === apiKey) {
+    return cachedGuideTtsClient.client;
+  }
+  const client = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+  cachedGuideTtsClient = { apiKey, client };
+  return client;
+}
+
+function checkGuideTtsRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const windowMs = 60_000;
+  const maxRequests = 90;
+  if (guideTtsRateLimits.size > 500) {
+    for (const [key, stamps] of guideTtsRateLimits.entries()) {
+      const recent = stamps.filter((ts) => now - ts < windowMs);
+      if (recent.length === 0) guideTtsRateLimits.delete(key);
+      else guideTtsRateLimits.set(key, recent);
+    }
+  }
+  const existing = (guideTtsRateLimits.get(ip) || []).filter((ts) => now - ts < windowMs);
+  if (existing.length >= maxRequests) {
+    guideTtsRateLimits.set(ip, existing);
+    return false;
+  }
+  existing.push(now);
+  guideTtsRateLimits.set(ip, existing);
+  return true;
+}
+
+function setGuideTtsCache(hash: string, buf: Buffer): void {
+  if (guideTtsWavCache.has(hash)) {
+    guideTtsWavCache.delete(hash);
+  } else if (guideTtsWavCache.size >= GUIDE_TTS_CACHE_MAX) {
+    const oldest = guideTtsWavCache.keys().next().value;
+    if (oldest) guideTtsWavCache.delete(oldest);
+  }
+  guideTtsWavCache.set(hash, buf);
+}
+
+function ensureWavBuffer(rawBuffer: Buffer): Buffer {
+  if (rawBuffer.length >= 12 && rawBuffer.subarray(0, 4).toString('ascii') === 'RIFF') {
+    return rawBuffer;
+  }
+  // Defensive fallback: wrap 24kHz mono 16-bit PCM if container header was absent
+  const sampleRate = 24000;
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + rawBuffer.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE((sampleRate * numChannels * bitsPerSample) / 8, 28);
+  header.writeUInt16LE((numChannels * bitsPerSample) / 8, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(rawBuffer.length, 40);
+  return Buffer.concat([header, rawBuffer]);
+}
+
+function isTransientTtsError(err: any): boolean {
+  const status = Number(err?.status || err?.code || 0);
+  if (status === 429 || (status >= 500 && status < 600)) return true;
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('429') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('503') ||
+    msg.includes('504') ||
+    msg.includes('timed out') ||
+    msg.includes('econnreset') ||
+    msg.includes('fetch failed') ||
+    msg.includes('network') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('unavailable')
+  );
+}
+
+async function generateGuideWavWithRetry(
+  text: string,
+  voiceName: string,
+  style: string
+): Promise<Buffer> {
+  const client = getGuideTtsClient();
+  const maxAttempts = 3;
+  let lastErr: unknown;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const response = await withTimeoutMs(
+        client.models.generateContent({
+          model: 'gemini-3.8-flash-lite-tts',
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text, speechMetadata: { style } } as any],
+            },
+          ],
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName },
+              },
+            },
+          },
+        }),
+        14000,
+        'Gemini Guide TTS'
+      );
+
+      const parts = response?.candidates?.[0]?.content?.parts || [];
+      let base64Audio: string | undefined;
+      for (const part of parts) {
+        if (part?.inlineData?.data && typeof part.inlineData.data === 'string') {
+          base64Audio = part.inlineData.data;
+          break;
+        }
+      }
+
+      if (!base64Audio) {
+        throw new Error('TTS model returned empty audio payload.');
+      }
+
+      const rawBuf = Buffer.from(base64Audio, 'base64');
+      if (rawBuf.length === 0) {
+        throw new Error('TTS model returned zero-byte audio payload.');
+      }
+      return ensureWavBuffer(rawBuf);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts - 1 && isTransientTtsError(err)) {
+        const delayMs = 380 * Math.pow(2, attempt) + Math.floor(Math.random() * 160);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Failed to generate TTS audio');
+}
 
 app.post('/api/guide/tts', async (req: Request, res: Response) => {
-  const rawText = String(req.body?.text || '').trim().slice(0, 900);
-  if (!rawText) {
-    return res.status(400).json({ success: false, error: 'Text is required for TTS.' });
+  const clientIp = String(
+    req.headers['x-forwarded-for']?.toString().split(',')[0]?.trim() ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown'
+  );
+
+  if (!checkGuideTtsRateLimit(clientIp)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Too many voice guide requests. Please wait a moment and try again.',
+    });
   }
 
-  const cached = guideTtsAudioCache.get(rawText);
-  if (cached) {
-    return res.json({ success: true, audioBase64: cached, mimeType: 'audio/wav', cached: true });
+  const rawTextInput = req.body?.text;
+  const rawLangInput = String(req.body?.lang || 'en').trim().toLowerCase();
+  const stepId = String(req.body?.stepId || '').trim().slice(0, 64);
+
+  if (typeof rawTextInput !== 'string') {
+    return res.status(400).json({ success: false, error: 'Text string is required.' });
+  }
+  const cleanText = rawTextInput.trim();
+  if (!cleanText || cleanText.length > 1200) {
+    return res.status(400).json({
+      success: false,
+      error: 'Text must be between 1 and 1200 characters.',
+    });
+  }
+
+  const lang: GuideTtsLang =
+    rawLangInput === 'hi' || rawLangInput === 'hinglish' || rawLangInput === 'en'
+      ? (rawLangInput as GuideTtsLang)
+      : 'en';
+
+  const { voiceName, style } = GUIDE_TTS_VOICE_MAP[lang];
+  const cacheKey = crypto
+    .createHash('sha256')
+    .update(JSON.stringify({ lang, voiceName, text: cleanText }))
+    .digest('hex');
+
+  const cachedBuf = guideTtsWavCache.get(cacheKey);
+  if (cachedBuf) {
+    // Refresh LRU order
+    setGuideTtsCache(cacheKey, cachedBuf);
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Guide-TTS-Cache', 'hit');
+    return res.status(200).send(cachedBuf);
   }
 
   try {
-    let pending = guideTtsInFlight.get(rawText);
+    let pending = guideTtsInFlight.get(cacheKey);
     if (!pending) {
-      pending = (async () => {
-        const { ai } = getGenAIClient();
-        const interaction = await withTimeoutMs(
-          ai.interactions.create({
-            model: 'gemini-3.8-flash-lite-tts',
-            input: [
-              {
-                type: 'text',
-                text: rawText,
-                annotations: [
-                  {
-                    type: 'speech_metadata',
-                    style:
-                      'Warm, friendly speaker talking a little bit slowly and very clearly, with gentle pauses between sentences so everyone understands easily',
-                  },
-                ],
-              },
-            ],
-            response_format: { type: 'audio' },
-            generation_config: {
-              speech_config: [
-                {
-                  language: 'en-US',
-                  voice: 'Kore',
-                },
-              ],
-            },
-          }),
-          10000,
-          'Guide TTS'
-        );
-
-        const base64Audio = interaction.output_audio?.data;
-        if (base64Audio && typeof base64Audio === 'string') {
-          if (guideTtsAudioCache.size >= 80) {
-            const oldestKey = guideTtsAudioCache.keys().next().value;
-            if (oldestKey) guideTtsAudioCache.delete(oldestKey);
-          }
-          guideTtsAudioCache.set(rawText, base64Audio);
-          return base64Audio;
-        }
-        return null;
-      })().finally(() => {
-        guideTtsInFlight.delete(rawText);
-      });
-
-      guideTtsInFlight.set(rawText, pending);
+      pending = generateGuideWavWithRetry(cleanText, voiceName, style)
+        .then((wavBuf) => {
+          setGuideTtsCache(cacheKey, wavBuf);
+          return wavBuf;
+        })
+        .finally(() => {
+          guideTtsInFlight.delete(cacheKey);
+        });
+      guideTtsInFlight.set(cacheKey, pending);
     }
 
-    const audioBase64 = await pending;
-    if (!audioBase64) {
-      return res.status(502).json({ success: false, error: 'No audio returned from TTS model.' });
-    }
-
-    return res.json({
-      success: true,
-      audioBase64,
-      mimeType: 'audio/wav',
-    });
+    const wavBuffer = await pending;
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Guide-TTS-Cache', stepId ? `miss:${stepId}` : 'miss');
+    return res.status(200).send(wavBuffer);
   } catch (err: any) {
-    console.warn('Guide TTS failed cleanly (client will fallback):', err?.message || err);
-    return res.status(500).json({
+    console.warn('Gemini Guide TTS error:', err?.message || err);
+    const statusCode = isQuotaOrRateLimitError(err) ? 429 : 502;
+    return res.status(statusCode).json({
       success: false,
-      error: err?.message || 'Failed to generate guide voice.',
+      error: 'Unable to synthesize guide audio right now.',
     });
   }
 });
@@ -1839,7 +2018,9 @@ app.post('/api/quiz/generate-mcqs', async (req: Request, res: Response) => {
   try {
     const {
       board = 'CBSE',
+      subjectId = '',
       subjectName = 'Science',
+      chapterId = '',
       chapterName = 'Life Processes',
       mode = 'chapter',
       enrolledSubjectNames = [],
@@ -1847,19 +2028,57 @@ app.post('/api/quiz/generate-mcqs', async (req: Request, res: Response) => {
     } = req.body || {};
 
     const cleanBoard = String(board || 'CBSE').trim().slice(0, 40);
+    const cleanSubjectId = String(subjectId || '').trim().slice(0, 60);
     const cleanSubject = String(subjectName || 'Science').trim().slice(0, 80);
+    const cleanChapterId = String(chapterId || '').trim().slice(0, 80);
     const cleanChapter = String(chapterName || 'Random Class 10 Chapter').trim().slice(0, 120);
     const quizMode: 'chapter' | 'random' = mode === 'random' ? 'random' : 'chapter';
     const subjectsList = Array.isArray(enrolledSubjectNames)
       ? enrolledSubjectNames.map((s) => String(s).trim()).filter(Boolean).slice(0, 8)
       : [];
 
+    // COMPULSORY RULE: Any Social Science (SST) quiz must serve exclusively from DIGRAJ SINGH RAJPUT test bank
+    const isSstSubjectRequest =
+      cleanSubjectId.toLowerCase() === 'sst' ||
+      /\b(sst|social science|social studies)\b/i.test(cleanSubject);
+
+    if (isSstSubjectRequest) {
+      const digrajQuiz = generateCuratedFallbackQuiz({
+        board: cleanBoard,
+        subjectId: 'sst',
+        subjectName: cleanSubject || 'Social Science (SST)',
+        chapterId: cleanChapterId,
+        chapterName: cleanChapter,
+        mode: quizMode,
+        enrolledSubjectNames: subjectsList,
+        seedToken: String(seedToken),
+      });
+      return res.json({
+        success: true,
+        quizTitle: digrajQuiz.quizTitle,
+        mode: quizMode,
+        questions: digrajQuiz.questions,
+        sources: digrajQuiz.sources,
+        model: 'digraj-singh-rajput-sst-bank',
+        groundedWithSearch: false,
+        usedFallbackBank: false,
+        digrajCompulsory: true,
+        notice: 'DIGRAJ SINGH RAJPUT test automatically active for Class 10 SST (compulsory DSR test bank).',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     const { ai } = getGenAIClient();
 
     const targetDescription =
       quizMode === 'random'
         ? `a fresh randomized mixed set of 10 Class 10 ${cleanBoard} MCQs across these subjects (${subjectsList.length > 0 ? subjectsList.join(', ') : cleanSubject})`
-        : `10 fresh, randomized Class 10 ${cleanBoard} NCERT/CBSE board-exam style MCQs strictly on Subject: "${cleanSubject}", Chapter: "${cleanChapter}"`;
+        : `10 fresh, randomized Class 10 ${cleanBoard} NCERT/CBSE board-exam style MCQs STRICTLY AND EXCLUSIVELY on Subject: "${cleanSubject}", Chapter: "${cleanChapter}"`;
+
+    const chapterLockRule =
+      quizMode === 'chapter'
+        ? `\n- CRITICAL CHAPTER LOCK: EVERY SINGLE ONE of the 10 questions MUST come EXCLUSIVELY from Subject "${cleanSubject}", Chapter "${cleanChapter}". NEVER include questions from any other chapter, unit, or subject.`
+        : '';
 
     const prompt = `Search Google for authentic ${cleanBoard} Class 10 NCERT curriculum concepts, CBSE competency-based questions, assertion-reasoning items, numericals, and PYQ patterns, and generate ${targetDescription}.
 
@@ -1867,7 +2086,7 @@ Randomization Seed: ${seedToken}
 
 Return ONLY valid JSON (no markdown commentary outside the JSON object) in this exact format:
 {
-  "quizTitle": "Concise Quiz Title",
+  "quizTitle": "${quizMode === 'chapter' ? `${cleanChapter} — 10-MCQ Sprint` : 'Mixed Class 10 10-MCQ Sprint'}",
   "questions": [
     {
       "id": "q1",
@@ -1875,14 +2094,14 @@ Return ONLY valid JSON (no markdown commentary outside the JSON object) in this 
       "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
       "correctIndex": 0,
       "explanation": "Concise 1-2 sentence NCERT solution explaining why this option is right.",
-      "topicTag": "Specific sub-topic (e.g., Nutrition / Quadratic Formula / Nationalism)",
+      "topicTag": "Specific sub-topic from ${quizMode === 'chapter' ? cleanChapter : 'Class 10 syllabus'}",
       "difficulty": "Easy"
     }
   ]
 }
 
 Strict requirements:
-- Generate EXACTLY 10 unique questions (mix of Easy, Medium, and Hard difficulty).
+- Generate EXACTLY 10 unique questions (mix of Easy, Medium, and Hard difficulty).${chapterLockRule}
 - Every question MUST have strictly 4 non-empty options in the "options" array.
 - "correctIndex" MUST be an integer 0, 1, 2, or 3 matching the right option.
 - "difficulty" MUST be "Easy", "Medium", or "Hard".
@@ -2049,7 +2268,9 @@ Strict requirements:
       }
       const fallbackQuiz = generateCuratedFallbackQuiz({
         board: cleanBoard,
+        subjectId: cleanSubjectId,
         subjectName: cleanSubject,
+        chapterId: cleanChapterId,
         chapterName: cleanChapter,
         mode: quizMode,
         enrolledSubjectNames: subjectsList,
@@ -2065,8 +2286,8 @@ Strict requirements:
         groundedWithSearch: false,
         usedFallbackBank: true,
         notice: quotaHit
-          ? 'Live Gemini API quota is temporarily busy — loaded a fresh 10-question NCERT/CBSE Sprint so your practice never stops.'
-          : 'Loaded a fresh 10-question NCERT/CBSE Curated Sprint for uninterrupted practice.',
+          ? 'Live Gemini API quota is temporarily busy — loaded a chapter-locked NCERT/CBSE Sprint so your practice continues.'
+          : 'Loaded a fresh chapter-locked NCERT/CBSE Curated Sprint for uninterrupted practice.',
         timestamp: new Date().toISOString(),
       });
     }
@@ -2074,10 +2295,9 @@ Strict requirements:
     return res.json({
       success: true,
       quizTitle:
-        selectedResult.quizTitle ||
-        (quizMode === 'random'
-          ? `Random Class 10 ${cleanBoard} 10-MCQ Sprint`
-          : `${cleanChapter} — 10-MCQ Sprint`),
+        quizMode === 'chapter'
+          ? `${cleanChapter} — 10-MCQ Sprint`
+          : selectedResult.quizTitle || `Random Class 10 ${cleanBoard} 10-MCQ Sprint`,
       mode: quizMode,
       questions: selectedResult.questions,
       sources,
@@ -2090,7 +2310,9 @@ Strict requirements:
     console.warn('Quiz endpoint switched to curated fallback:', err?.message || err);
     const {
       board = 'CBSE',
+      subjectId = '',
       subjectName = 'Science',
+      chapterId = '',
       chapterName = 'Random Class 10 Chapter',
       mode = 'chapter',
       enrolledSubjectNames = [],
@@ -2098,7 +2320,9 @@ Strict requirements:
     } = req.body || {};
     const fallbackQuiz = generateCuratedFallbackQuiz({
       board: String(board || 'CBSE').trim().slice(0, 40),
+      subjectId: String(subjectId || '').trim().slice(0, 60),
       subjectName: String(subjectName || 'Science').trim().slice(0, 80),
+      chapterId: String(chapterId || '').trim().slice(0, 80),
       chapterName: String(chapterName || 'Core Syllabus').trim().slice(0, 120),
       mode: mode === 'random' ? 'random' : 'chapter',
       enrolledSubjectNames: Array.isArray(enrolledSubjectNames) ? enrolledSubjectNames : [],
@@ -2114,7 +2338,7 @@ Strict requirements:
       groundedWithSearch: false,
       usedFallbackBank: true,
       notice:
-        'Live Gemini API is temporarily unavailable — loaded a fresh 10-question NCERT/CBSE Sprint so your practice continues smoothly.',
+        'Live Gemini API is temporarily unavailable — loaded a chapter-locked NCERT/CBSE Sprint so your practice continues smoothly.',
       timestamp: new Date().toISOString(),
     });
   }
@@ -2477,225 +2701,476 @@ Return JSON grading strictly out of ${safeMax} in 0.5 mark increments, listing w
 });
 
 // ============================================================================
-// Live 100% Real Website Users Syllabus Leaderboard (Disk-Persisted + SSE)
+// Cross-Device Username & Password Account Sync (scrypt + HMAC Bearer Auth)
 // ============================================================================
-interface RealLeaderboardSubjectSummary {
-  subjectId: string;
-  subjectName: string;
-  percentComplete: number;
-  completedChapters: number;
-  totalChapters: number;
+interface StoredUserAccount {
+  username: string;
+  passwordHash: string; // salt:scryptHex
+  profile: Record<string, any>;
+  createdAt: string;
+  updatedAt: string;
 }
 
-interface RealLeaderboardEntry {
-  profileId: string;
-  name: string;
-  board: string;
-  overallPercent: number;
-  overallPercentExact: number;
-  avgSubjectPercent: number;
-  completedChapters: number;
-  totalChapters: number;
-  completedStages: number;
-  totalStages: number;
-  subjectCount: number;
-  streakDays: number;
-  subjectSummaries: RealLeaderboardSubjectSummary[];
-  lastSyncedAt: string;
+const ACCOUNTS_DATA_DIR = path.resolve(__dirname, '.data');
+const ACCOUNTS_DATA_FILE = path.resolve(ACCOUNTS_DATA_DIR, 'accounts.json');
+const SESSION_SECRET_FILE = path.resolve(ACCOUNTS_DATA_DIR, '.session-secret');
+
+function ensureAccountsDataDir(): void {
+  if (!fs.existsSync(ACCOUNTS_DATA_DIR)) {
+    fs.mkdirSync(ACCOUNTS_DATA_DIR, { recursive: true });
+  }
 }
 
-const LEADERBOARD_DATA_DIR = path.resolve(__dirname, '.data');
-const LEADERBOARD_DATA_FILE = path.resolve(LEADERBOARD_DATA_DIR, 'real-leaderboard.json');
-
-function loadRealLeaderboardFromDisk(): RealLeaderboardEntry[] {
+function resolveSessionSecret(): string {
+  const fromEnv = (process.env.SESSION_SECRET || '').trim();
+  if (fromEnv.length >= 16) return fromEnv;
   try {
-    if (!fs.existsSync(LEADERBOARD_DATA_FILE)) return [];
-    const raw = fs.readFileSync(LEADERBOARD_DATA_FILE, 'utf-8');
+    ensureAccountsDataDir();
+    if (fs.existsSync(SESSION_SECRET_FILE)) {
+      const existing = fs.readFileSync(SESSION_SECRET_FILE, 'utf-8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(SESSION_SECRET_FILE, generated, { encoding: 'utf-8', mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const AUTH_SESSION_SECRET = resolveSessionSecret();
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const revokedTokenIds = new Map<string, number>();
+const authRateMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkAuthRateLimit(req: Request): boolean {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const current = authRateMap.get(ip);
+  if (!current || current.resetAt <= now) {
+    authRateMap.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return true;
+  }
+  if (current.count >= 30) {
+    return false;
+  }
+  current.count += 1;
+  return true;
+}
+
+function loadAccountsFromDisk(): Record<string, StoredUserAccount> {
+  try {
+    if (!fs.existsSync(ACCOUNTS_DATA_FILE)) return {};
+    const raw = fs.readFileSync(ACCOUNTS_DATA_FILE, 'utf-8');
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (u) =>
-        u &&
-        typeof u.profileId === 'string' &&
-        u.profileId.trim().length > 0 &&
-        u.profileId !== 'guest-preview'
-    );
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as Record<string, StoredUserAccount>;
   } catch (err) {
-    console.warn('Could not read leaderboard file, starting fresh:', err);
-    return [];
+    console.warn('Could not read accounts store, starting fresh:', err);
+    return {};
   }
 }
 
-function saveRealLeaderboardToDisk(entries: RealLeaderboardEntry[]): void {
+function saveAccountsToDisk(accounts: Record<string, StoredUserAccount>): void {
   try {
-    if (!fs.existsSync(LEADERBOARD_DATA_DIR)) {
-      fs.mkdirSync(LEADERBOARD_DATA_DIR, { recursive: true });
-    }
-    const tmpFile = `${LEADERBOARD_DATA_FILE}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(entries, null, 2), 'utf-8');
-    fs.renameSync(tmpFile, LEADERBOARD_DATA_FILE);
+    ensureAccountsDataDir();
+    const tmpFile = `${ACCOUNTS_DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(accounts, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    fs.renameSync(tmpFile, ACCOUNTS_DATA_FILE);
   } catch (err) {
-    console.error('Failed to persist real leaderboard:', err);
+    console.error('Failed to persist accounts store:', err);
   }
 }
 
-function clampPercent(val: unknown): number {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return 0;
-  return Math.max(0, Math.min(100, Number(num.toFixed(1))));
+let userAccountsStore: Record<string, StoredUserAccount> = loadAccountsFromDisk();
+
+function normalizeUsername(raw: unknown): string {
+  return String(raw || '').trim().toLowerCase();
 }
 
-function clampInt(val: unknown, min = 0): number {
-  const num = Math.floor(Number(val));
-  if (!Number.isFinite(num)) return min;
-  return Math.max(min, num);
+function isValidUsername(username: string): boolean {
+  return /^[a-z0-9_.-]{3,32}$/.test(username);
 }
 
-let realLeaderboardStore: RealLeaderboardEntry[] = loadRealLeaderboardFromDisk();
-const leaderboardSseClients = new Set<Response>();
-
-function getRankedRealLeaderboard() {
-  const sorted = [...realLeaderboardStore].sort((a, b) => {
-    if (b.overallPercentExact !== a.overallPercentExact) {
-      return b.overallPercentExact - a.overallPercentExact;
-    }
-    if (b.avgSubjectPercent !== a.avgSubjectPercent) {
-      return b.avgSubjectPercent - a.avgSubjectPercent;
-    }
-    if (b.completedChapters !== a.completedChapters) {
-      return b.completedChapters - a.completedChapters;
-    }
-    if (b.completedStages !== a.completedStages) {
-      return b.completedStages - a.completedStages;
-    }
-    if (b.streakDays !== a.streakDays) {
-      return b.streakDays - a.streakDays;
-    }
-    return a.name.localeCompare(b.name);
-  });
-
-  return sorted.map((user, index) => ({
-    ...user,
-    rank: index + 1,
-  }));
+function isValidPassword(password: unknown): password is string {
+  return typeof password === 'string' && password.length >= 4 && password.length <= 72;
 }
 
-function broadcastLeaderboardSnapshot(): void {
-  if (leaderboardSseClients.size === 0) return;
-  const users = getRankedRealLeaderboard();
-  const payload = JSON.stringify({
-    users,
-    totalUsers: users.length,
-    updatedAt: new Date().toISOString(),
-  });
-  const frame = `event: leaderboard\ndata: ${payload}\n\n`;
-  for (const client of leaderboardSseClients) {
-    try {
-      client.write(frame);
-    } catch {
-      leaderboardSseClients.delete(client);
-    }
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = String(storedHash || '').split(':');
+  if (parts.length !== 2) return false;
+  const [salt, hexHash] = parts;
+  if (!salt || !hexHash) return false;
+  try {
+    const expectedBuf = Buffer.from(hexHash, 'hex');
+    const candidateBuf = crypto.scryptSync(password, salt, 64);
+    if (expectedBuf.length !== candidateBuf.length) return false;
+    return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+  } catch {
+    return false;
   }
 }
 
-app.get('/api/leaderboard', (_req, res) => {
-  const users = getRankedRealLeaderboard();
-  res.json({
-    ok: true,
-    users,
-    totalUsers: users.length,
-    updatedAt: new Date().toISOString(),
-  });
-});
+function signAuthToken(username: string): string {
+  const now = Date.now();
+  const payload = {
+    username,
+    iat: now,
+    exp: now + TOKEN_TTL_MS,
+    jti: crypto.randomBytes(16).toString('hex'),
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
+  const sigB64 = crypto
+    .createHmac('sha256', AUTH_SESSION_SECRET)
+    .update(payloadB64)
+    .digest('base64url');
+  return `${payloadB64}.${sigB64}`;
+}
 
-app.post('/api/leaderboard/sync', (req, res) => {
-  const body = req.body || {};
-  const profileId = String(body.profileId || '').trim().slice(0, 120);
-  if (!profileId || profileId === 'guest-preview') {
+function verifyAuthToken(tokenRaw: string | undefined): { username: string; jti: string; exp: number } | null {
+  if (!tokenRaw) return null;
+  const parts = tokenRaw.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return null;
+
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', AUTH_SESSION_SECRET)
+      .update(payloadB64)
+      .digest();
+    const actualSig = Buffer.from(sigB64, 'base64url');
+    if (expectedSig.length !== actualSig.length || !crypto.timingSafeEqual(expectedSig, actualSig)) {
+      return null;
+    }
+
+    const decoded = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf-8'));
+    if (
+      !decoded ||
+      typeof decoded.username !== 'string' ||
+      typeof decoded.jti !== 'string' ||
+      typeof decoded.exp !== 'number'
+    ) {
+      return null;
+    }
+
+    const now = Date.now();
+    if (decoded.exp <= now) return null;
+
+    // Prune expired revocations & check revocation list
+    for (const [revJti, revExp] of revokedTokenIds.entries()) {
+      if (revExp <= now) revokedTokenIds.delete(revJti);
+    }
+    if (revokedTokenIds.has(decoded.jti)) return null;
+
+    return {
+      username: decoded.username,
+      jti: decoded.jti,
+      exp: decoded.exp,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const AUTH_COOKIE_NAME = 'goalbeam_session';
+
+function parseCookiesHeader(cookieHeader: string | undefined): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!cookieHeader) return result;
+  cookieHeader.split(';').forEach((part) => {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) return;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        result[key] = val;
+      }
+    }
+  });
+  return result;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  return req.secure || forwardedProto === 'https';
+}
+
+function setAuthSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps = isHttpsRequest(req);
+  const parts = [
+    `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${Math.floor(TOKEN_TTL_MS / 1000)}`,
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearAuthSessionCookie(req: Request, res: Response): void {
+  const isHttps = isHttpsRequest(req);
+  const parts = [
+    `${AUTH_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=0',
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function extractBearerToken(req: Request): string | undefined {
+  const header = req.get('authorization') || '';
+  if (header.toLowerCase().startsWith('bearer ')) {
+    const bearer = header.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookies = parseCookiesHeader(req.get('cookie'));
+  return cookies[AUTH_COOKIE_NAME] || undefined;
+}
+
+function sanitizeStoredProfile(rawProfile: any, username: string, syncedAtIso: string): Record<string, any> | null {
+  if (!rawProfile || typeof rawProfile !== 'object' || Array.isArray(rawProfile)) return null;
+  const serialized = JSON.stringify(rawProfile);
+  if (serialized.length > 2_000_000) return null;
+  const copy = JSON.parse(serialized);
+  delete copy.password;
+  delete copy.passwordHash;
+  delete copy.token;
+  copy.username = username;
+  copy.lastCloudSyncedAt = syncedAtIso;
+  if (!copy.id || copy.id === 'guest-preview') {
+    copy.id = `cloud_${username}`;
+  }
+  return copy;
+}
+
+app.post('/api/auth/register', (req: Request, res: Response) => {
+  if (!checkAuthRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a few minutes.' });
+  }
+  const username = normalizeUsername(req.body?.username);
+  const password = req.body?.password;
+
+  if (!isValidUsername(username)) {
     return res.status(400).json({
       ok: false,
-      error: 'Valid real user profileId is required.',
+      error: 'Username must be 3–32 characters using letters, numbers, _, ., or -.',
+    });
+  }
+  if (!isValidPassword(password)) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Password must be between 4 and 72 characters.',
+    });
+  }
+  if (userAccountsStore[username]) {
+    return res.status(409).json({
+      ok: false,
+      error: 'That username is already registered. Please sign in or pick another username.',
     });
   }
 
-  const name = String(body.name || 'Class 10 Scholar').trim().slice(0, 60) || 'Class 10 Scholar';
-  const board = String(body.board || 'CBSE').trim().slice(0, 40) || 'CBSE';
-
-  const subjectSummaries: RealLeaderboardSubjectSummary[] = Array.isArray(body.subjectSummaries)
-    ? body.subjectSummaries.slice(0, 20).map((s: any) => ({
-        subjectId: String(s?.subjectId || '').trim().slice(0, 40),
-        subjectName: String(s?.subjectName || '').trim().slice(0, 60),
-        percentComplete: clampPercent(s?.percentComplete),
-        completedChapters: clampInt(s?.completedChapters, 0),
-        totalChapters: clampInt(s?.totalChapters, 0),
-      }))
-    : [];
-
-  const entry: RealLeaderboardEntry = {
-    profileId,
-    name,
-    board,
-    overallPercent: Math.round(clampPercent(body.overallPercent)),
-    overallPercentExact: clampPercent(body.overallPercentExact),
-    avgSubjectPercent: clampPercent(body.avgSubjectPercent),
-    completedChapters: clampInt(body.completedChapters, 0),
-    totalChapters: clampInt(body.totalChapters, 0),
-    completedStages: clampInt(body.completedStages, 0),
-    totalStages: clampInt(body.totalStages, 0),
-    subjectCount: clampInt(body.subjectCount, 0),
-    streakDays: clampInt(body.streakDays, 0),
-    subjectSummaries,
-    lastSyncedAt: new Date().toISOString(),
-  };
-
-  const existingIndex = realLeaderboardStore.findIndex((u) => u.profileId === profileId);
-  if (existingIndex >= 0) {
-    realLeaderboardStore[existingIndex] = entry;
-  } else {
-    realLeaderboardStore.push(entry);
+  const nowIso = new Date().toISOString();
+  const cleanProfile = sanitizeStoredProfile(req.body?.profile, username, nowIso);
+  if (!cleanProfile) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Valid profile payload is required to create your synced account.',
+    });
   }
 
-  saveRealLeaderboardToDisk(realLeaderboardStore);
-  broadcastLeaderboardSnapshot();
+  userAccountsStore[username] = {
+    username,
+    passwordHash: hashPassword(password),
+    profile: cleanProfile,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  saveAccountsToDisk(userAccountsStore);
 
-  const users = getRankedRealLeaderboard();
-  return res.json({
+  const token = signAuthToken(username);
+  setAuthSessionCookie(req, res, token);
+  return res.status(201).json({
     ok: true,
-    users,
-    totalUsers: users.length,
-    updatedAt: new Date().toISOString(),
+    token,
+    username,
+    profile: cleanProfile,
+    lastSyncedAt: nowIso,
   });
 });
 
-app.get('/api/leaderboard/stream', (req, res) => {
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no');
-  res.flushHeaders?.();
+app.post('/api/auth/login', (req: Request, res: Response) => {
+  if (!checkAuthRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'Too many login attempts. Please try again shortly.' });
+  }
+  const username = normalizeUsername(req.body?.username);
+  const password = req.body?.password;
 
-  leaderboardSseClients.add(res);
+  if (!isValidUsername(username) || !isValidPassword(password)) {
+    return res.status(400).json({ ok: false, error: 'Invalid username or password format.' });
+  }
 
-  const initialUsers = getRankedRealLeaderboard();
-  const initialPayload = JSON.stringify({
-    users: initialUsers,
-    totalUsers: initialUsers.length,
-    updatedAt: new Date().toISOString(),
+  const account = userAccountsStore[username];
+  if (!account || !verifyPassword(password, account.passwordHash)) {
+    return res.status(401).json({ ok: false, error: 'Incorrect username or password.' });
+  }
+
+  const token = signAuthToken(account.username);
+  setAuthSessionCookie(req, res, token);
+  return res.json({
+    ok: true,
+    token,
+    username: account.username,
+    profile: account.profile,
+    lastSyncedAt: account.updatedAt,
   });
-  res.write(`event: leaderboard\ndata: ${initialPayload}\n\n`);
+});
 
-  const keepAliveTimer = setInterval(() => {
-    try {
-      res.write(': ping\n\n');
-    } catch {
-      clearInterval(keepAliveTimer);
-      leaderboardSseClients.delete(res);
+app.post('/api/auth/connect', (req: Request, res: Response) => {
+  if (!checkAuthRateLimit(req)) {
+    return res.status(429).json({ ok: false, error: 'Too many requests. Please try again shortly.' });
+  }
+  const username = normalizeUsername(req.body?.username);
+  const password = req.body?.password;
+  const checkOnly = Boolean(req.body?.checkOnly);
+
+  if (!isValidUsername(username)) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Username must be 3–32 characters using letters, numbers, _, ., or -.',
+    });
+  }
+  if (!isValidPassword(password)) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Password must be between 4 and 72 characters.',
+    });
+  }
+
+  const existing = userAccountsStore[username];
+  if (existing) {
+    if (!verifyPassword(password, existing.passwordHash)) {
+      return res.status(401).json({
+        ok: false,
+        code: 'WRONG_PASSWORD',
+        error: 'This username is already registered. Enter its matching password to open your synced data, or choose a different username.',
+      });
     }
-  }, 25000);
+    const token = signAuthToken(existing.username);
+    setAuthSessionCookie(req, res, token);
+    return res.json({
+      ok: true,
+      action: 'restored',
+      token,
+      username: existing.username,
+      profile: existing.profile,
+      lastSyncedAt: existing.updatedAt,
+    });
+  }
 
-  req.on('close', () => {
-    clearInterval(keepAliveTimer);
-    leaderboardSseClients.delete(res);
+  if (checkOnly) {
+    return res.json({
+      ok: true,
+      action: 'available',
+      username,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const cleanProfile = sanitizeStoredProfile(req.body?.profile, username, nowIso);
+  if (!cleanProfile) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Valid profile payload is required to create your synced account.',
+    });
+  }
+
+  userAccountsStore[username] = {
+    username,
+    passwordHash: hashPassword(password),
+    profile: cleanProfile,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  saveAccountsToDisk(userAccountsStore);
+
+  const token = signAuthToken(username);
+  setAuthSessionCookie(req, res, token);
+  return res.status(201).json({
+    ok: true,
+    action: 'created',
+    token,
+    username,
+    profile: cleanProfile,
+    lastSyncedAt: nowIso,
+  });
+});
+
+app.post('/api/auth/logout', (req: Request, res: Response) => {
+  const token = extractBearerToken(req);
+  const verified = verifyAuthToken(token);
+  if (verified) {
+    revokedTokenIds.set(verified.jti, verified.exp);
+  }
+  clearAuthSessionCookie(req, res);
+  return res.json({ ok: true });
+});
+
+app.get('/api/account/profile', (req: Request, res: Response) => {
+  const verified = verifyAuthToken(extractBearerToken(req));
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: 'Authentication required.' });
+  }
+  const account = userAccountsStore[verified.username];
+  if (!account) {
+    return res.status(404).json({ ok: false, error: 'Account not found.' });
+  }
+  return res.json({
+    ok: true,
+    username: account.username,
+    profile: account.profile,
+    lastSyncedAt: account.updatedAt,
+  });
+});
+
+app.put('/api/account/profile', (req: Request, res: Response) => {
+  const verified = verifyAuthToken(extractBearerToken(req));
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: 'Authentication required.' });
+  }
+  const account = userAccountsStore[verified.username];
+  if (!account) {
+    return res.status(404).json({ ok: false, error: 'Account not found.' });
+  }
+
+  const nowIso = new Date().toISOString();
+  const cleanProfile = sanitizeStoredProfile(req.body?.profile, account.username, nowIso);
+  if (!cleanProfile) {
+    return res.status(400).json({ ok: false, error: 'Invalid profile data.' });
+  }
+
+  account.profile = cleanProfile;
+  account.updatedAt = nowIso;
+  saveAccountsToDisk(userAccountsStore);
+
+  return res.json({
+    ok: true,
+    username: account.username,
+    profile: account.profile,
+    lastSyncedAt: nowIso,
   });
 });
 
@@ -2734,7 +3209,7 @@ async function startServer() {
       pageName: 'CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
       title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
       description:
-        'Goalbeam: Free Class 10 CBSE course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & live student leaderboard. Instant access — no signup wall.',
+        'Goalbeam: Free Class 10 CBSE course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 95+ board mastery hub with cross-device sync.',
       keywords: 'goalbeam, cbse class 10 course, syllabus tracker, class 10 notes pdf, class 10 pyq, sample papers, ncert, mcq quiz',
     },
     '/chapters': {
@@ -2786,13 +3261,6 @@ async function startServer() {
         'Stay focused during Class 10 course prep using timed Pomodoro study sessions, deep focus tracking, and a 3D study forest on Goalbeam.',
       keywords: 'study pomodoro timer, focus garden, deep study timer, class 10 focus, goalbeam',
     },
-    '/leaderboard': {
-      pageName: 'Live Leaderboard of Syllabus — Real Student Ranks',
-      title: 'Live Class 10 Syllabus Leaderboard — Real Student Ranks | Goalbeam',
-      description:
-        'See 100% real live rankings of Class 10 students across Goalbeam ranked by overall syllabus completed percentage and all-subject average.',
-      keywords: 'syllabus leaderboard, real student ranks, class 10 leaderboard, goalbeam',
-    },
     '/settings': {
       pageName: 'Settings, Languages & Offline Backup',
       title: 'Settings, Languages, Themes & Offline Backup — Goalbeam',
@@ -2804,7 +3272,7 @@ async function startServer() {
       pageName: 'CBSE Class 10 Course Setup',
       title: 'Personalize Your CBSE Class 10 Course & Target — Goalbeam Setup',
       description:
-        'Select your CBSE Class 10 course subjects, target percentage, and study medium in seconds on Goalbeam to track progress and join the live leaderboard.',
+        'Select your CBSE Class 10 course subjects, target percentage, study medium, and optional username/password sync in seconds on Goalbeam.',
       keywords: 'cbse class 10 setup, select subjects, syllabus setup, goalbeam',
     },
   };
@@ -2918,7 +3386,6 @@ async function startServer() {
       { path: '/aura-ai-studio', freq: 'weekly', priority: '0.9' },
       { path: '/insights', freq: 'weekly', priority: '0.8' },
       { path: '/focus-garden', freq: 'weekly', priority: '0.8' },
-      { path: '/leaderboard', freq: 'daily', priority: '0.7' },
       { path: '/settings', freq: 'monthly', priority: '0.6' },
       { path: '/setup', freq: 'monthly', priority: '0.7' },
     ];
@@ -2984,7 +3451,6 @@ self.addEventListener('activate', (event) => {
     '/aura-ai-studio',
     '/insights',
     '/focus-garden',
-    '/leaderboard',
     '/settings',
     '/setup',
   ];

@@ -5,7 +5,6 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Trophy,
   TreeDeciduous,
   ShieldAlert,
   Sparkles,
@@ -20,19 +19,6 @@ interface FocusTimerViewProps {
   onUpdateProfile?: (profile: Profile) => void;
   onNavigate?: (screen: ActiveScreen) => void;
   language?: LanguageMode;
-}
-
-interface LeaderboardEntry {
-  id: string;
-  name: string;
-  location: string;
-  flag: string;
-  focusMinutes: number;
-  points: number;
-  treesGrown: number;
-  streakDays: number;
-  tier: 'Grandmaster' | 'Master' | 'Diamond' | 'Platinum' | 'Gold';
-  isCurrentUser?: boolean;
 }
 
 export interface TreeSpeciesDef {
@@ -598,64 +584,6 @@ export function buildRealisticTree(
   }
 }
 
-const GLOBAL_SCHOLARS_BASE: LeaderboardEntry[] = [
-  {
-    id: 's-1',
-    name: 'Aarav Sharma',
-    location: 'Delhi (DPS R.K. Puram)',
-    flag: '🇮🇳',
-    focusMinutes: 1840,
-    points: 18400,
-    treesGrown: 46,
-    streakDays: 42,
-    tier: 'Grandmaster',
-  },
-  {
-    id: 's-2',
-    name: 'Suhani Nair',
-    location: 'Dubai, UAE (The Indian High School)',
-    flag: '🇦🇪',
-    focusMinutes: 1690,
-    points: 16900,
-    treesGrown: 41,
-    streakDays: 38,
-    tier: 'Grandmaster',
-  },
-  {
-    id: 's-3',
-    name: 'Tanmay Deshmukh',
-    location: 'Mumbai (DAV Public School)',
-    flag: '🇮🇳',
-    focusMinutes: 1530,
-    points: 15300,
-    treesGrown: 37,
-    streakDays: 35,
-    tier: 'Master',
-  },
-  {
-    id: 's-4',
-    name: 'Priya Sundaram',
-    location: 'Singapore (NPS International)',
-    flag: '🇸🇬',
-    focusMinutes: 1420,
-    points: 14200,
-    treesGrown: 34,
-    streakDays: 31,
-    tier: 'Master',
-  },
-  {
-    id: 's-5',
-    name: 'Rohan Mehra',
-    location: 'Bengaluru (National Public School)',
-    flag: '🇮🇳',
-    focusMinutes: 1280,
-    points: 12800,
-    treesGrown: 30,
-    streakDays: 28,
-    tier: 'Diamond',
-  },
-];
-
 export const formatDurationBadge = (mins: number) => {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
@@ -667,7 +595,6 @@ export const formatDurationBadge = (mins: number) => {
 export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
   profile,
   onUpdateProfile,
-  onNavigate,
 }) => {
   // 1. Species & Multi-Stage State (Different realistic tree variety grown on each visit!)
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<string>(() => {
@@ -1521,38 +1448,6 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
   const arcLength = Math.PI * arcRadius;
   const arcDashOffset = arcLength * (1 - liveProgress);
 
-  const fullLeaderboard = useMemo(() => {
-    const currentUserEntry: LeaderboardEntry = {
-      id: profile.id,
-      name: `${profile.name || 'Class 10 Scholar'} (You)`,
-      location: 'CBSE Candidate',
-      flag: '🇮🇳',
-      focusMinutes: userTotalMinutes,
-      points: userFocusPoints,
-      treesGrown: userTreesGrown,
-      streakDays: profile.streak?.count ?? 0,
-      tier:
-        userFocusPoints >= 15000
-          ? 'Grandmaster'
-          : userFocusPoints >= 10000
-          ? 'Master'
-          : userFocusPoints >= 5000
-          ? 'Diamond'
-          : userFocusPoints >= 2000
-          ? 'Platinum'
-          : 'Gold',
-      isCurrentUser: true,
-    };
-
-    const combined = [...GLOBAL_SCHOLARS_BASE, currentUserEntry];
-    return combined.sort((a, b) => b.points - a.points);
-  }, [profile, userFocusPoints, userTotalMinutes, userTreesGrown]);
-
-  const currentUserRank = useMemo(() => {
-    const idx = fullLeaderboard.findIndex((e) => e.isCurrentUser);
-    return idx >= 0 ? idx + 1 : fullLeaderboard.length;
-  }, [fullLeaderboard]);
-
   return (
     <div className="space-y-3 pb-16 animate-in fade-in min-w-0 max-w-5xl mx-auto">
       {/* Toast Alert */}
@@ -1624,19 +1519,6 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-emerald-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
-
-          {/* Leaderboard Rank Pill */}
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('leaderboard')}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-              title="Open Leaderboard"
-            >
-              <Trophy className="w-3.5 h-3.5 text-amber-400" />
-              <span>#{currentUserRank}</span>
-            </button>
-          )}
         </div>
       </div>
 

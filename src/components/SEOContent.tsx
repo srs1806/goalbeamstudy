@@ -24,7 +24,7 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
     <nav className="sr-only" aria-label="Goalbeam Primary Sections">
       <p>
         Goalbeam — Free CBSE Class 10 Course &amp; Syllabus Tracker, Notes PDF, PYQs, Sample Papers,
-        and Live Syllabus Leaderboard for {academicYear}.
+        and 95+ Board Mastery Suite for {academicYear}.
       </p>
       <ul>
         {(
@@ -37,7 +37,6 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
             ['aura-ai', 'Goalbeam AI Study Studio'],
             ['focus', 'Pomodoro Focus Timer'],
             ['insights', 'Study Progress Analytics'],
-            ['leaderboard', 'Live Leaderboard of Syllabus'],
             ['settings', 'Edit Profile & Settings'],
             ['onboarding', 'CBSE Class 10 Setup'],
           ] as Array<[ActiveScreen, string]>

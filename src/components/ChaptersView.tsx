@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { PriorityZone, Profile, StageKey, StageStatus, LanguageMode } from '../types/tracker';
+import { PriorityZone, Profile, StageKey, StageStatus, LanguageMode, BoardPracticeTab } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import {
   computeZoneSummary,
@@ -25,6 +25,7 @@ import {
   Zap,
   Lock,
   ExternalLink,
+  CheckSquare,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import { BatchCatchUpWizardModal } from './BatchCatchUpWizardModal';
@@ -53,6 +54,7 @@ interface ChaptersViewProps {
   onMarkChapterAllDone: (subjectId: string, chapterId: string) => void;
   onUpdateChapterNotes: (subjectId: string, chapterId: string, notes: string) => void;
   onNavigateToResources?: (subjectId: string, category: ResourceCategory | 'all', chapterName: string) => void;
+  onNavigateToPractice?: (tab: BoardPracticeTab, subjectId?: string, chapterId?: string) => void;
   onUpdateSelectedSubjects?: (newSubjectIds: string[]) => void;
   onUpdateProfile?: (updatedProfile: Profile) => void;
   onBatchUpdateStages?: (
@@ -438,6 +440,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   onMarkChapterAllDone,
   onUpdateChapterNotes,
   onNavigateToResources,
+  onNavigateToPractice,
   onUpdateSelectedSubjects,
   onUpdateProfile,
   onBatchUpdateStages,
@@ -767,6 +770,36 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                 {f.label}
               </button>
             ))}
+            {onNavigateToPractice && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigateToPractice(
+                      'mcq',
+                      selectedSubjectId !== 'all' ? selectedSubjectId : undefined
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <CheckSquare className="w-3 h-3 shrink-0" />
+                  <span>10-MCQ Quiz</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigateToPractice(
+                      'flashcards',
+                      selectedSubjectId !== 'all' ? selectedSubjectId : undefined
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] hover:border-cyan-400/50 border border-[var(--border-color)] text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Layers className="w-3 h-3 text-cyan-400 shrink-0" />
+                  <span>Flashcards</span>
+                </button>
+              </>
+            )}
           </div>
 
           {zoneSummary.hasEnrolledZoneSubjects && (
@@ -1053,7 +1086,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                   </div>
                                 </div>
 
-                                {/* Header Action Controls: Resources Link (Open) + Mark All Done & Notes (Locked for Guest) */}
+                                {/* Header Action Controls: Resources + Chapter Quiz/Cards + Mark All Done & Notes */}
                                 <div className="flex items-center gap-1.5 sm:gap-2 self-start sm:self-auto shrink-0 flex-wrap justify-start sm:justify-end">
                                   {onNavigateToResources && (
                                     <button
@@ -1065,6 +1098,29 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                       <span>Resources</span>
                                       <ExternalLink className="w-3 h-3" />
                                     </button>
+                                  )}
+
+                                  {onNavigateToPractice && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => onNavigateToPractice('mcq', subject.id, chapter.id)}
+                                        title={`Practice 10 chapter-locked MCQs for ${chapter.name}`}
+                                        className="h-7 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                                      >
+                                        <CheckSquare className="w-3 h-3" />
+                                        <span>Quiz</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onNavigateToPractice('flashcards', subject.id, chapter.id)}
+                                        title={`Revise flashcards for ${subject.name}`}
+                                        className="h-7 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/50 text-[var(--text-primary)] border border-[var(--border-color)] text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                                      >
+                                        <Layers className="w-3 h-3 text-cyan-400" />
+                                        <span>Cards</span>
+                                      </button>
+                                    </>
                                   )}
 
                                   {isGuestLocked ? (

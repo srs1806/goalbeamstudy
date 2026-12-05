@@ -13,7 +13,8 @@ import {
   FontMode,
   LanguageMode,
   StageKey, 
-  StageStatus 
+  StageStatus,
+  BoardPracticeTab
 } from './types/tracker';
 import { 
   loadTrackerState, 
@@ -55,10 +56,16 @@ import {
   loadInsightsView,
   loadResourcesView,
   loadFocusTimerView,
-  loadLeaderboardView,
   loadSettingsView,
   loadAuraAIStudio,
 } from './utils/pagePreloader';
+import {
+  getInMemoryAuthToken,
+  saveAccountProfile,
+  fetchAccountProfile,
+  logoutAccount,
+  setInMemoryAuthSession,
+} from './utils/accountSync';
 
 const Onboarding = lazy(() => loadOnboarding().then((m) => ({ default: m.Onboarding })));
 const ChaptersView = lazy(() => loadChaptersView().then((m) => ({ default: m.ChaptersView })));
@@ -67,7 +74,6 @@ const PlannerView = lazy(() => loadPlannerView().then((m) => ({ default: m.Plann
 const InsightsView = lazy(() => loadInsightsView().then((m) => ({ default: m.InsightsView })));
 const ResourcesView = lazy(() => loadResourcesView().then((m) => ({ default: m.ResourcesView })));
 const FocusTimerView = lazy(() => loadFocusTimerView().then((m) => ({ default: m.FocusTimerView })));
-const LeaderboardView = lazy(() => loadLeaderboardView().then((m) => ({ default: m.LeaderboardView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
 const AuraAIStudio = lazy(() => loadAuraAIStudio().then((m) => ({ default: m.AuraAIStudio })));
 import { CLASS_10_SUBJECTS, STAGES_CONFIG } from './data/chaptersData';
@@ -160,7 +166,43 @@ export default function App() {
   });
 
   const [currentScreen, setCurrentScreen] = useState<ActiveScreen>('dashboard');
+  const [practiceInitialTab, setPracticeInitialTab] = useState<BoardPracticeTab>('mcq');
+  const [practiceInitialSubjectId, setPracticeInitialSubjectId] = useState<string | undefined>(undefined);
+  const [practiceInitialChapterId, setPracticeInitialChapterId] = useState<string | undefined>(undefined);
+  const [practiceMcqSource, setPracticeMcqSource] = useState<'standard' | 'digraj'>('standard');
+  const [practicePresetStamp, setPracticePresetStamp] = useState<number>(0);
+  const [cloudAuthSessionTick, setCloudAuthSessionTick] = useState<number>(0);
+  const [onboardingInitialSignIn, setOnboardingInitialSignIn] = useState<boolean>(false);
   const hasNormalizedInitialPathRef = useRef<boolean>(false);
+  const hasVerifiedCookieSessionRef = useRef<boolean>(Boolean(getInMemoryAuthToken()));
+  const lastSyncedSignatureRef = useRef<string>('');
+  const lastKnownServerSyncAtRef = useRef<string>('');
+  const hasPendingLocalSyncRef = useRef<boolean>(false);
+  const latestProfileToSyncRef = useRef<Profile | null>(null);
+
+  const getProfileSyncSignature = (prof: Profile | null): string => {
+    if (!prof) return '';
+    const { lastCloudSyncedAt: _omitSyncAt, ...rest } = prof;
+    return JSON.stringify(rest);
+  };
+
+  const handleNavigateToPractice = (
+    tab: BoardPracticeTab,
+    subjectId?: string,
+    chapterId?: string,
+    mcqSource: 'standard' | 'digraj' = 'standard'
+  ) => {
+    const resolvedSubjectId = subjectId || (mcqSource === 'digraj' ? 'sst' : undefined);
+    const resolvedMcqSource =
+      resolvedSubjectId === 'sst' || mcqSource === 'digraj' ? 'digraj' : 'standard';
+
+    setPracticeInitialTab(tab);
+    setPracticeInitialSubjectId(resolvedSubjectId);
+    setPracticeInitialChapterId(chapterId);
+    setPracticeMcqSource(resolvedMcqSource);
+    setPracticePresetStamp((n) => n + 1);
+    setCurrentScreen('practice');
+  };
 
   const prefersReducedMotion = () =>
     typeof window !== 'undefined' &&
@@ -423,7 +465,138 @@ export default function App() {
     };
   }, [activeProfile?.id]);
 
-  // Leaderboard ranks sync on demand when viewing Leaderboard (keeping Home startup lean)
+  // Startup + Focus + Periodic Two-Way Cloud Pull (syncs updates done on another device)
+  useEffect(() => {
+    let cancelled = false;
+    let initialCookieChecked = false;
+
+    const pullLatestFromCloud = async (isInitialMountCheck = false) => {
+      const token = getInMemoryAuthToken();
+      if (!token && !hasVerifiedCookieSessionRef.current) {
+        if (!isInitialMountCheck || initialCookieChecked) return;
+        initialCookieChecked = true;
+      }
+      if (hasPendingLocalSyncRef.current) return;
+
+      const res = await fetchAccountProfile(token);
+      if (cancelled) return;
+
+      if (!res.ok || !res.profile) {
+        if (!token) hasVerifiedCookieSessionRef.current = false;
+        return;
+      }
+
+      hasVerifiedCookieSessionRef.current = true;
+      const incoming = res.profile;
+      const incomingSig = getProfileSyncSignature(incoming);
+      const serverUpdatedAt = res.lastSyncedAt || incoming.lastCloudSyncedAt || '';
+
+      const isDifferentContent = incomingSig !== lastSyncedSignatureRef.current;
+      const isNewerOrMissingLocal =
+        !lastKnownServerSyncAtRef.current ||
+        !activeProfile ||
+        activeProfile.id !== incoming.id ||
+        (serverUpdatedAt && serverUpdatedAt > lastKnownServerSyncAtRef.current);
+
+      if (isDifferentContent && isNewerOrMissingLocal) {
+        lastKnownServerSyncAtRef.current = serverUpdatedAt;
+        lastSyncedSignatureRef.current = incomingSig;
+        setTrackerState((prev) => {
+          const exists = prev.profiles.some((p) => p.id === incoming.id);
+          const nextProfiles = exists
+            ? prev.profiles.map((p) => (p.id === incoming.id ? incoming : p))
+            : [...prev.profiles, incoming];
+          return {
+            ...prev,
+            activeProfileId: incoming.id,
+            profiles: nextProfiles,
+          };
+        });
+        setCloudAuthSessionTick((t) => t + 1);
+      } else if (serverUpdatedAt) {
+        lastKnownServerSyncAtRef.current = serverUpdatedAt;
+      }
+    };
+
+    void pullLatestFromCloud(true);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void pullLatestFromCloud(false);
+      }
+    }, 10000);
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void pullLatestFromCloud(false);
+      }
+    };
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [activeProfile?.id, cloudAuthSessionTick]);
+
+  // Fast Auto-Push active profile updates to cloud whenever local state changes
+  useEffect(() => {
+    const token = getInMemoryAuthToken();
+    if ((!token && !hasVerifiedCookieSessionRef.current) || !activeProfile || activeProfile.id === 'guest-preview') {
+      return;
+    }
+
+    const sig = getProfileSyncSignature(activeProfile);
+    if (!sig || sig === lastSyncedSignatureRef.current) {
+      return;
+    }
+
+    hasPendingLocalSyncRef.current = true;
+    latestProfileToSyncRef.current = activeProfile;
+
+    const timer = window.setTimeout(async () => {
+      hasPendingLocalSyncRef.current = false;
+      const res = await saveAccountProfile(activeProfile, token);
+      if (res.ok) {
+        lastSyncedSignatureRef.current = sig;
+        if (res.lastSyncedAt) {
+          lastKnownServerSyncAtRef.current = res.lastSyncedAt;
+        }
+      }
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [activeProfile, cloudAuthSessionTick]);
+
+  // Flush pending cloud sync immediately with keepalive if user switches apps or closes tab
+  useEffect(() => {
+    const flushPendingSync = () => {
+      if (!hasPendingLocalSyncRef.current || !latestProfileToSyncRef.current) return;
+      const token = getInMemoryAuthToken();
+      if (!token && !hasVerifiedCookieSessionRef.current) return;
+      const prof = latestProfileToSyncRef.current;
+      hasPendingLocalSyncRef.current = false;
+      lastSyncedSignatureRef.current = getProfileSyncSignature(prof);
+      void saveAccountProfile(prof, token, { keepalive: true });
+    };
+
+    const handleVisibilityHide = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSync();
+      }
+    };
+
+    window.addEventListener('pagehide', flushPendingSync);
+    document.addEventListener('visibilitychange', handleVisibilityHide);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingSync);
+      document.removeEventListener('visibilitychange', handleVisibilityHide);
+    };
+  }, []);
 
   // Check 3-day inactivity: If student ignored website for 3 days continuously, notifications are stopped.
   // Next time they open the website, ask them with a Yes or No dialog to resume or keep off.
@@ -759,6 +932,13 @@ export default function App() {
 
   // Onboarding completion
   const handleOnboardingComplete = (newProfile: Profile) => {
+    if (newProfile.username && getInMemoryAuthToken()) {
+      hasVerifiedCookieSessionRef.current = true;
+      lastSyncedSignatureRef.current = getProfileSyncSignature(newProfile);
+      lastKnownServerSyncAtRef.current = newProfile.lastCloudSyncedAt || new Date().toISOString();
+      hasPendingLocalSyncRef.current = false;
+      latestProfileToSyncRef.current = newProfile;
+    }
     setTrackerState((prev) => {
       const existingIndex = prev.profiles.findIndex((p) => p.id === newProfile.id);
       let updatedProfiles = [...prev.profiles];
@@ -774,6 +954,7 @@ export default function App() {
       };
     });
     setIsUpdatingFormInPlace(false);
+    setOnboardingInitialSignIn(false);
     setCurrentScreen('dashboard');
     startEntranceTransition({
       mode: 'onboarding-complete',
@@ -792,11 +973,70 @@ export default function App() {
 
   // Add new profile
   const handleNewProfile = () => {
+    setOnboardingInitialSignIn(false);
     setCurrentScreen('onboarding');
+  };
+
+  // Cloud Account Sync & Cross-Device Restore handlers
+  const handleCloudAccountConnected = (
+    cloudProfile: Profile,
+    authInfo?: { token: string; username: string },
+    options?: { navigateToDashboard?: boolean }
+  ) => {
+    if (authInfo?.token) {
+      setInMemoryAuthSession(authInfo.token, authInfo.username);
+    }
+    hasVerifiedCookieSessionRef.current = true;
+    const syncedAt = cloudProfile.lastCloudSyncedAt || new Date().toISOString();
+    const mergedProfile: Profile = {
+      ...cloudProfile,
+      username: authInfo?.username || cloudProfile.username,
+      lastCloudSyncedAt: syncedAt,
+    };
+    lastKnownServerSyncAtRef.current = syncedAt;
+    lastSyncedSignatureRef.current = getProfileSyncSignature(mergedProfile);
+    hasPendingLocalSyncRef.current = false;
+    latestProfileToSyncRef.current = mergedProfile;
+
+    setTrackerState((prev) => {
+      const exists = prev.profiles.some((p) => p.id === mergedProfile.id);
+      const nextProfiles = exists
+        ? prev.profiles.map((p) => (p.id === mergedProfile.id ? mergedProfile : p))
+        : [...prev.profiles, mergedProfile];
+      return {
+        ...prev,
+        activeProfileId: mergedProfile.id,
+        profiles: nextProfiles,
+      };
+    });
+    setCloudAuthSessionTick((t) => t + 1);
+    setIsUpdatingFormInPlace(false);
+    setOnboardingInitialSignIn(false);
+    if (options?.navigateToDashboard) {
+      setCurrentScreen('dashboard');
+    }
+  };
+
+  const handleCloudAccountLogout = async () => {
+    hasVerifiedCookieSessionRef.current = false;
+    hasPendingLocalSyncRef.current = false;
+    lastSyncedSignatureRef.current = '';
+    lastKnownServerSyncAtRef.current = '';
+    latestProfileToSyncRef.current = null;
+    await logoutAccount();
+    setCloudAuthSessionTick((t) => t + 1);
   };
 
   // Reset profile completely back to Step 1 (writing name & choosing all steps)
   const handleResetTracker = () => {
+    hasVerifiedCookieSessionRef.current = false;
+    hasPendingLocalSyncRef.current = false;
+    lastSyncedSignatureRef.current = '';
+    lastKnownServerSyncAtRef.current = '';
+    latestProfileToSyncRef.current = null;
+    void logoutAccount();
+    setCloudAuthSessionTick((t) => t + 1);
+    setOnboardingInitialSignIn(false);
     const freshState = resetTrackerState();
     setResetNonce((n) => n + 1);
     setTrackerState(freshState);
@@ -1164,15 +1404,19 @@ export default function App() {
         {(() => {
           const pageProfile = activeProfile || GUEST_PREVIEW_PROFILE;
           const isIncompleteProfile = !activeProfile;
-          const goCompleteProfile = () => setCurrentScreen('onboarding');
+          const goCompleteProfile = () => {
+            setOnboardingInitialSignIn(false);
+            setCurrentScreen('onboarding');
+          };
 
           if (currentScreen === 'onboarding') {
             return (
               <Onboarding
-                key={activeProfile ? `profile-${activeProfile.id}` : `onboarding-fresh-${trackerState.profiles.length}-${resetNonce}`}
+                key={activeProfile ? `profile-${activeProfile.id}` : `onboarding-fresh-${trackerState.profiles.length}-${resetNonce}-${onboardingInitialSignIn ? 'signin' : 'setup'}`}
                 onComplete={handleOnboardingComplete}
                 onSkipToExplore={() => {
                   setIsUpdatingFormInPlace(false);
+                  setOnboardingInitialSignIn(false);
                   setCurrentScreen('dashboard');
                 }}
                 onStartGuide={(prof) => {
@@ -1185,10 +1429,14 @@ export default function App() {
                   resetScrollToTop();
                   setIsLiveGuideOpen(true);
                 }}
+                initialSignInMode={onboardingInitialSignIn}
                 existingProfile={activeProfile}
                 preserveProgress={isUpdatingFormInPlace}
                 currentLanguage={trackerState.language || 'en'}
                 onLanguageChange={handleLanguageChange}
+                onRestoreCloudProfile={(cloudProfile, authInfo) =>
+                  handleCloudAccountConnected(cloudProfile, authInfo, { navigateToDashboard: true })
+                }
               />
             );
           }
@@ -1198,7 +1446,14 @@ export default function App() {
               <Dashboard
                 profile={pageProfile}
                 isIncompleteProfile={isIncompleteProfile}
-                onNavigate={(screen) => setCurrentScreen(screen)}
+                onNavigate={(screen) => {
+                  if (screen === 'onboarding') setOnboardingInitialSignIn(false);
+                  setCurrentScreen(screen);
+                }}
+                onOpenSignIn={() => {
+                  setOnboardingInitialSignIn(true);
+                  setCurrentScreen('onboarding');
+                }}
                 onSelectSubject={(subId) => {
                   setSelectedSubjectId(subId);
                   setCurrentScreen('chapters');
@@ -1218,6 +1473,10 @@ export default function App() {
                   setCurrentScreen('dashboard');
                   resetScrollToTop();
                   setIsLiveGuideOpen(true);
+                }}
+                onOpenBoardMastery={() => {
+                  setPracticeInitialTab('tracker');
+                  setCurrentScreen('practice');
                 }}
                 forceExpandExtras={guideExpandExtras}
                 language={trackerState.language || 'en'}
@@ -1241,6 +1500,7 @@ export default function App() {
                   setResourcesSearchQuery(chapterName);
                   setCurrentScreen('resources');
                 }}
+                onNavigateToPractice={handleNavigateToPractice}
                 onUpdateSelectedSubjects={handleUpdateSelectedSubjects}
                 onUpdateProfile={handleUpdateProfile}
                 onBatchUpdateStages={handleBatchUpdateStages}
@@ -1257,6 +1517,12 @@ export default function App() {
                 profile={pageProfile}
                 isGuestPreview={isIncompleteProfile}
                 onUpdateProfile={handleUpdateProfile}
+                initialTab={practiceInitialTab}
+                initialSubjectId={practiceInitialSubjectId}
+                initialChapterId={practiceInitialChapterId}
+                initialMcqSource={practiceMcqSource}
+                initialPresetStamp={practicePresetStamp}
+                onNavigateToChapter={(subId, chId) => handleNavigateToChapterTarget(subId, chId)}
                 language={trackerState.language || 'en'}
               />
             );
@@ -1311,27 +1577,6 @@ export default function App() {
             );
           }
 
-          if (currentScreen === 'leaderboard') {
-            const view = (
-              <LeaderboardView
-                profile={pageProfile}
-                onNavigate={setCurrentScreen}
-                language={trackerState.language || 'en'}
-              />
-            );
-            return isIncompleteProfile ? (
-              <LockedFeatureOverlay
-                variant="screen"
-                featureLabel="Live Syllabus Leaderboard"
-                onCompleteProfile={goCompleteProfile}
-              >
-                {view}
-              </LockedFeatureOverlay>
-            ) : (
-              view
-            );
-          }
-
           if (currentScreen === 'insights') {
             return (
               <InsightsView
@@ -1353,6 +1598,7 @@ export default function App() {
                 profile={pageProfile}
                 onUpdateProfile={handleUpdateProfile}
                 onRecordStudyActivity={handleRecordQualifyingStudyActivity}
+                onOpenPractice={handleNavigateToPractice}
                 initialSubjectFilter={resourcesSubjectFilter}
                 initialCategoryFilter={resourcesCategoryFilter}
                 initialSearchQuery={resourcesSearchQuery}
@@ -1394,6 +1640,11 @@ export default function App() {
                 onNavigateToFocus={() => setCurrentScreen('focus')}
                 isIncompleteProfile={isIncompleteProfile}
                 onCompleteProfile={goCompleteProfile}
+                onCloudAccountConnected={(cloudProfile, authInfo) =>
+                  handleCloudAccountConnected(cloudProfile, authInfo, { navigateToDashboard: false })
+                }
+                onCloudAccountLogout={handleCloudAccountLogout}
+                cloudAuthSessionTick={cloudAuthSessionTick}
                 onTriggerLaunchTransition={() => {
                   const prof = activeProfile || GUEST_PREVIEW_PROFILE;
                   startEntranceTransition({
@@ -1830,7 +2081,7 @@ export default function App() {
             {activeLegalModal === 'privacy' && (
               <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
-                  <strong className="text-[var(--text-primary)]">Local-First Storage:</strong> Your study profiles, chapter progress, notes, and timetable stay saved locally inside your browser storage unless you export a JSON backup or opt into the public Syllabus Leaderboard.
+                  <strong className="text-[var(--text-primary)]">Local-First &amp; Optional Cloud Sync:</strong> Your study profiles, chapter progress, notes, and timetable stay saved locally inside your browser storage unless you export a JSON backup or sign in with a username &amp; password to sync across devices.
                 </p>
                 <p>
                   <strong className="text-[var(--text-primary)]">No Hidden Tracking:</strong> We do not sell personal student data. Notifications require your explicit browser permission and can be paused or reset anytime in Settings.

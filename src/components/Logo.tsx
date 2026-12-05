@@ -9,6 +9,7 @@ interface LogoProps {
   showGlow?: boolean;
   fireEffect?: boolean;
   borderless?: boolean;
+  eager?: boolean;
 }
 
 export const Logo: React.FC<LogoProps> = ({ 
@@ -17,6 +18,7 @@ export const Logo: React.FC<LogoProps> = ({
   showGlow = true,
   fireEffect = false,
   borderless = false,
+  eager = false,
 }) => {
   const [currentSrc, setCurrentSrc] = useState<string>(logoImg256);
   const [imgError, setImgError] = useState(false);
@@ -28,8 +30,10 @@ export const Logo: React.FC<LogoProps> = ({
     lg: 'w-14 h-14 sm:w-16 sm:h-16',
     xl: 'w-20 h-20 sm:w-24 sm:h-24',
     '2xl': 'w-32 h-32 sm:w-44 sm:h-44',
-    hero: 'w-20 h-20 sm:w-28 sm:h-28 md:w-32 md:h-32 lg:w-36 lg:h-36',
+    hero: 'w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28',
   };
+
+  const hasCustomDimensions = /\bw-|\bh-/.test(className);
 
   const handleImgError = () => {
     if (currentSrc === logoImg256) {
@@ -41,12 +45,14 @@ export const Logo: React.FC<LogoProps> = ({
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden p-[2px] ${borderless ? 'border-0' : 'border-2 border-cyan-500/80'} bg-slate-950 shadow-md select-none ${sizeMap[size]} ${className}`}
+      className={`relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden p-[2px] ${borderless ? 'border-0' : 'border-2 border-cyan-500/80'} bg-slate-950 shadow-md select-none ${hasCustomDimensions ? '' : sizeMap[size]} ${className}`}
     >
       {!imgError ? (
         <LazyImage
           src={currentSrc}
           alt="GOALBEAM Official Emblem"
+          loading={eager ? 'eager' : 'lazy'}
+          decoding={eager ? 'sync' : 'async'}
           wrapperClassName="w-full h-full rounded-full"
           className="w-full h-full object-contain select-none block pointer-events-none rounded-full"
           style={{ 

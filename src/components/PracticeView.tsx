@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  BoardPracticeTab,
+  MistakeEntry,
   Profile,
   LanguageMode,
   QuizQuestion,
@@ -13,6 +15,17 @@ import { getChapterPriorityZone, PRIORITY_ZONE_META } from '../data/priorityZone
 import { CLASS_10_FLASHCARDS } from '../data/flashcardsData';
 import { generateCuratedFallbackQuiz } from '../data/mcqFallbackBank';
 import { getLocalStudyDateKey, updateStreak } from '../utils/storage';
+import { mergeMistakesIntoBank } from './practice/mistakeUtils';
+import { CompetencySubjectiveStudio } from './practice/CompetencySubjectiveStudio';
+import { MockPaperSimulator } from './practice/MockPaperSimulator';
+import { MistakeAndScoreTracker } from './practice/MistakeAndScoreTracker';
+import {
+  buildDigrajChapterTest,
+  buildDigrajTestSet,
+  DIGRAJ_OFFICIAL_SOURCES,
+  DIGRAJ_STREAM_OPTIONS,
+  DigrajSstStream,
+} from '../data/digrajTestBank';
 import {
   CheckSquare,
   Sparkles,
@@ -32,6 +45,10 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Target,
+  FileText,
+  BookOpen,
+  Compass,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -39,6 +56,12 @@ interface PracticeViewProps {
   profile: Profile;
   isGuestPreview?: boolean;
   onUpdateProfile: (updated: Profile) => void;
+  initialTab?: BoardPracticeTab;
+  initialSubjectId?: string;
+  initialChapterId?: string;
+  initialMcqSource?: 'standard' | 'digraj';
+  initialPresetStamp?: number;
+  onNavigateToChapter?: (subjectId: string, chapterId: string) => void;
   language?: LanguageMode;
 }
 
@@ -58,8 +81,20 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   profile,
   isGuestPreview = false,
   onUpdateProfile,
+  initialTab = 'mcq',
+  initialSubjectId,
+  initialChapterId,
+  initialMcqSource,
+  initialPresetStamp,
+  onNavigateToChapter,
 }) => {
-  const [activeTab, setActiveTab] = useState<'mcq' | 'flashcards'>('mcq');
+  const [activeTab, setActiveTab] = useState<BoardPracticeTab>(initialTab);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, initialPresetStamp]);
 
   const enrolledSubjects = useMemo(() => {
     const ids = profile.selectedSubjectIds || ['maths', 'science', 'sst', 'english', 'hindi_b'];
@@ -67,14 +102,33 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     return filtered.length > 0 ? filtered : CLASS_10_SUBJECTS.slice(0, 5);
   }, [profile.selectedSubjectIds]);
 
+  const subjectDropdownOptions = useMemo(() => {
+    const sstSubject = CLASS_10_SUBJECTS.find((s) => s.id === 'sst');
+    const list = [...enrolledSubjects];
+    if (sstSubject && !list.some((s) => s.id === 'sst')) {
+      list.push(sstSubject);
+    }
+    return list;
+  }, [enrolledSubjects]);
+
   // =========================================================================
-  // 1. Live 10-Question MCQ Quiz State (Gemini + Google Search Grounding)
+  // 1. Unified 10-MCQ Quiz & Compulsory SST DIGRAJ SINGH RAJPUT test State
   // =========================================================================
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(enrolledSubjects[0]?.id || 'science');
+  const resolvedInitialSubjectId =
+    initialSubjectId ||
+    (initialMcqSource === 'digraj' ? 'sst' : enrolledSubjects[0]?.id || 'science');
+
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(resolvedInitialSubjectId);
   const selectedSubject = useMemo(
-    () => enrolledSubjects.find((s) => s.id === selectedSubjectId) || enrolledSubjects[0],
+    () =>
+      CLASS_10_SUBJECTS.find((s) => s.id === selectedSubjectId) ||
+      enrolledSubjects.find((s) => s.id === selectedSubjectId) ||
+      enrolledSubjects[0],
     [enrolledSubjects, selectedSubjectId]
   );
+
+  // Automatic & compulsory rule: Choosing SST turns ON DIGRAJ SINGH RAJPUT test
+  const isSstDigrajMode = selectedSubject?.id === 'sst';
 
   const availableChapters = useMemo(
     () => selectedSubject?.groups.flatMap((g) => g.chapters) || [],
@@ -82,8 +136,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   );
 
   const [selectedChapterId, setSelectedChapterId] = useState<string>(
-    availableChapters[0]?.id || ''
+    initialChapterId || availableChapters[0]?.id || ''
   );
+
+  const [sstScope, setSstScope] = useState<'chapter' | 'stream'>(
+    initialMcqSource === 'digraj' && !initialChapterId ? 'stream' : 'chapter'
+  );
+  const [sstStream, setSstStream] = useState<DigrajSstStream>('all');
 
   useEffect(() => {
     if (!availableChapters.some((ch) => ch.id === selectedChapterId)) {
@@ -104,6 +163,47 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(600);
   const [quizStartedAt, setQuizStartedAt] = useState<number>(0);
+
+  const resetActiveQuizState = () => {
+    setQuestions([]);
+    setSources([]);
+    setQuizTitle('');
+    setQuizError(null);
+    setQuizNotice(null);
+    setAnswers({});
+    setCurrentIdx(0);
+    setIsSubmitted(false);
+  };
+
+  const handleSelectSubject = (nextSubId: string) => {
+    setSelectedSubjectId(nextSubId);
+    const subObj = CLASS_10_SUBJECTS.find((s) => s.id === nextSubId);
+    const firstChId = subObj?.groups.flatMap((g) => g.chapters)[0]?.id || '';
+    setSelectedChapterId(firstChId);
+    if (nextSubId === 'sst') {
+      setSstScope('chapter');
+    }
+    resetActiveQuizState();
+  };
+
+  // Apply external chapter/subject/source preset when navigating from Chapters, Resources, or Profile
+  useEffect(() => {
+    if (initialSubjectId) {
+      setSelectedSubjectId(initialSubjectId);
+    } else if (initialMcqSource === 'digraj') {
+      setSelectedSubjectId('sst');
+    }
+    if (initialChapterId) {
+      setSelectedChapterId(initialChapterId);
+      setSstScope('chapter');
+    } else if (initialMcqSource === 'digraj') {
+      setSstScope('stream');
+      setSstStream('all');
+    }
+    if (initialPresetStamp !== undefined) {
+      resetActiveQuizState();
+    }
+  }, [initialSubjectId, initialChapterId, initialMcqSource, initialPresetStamp]);
 
   // Countdown tick while quiz active
   useEffect(() => {
@@ -127,8 +227,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     }
   }, [secondsLeft, enableTimer, questions.length, isSubmitted]);
 
-  const startLiveMcqQuiz = async (modeToRun: 'chapter' | 'random') => {
-    setQuizLoading(true);
+  const startLiveMcqQuiz = async (
+    modeToRun: 'chapter' | 'random',
+    overrideDigrajStream?: DigrajSstStream
+  ) => {
     setQuizError(null);
     setQuizNotice(null);
     setQuestions([]);
@@ -139,11 +241,45 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setQuizMode(modeToRun);
 
     const chosenChapter = availableChapters.find((c) => c.id === selectedChapterId) || availableChapters[0];
+    const seedToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    // COMPULSORY RULE: Whenever SST is selected, serve EXCLUSIVELY from DIGRAJ_SST_TEST_BANK
+    if (selectedSubject?.id === 'sst') {
+      const useStreamMode = modeToRun === 'random' || sstScope === 'stream' || Boolean(overrideDigrajStream);
+      if (useStreamMode) {
+        const streamKey: DigrajSstStream =
+          overrideDigrajStream || (modeToRun === 'random' ? 'all' : sstStream);
+        const streamMeta = DIGRAJ_STREAM_OPTIONS.find((s) => s.key === streamKey);
+        const dsrQuestions = buildDigrajTestSet(streamKey, seedToken, 10);
+        setQuizTitle(`DIGRAJ SINGH RAJPUT test · ${streamMeta?.label || 'All 4 SST Books'}`);
+        setQuestions(dsrQuestions);
+        setSources(DIGRAJ_OFFICIAL_SOURCES);
+        setQuizNotice(
+          `DIGRAJ SINGH RAJPUT test automatically active for SST (${streamMeta?.label || 'All 4 Books'}) — questions strictly from Digraj Sir’s SST bank.`
+        );
+        setSecondsLeft(Math.max(180, dsrQuestions.length * 60));
+      } else {
+        const targetChapterId = chosenChapter?.id || 'sst_hist_1';
+        const targetChapterName = chosenChapter?.name || 'Social Science (SST)';
+        const dsrChapterQuestions = buildDigrajChapterTest(targetChapterId, seedToken, 10);
+        setQuizTitle(`DIGRAJ SINGH RAJPUT test · ${targetChapterName}`);
+        setQuestions(dsrChapterQuestions);
+        setSources(DIGRAJ_OFFICIAL_SOURCES);
+        setQuizNotice(
+          `DIGRAJ SINGH RAJPUT test automatically locked to "${targetChapterName}" — SST questions served compulsorily from the Digraj test bank.`
+        );
+        setSecondsLeft(Math.max(180, dsrChapterQuestions.length * 60));
+      }
+      setQuizLoading(false);
+      setQuizStartedAt(Date.now());
+      return;
+    }
+
+    setQuizLoading(true);
     const chapterLabel =
       modeToRun === 'random'
         ? 'Mixed Enrolled Chapters'
         : chosenChapter?.name || selectedSubject?.name || 'Core Syllabus';
-    const seedToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     try {
       const response = await fetch('/api/quiz/generate-mcqs', {
@@ -177,7 +313,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     } catch {
       const localFallback = generateCuratedFallbackQuiz({
         board: profile.board || 'CBSE',
+        subjectId: selectedSubject?.id || 'science',
         subjectName: selectedSubject?.name || 'Science',
+        chapterId: chosenChapter?.id || '',
         chapterName: chapterLabel,
         mode: modeToRun,
         enrolledSubjectNames: enrolledSubjects.map((s) => s.name),
@@ -186,7 +324,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       setQuizTitle(localFallback.quizTitle);
       setQuestions(localFallback.questions);
       setSources(localFallback.sources);
-      setQuizNotice('Offline/Curated 10-question NCERT/CBSE Sprint loaded so you can keep practicing uninterrupted.');
+      setQuizNotice(
+        modeToRun === 'chapter'
+          ? `Strictly chapter-locked practice loaded for ${chapterLabel}.`
+          : 'Curated 10-question mixed board sprint loaded so you can keep practicing uninterrupted.'
+      );
       setSecondsLeft(600);
       setQuizStartedAt(Date.now());
     } finally {
@@ -205,7 +347,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     const timeSpentSeconds = Math.max(1, Math.round((Date.now() - quizStartedAt) / 1000));
     const xpEarned = score * 15 + 50;
 
-    if (score >= 7) {
+    if (score >= Math.ceil(questions.length * 0.7)) {
       try {
         confetti({
           particleCount: 80,
@@ -217,11 +359,31 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
     if (!isGuestPreview) {
       const chosenChapter = availableChapters.find((c) => c.id === selectedChapterId);
+      const isSstAttempt = selectedSubject?.id === 'sst';
+      const streamMeta = DIGRAJ_STREAM_OPTIONS.find((s) => s.key === sstStream);
+      const attemptSubjectId = isSstAttempt
+        ? 'sst'
+        : quizMode === 'random'
+        ? 'mixed'
+        : selectedSubject?.id || 'science';
+      const attemptSubjectName = isSstAttempt
+        ? 'Social Science (SST)'
+        : quizMode === 'random'
+        ? 'Random Class 10 Mix'
+        : selectedSubject?.name || 'Science';
+      const attemptChapterName = isSstAttempt
+        ? quizMode === 'random' || sstScope === 'stream'
+          ? `DIGRAJ SINGH RAJPUT test · ${streamMeta?.label || 'All 4 SST Books'}`
+          : `DIGRAJ SINGH RAJPUT test · ${chosenChapter?.name || 'SST Chapter'}`
+        : quizMode === 'random'
+        ? 'Mixed Subjects & Chapters'
+        : chosenChapter?.name || 'Chapter Quiz';
+
       const attempt: QuizAttempt = {
         id: `quiz-${Date.now()}`,
-        subjectId: quizMode === 'random' ? 'mixed' : selectedSubject?.id || 'science',
-        subjectName: quizMode === 'random' ? 'Random Class 10 Mix' : selectedSubject?.name || 'Science',
-        chapterName: quizMode === 'random' ? 'Mixed Subjects & Chapters' : chosenChapter?.name || 'Chapter Quiz',
+        subjectId: attemptSubjectId,
+        subjectName: attemptSubjectName,
+        chapterName: attemptChapterName,
         mode: quizMode,
         score,
         totalQuestions: questions.length,
@@ -230,12 +392,37 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         completedAt: new Date().toISOString(),
       };
 
+      const missedMcqs: Array<Omit<MistakeEntry, 'missCount' | 'lastMissedAt' | 'status'>> =
+        questions
+          .filter((q) => answers[q.id] !== q.correctIndex)
+          .map((q) => ({
+            id: `mistake-mcq-${q.id}-${Date.now()}`,
+            source: 'mcq',
+            subjectId: attemptSubjectId,
+            subjectName: attemptSubjectName,
+            chapterId: isSstAttempt && sstScope === 'stream' ? '' : chosenChapter?.id || '',
+            chapterName:
+              isSstAttempt && sstScope === 'stream'
+                ? q.topicTag
+                : quizMode === 'random'
+                ? q.topicTag
+                : chosenChapter?.name || q.topicTag,
+            topicTag: q.topicTag,
+            question: q.question,
+            options: q.options,
+            correctIndex: q.correctIndex,
+            userSelectedIndex: answers[q.id],
+            expectedAnswer: `${q.options[q.correctIndex]} — ${q.explanation}`,
+          }));
+
       const nextHistory = [attempt, ...(profile.quizHistory || [])].slice(0, 40);
+      const nextMistakes = mergeMistakesIntoBank(profile.mistakeBank, missedMcqs);
       const updated = updateStreak({
         ...profile,
         xp: (profile.xp || 0) + xpEarned,
         focusPoints: (profile.focusPoints || 0) + xpEarned,
         quizHistory: nextHistory,
+        mistakeBank: nextMistakes,
       });
       onUpdateProfile(updated);
     }
@@ -251,7 +438,12 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   // 2. Smart Flashcards & Spaced-Repetition State
   // =========================================================================
   const todayKey = getLocalStudyDateKey();
-  const [fcSubjectFilter, setFcSubjectFilter] = useState<string>('all');
+  const [fcSubjectFilter, setFcSubjectFilter] = useState<string>(initialSubjectId || 'all');
+  useEffect(() => {
+    if (initialSubjectId) {
+      setFcSubjectFilter(initialSubjectId);
+    }
+  }, [initialSubjectId, initialPresetStamp]);
   const [fcQueueFilter, setFcQueueFilter] = useState<'all' | 'due' | 'mastered'>('all');
   const [fcIndex, setFcIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
@@ -384,168 +576,419 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   return (
     <div className="space-y-6 pb-16 sm:pb-20 animate-in fade-in min-w-0">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm">
+      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
-              Class 10 {profile.board || 'CBSE'} · Live Practice &amp; Active Recall
+              Class 10 {profile.board || 'CBSE'} · 95+ Board Mastery Suite
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] [text-wrap:balance]">
-              Chapter MCQ Sprint &amp; Smart Flashcards
+              Board Practice, Quizzes &amp; 80-Mark Mocks
             </h1>
             <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-2xl">
-              Launch fresh 10-question MCQs on any chapter or random mix powered by Gemini and Google Search, or drill high-yield formulas and dates with spaced repetition.
+              Master chapter-locked MCQs, DIGRAJ SINGH RAJPUT test series, Assertion-Reason, Case-Studies, Subjective 2/3/5-mark answers, and full 3-hour mocks.
             </p>
           </div>
+        </div>
 
-          {/* Segmented Mode Switcher */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] shrink-0 self-start">
-            <button
-              type="button"
-              onClick={() => setActiveTab('mcq')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                activeTab === 'mcq'
-                  ? 'bg-cyan-500 text-slate-950 shadow-sm font-black'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <CheckSquare className="w-4 h-4 shrink-0" />
-              <span>10-MCQ Sprint</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('flashcards')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                activeTab === 'flashcards'
-                  ? 'bg-cyan-500 text-slate-950 shadow-sm font-black'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Layers className="w-4 h-4 shrink-0" />
-              <span>Flashcards ({allFlashcards.length})</span>
-            </button>
-          </div>
+        {/* Clean Segmented Mode Switcher */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+          <button
+            type="button"
+            onClick={() => setActiveTab('mcq')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              activeTab === 'mcq'
+                ? 'bg-cyan-500 text-slate-950 font-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+            <span>10-MCQ &amp; DIGRAJ Test</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('competency')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              activeTab === 'competency'
+                ? 'bg-cyan-500 text-slate-950 font-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span>Competency &amp; Subjective</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('mock')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              activeTab === 'mock'
+                ? 'bg-cyan-500 text-slate-950 font-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>80-Mark Mock Paper</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('tracker')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors font-mono tabular-nums ${
+              activeTab === 'tracker'
+                ? 'bg-cyan-500 text-slate-950 font-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Target className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Score Tracker (/80) (
+              {(profile.mockPaperAttempts || []).length})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('flashcards')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors font-mono tabular-nums ${
+              activeTab === 'flashcards'
+                ? 'bg-cyan-500 text-slate-950 font-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span>Flashcards ({allFlashcards.length})</span>
+          </button>
         </div>
       </div>
 
       {/* ===================================================================== */}
-      {/* TAB 1: LIVE 10-QUESTION CHAPTER MCQ SPRINT                           */}
+      {/* TAB 1: UNIFIED QUIZ ARENA (AUTO DIGRAJ SINGH RAJPUT TEST FOR SST)      */}
       {/* ===================================================================== */}
       {activeTab === 'mcq' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Control & Setup Deck (~35% / 4 cols on lg) */}
-          <div className="lg:col-span-4 space-y-4">
-            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
-              <h2 className="text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>Configure 10-Question Sprint</span>
-              </h2>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Subject
-                  </label>
-                  <select
-                    value={selectedSubject?.id || ''}
-                    onChange={(e) => setSelectedSubjectId(e.target.value)}
-                    disabled={quizLoading}
-                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
-                  >
-                    {enrolledSubjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.name} ({sub.code})
-                      </option>
-                    ))}
-                  </select>
+        <div className="space-y-4">
+          {/* Unified Mode Status Strip */}
+          <div
+            className={`rounded-2xl border p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-sm transition-colors ${
+              isSstDigrajMode
+                ? 'bg-amber-500/10 border-amber-400/50'
+                : 'bg-[var(--bg-card)] border-[var(--border-color)]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  isSstDigrajMode
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-cyan-500/15 text-cyan-400 border border-cyan-400/30'
+                }`}
+              >
+                {isSstDigrajMode ? (
+                  <Compass className="w-4 h-4 shrink-0" />
+                ) : (
+                  <CheckSquare className="w-4 h-4 shrink-0" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">
+                  {isSstDigrajMode
+                    ? 'DIGRAJ SINGH RAJPUT test — Automatically Active for SST'
+                    : 'Unified 10-MCQ Quiz · Select SST to auto-launch DIGRAJ test'}
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Chapter
-                  </label>
-                  <select
-                    value={selectedChapterId}
-                    onChange={(e) => setSelectedChapterId(e.target.value)}
-                    disabled={quizLoading}
-                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
-                  >
-                    {availableChapters.map((ch) => {
-                      const zone = ch.priorityZone || getChapterPriorityZone(ch.id);
-                      const zonePrefix = zone ? `${PRIORITY_ZONE_META[zone].emoji} ` : '';
-                      const zoneSuffix = zone ? ` [${PRIORITY_ZONE_META[zone].shortLabel}]` : '';
-                      return (
-                        <option key={ch.id} value={ch.id}>
-                          {zonePrefix}Ch {ch.no}: {ch.name}
-                          {zoneSuffix}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {(() => {
-                    const activeCh = availableChapters.find((c) => c.id === selectedChapterId);
-                    const zone = activeCh
-                      ? activeCh.priorityZone || getChapterPriorityZone(activeCh.id)
-                      : undefined;
-                    if (!zone) return null;
-                    const meta = PRIORITY_ZONE_META[zone];
-                    return (
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px] flex-wrap">
-                        <span className={`px-2 py-0.5 rounded font-bold ${meta.badgeClass}`}>
-                          {meta.emoji} {meta.label}
-                        </span>
-                        <span className="text-[var(--text-secondary)]">
-                          {meta.weightageLabel} · {meta.actionHint}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <label className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] cursor-pointer">
-                  <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>10-Minute Focus Countdown</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={enableTimer}
-                    onChange={(e) => setEnableTimer(e.target.checked)}
-                    className="w-4 h-4 accent-cyan-500 cursor-pointer"
-                  />
-                </label>
-              </div>
-
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => startLiveMcqQuiz('chapter')}
-                  disabled={quizLoading}
-                  className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {quizLoading && quizMode === 'chapter' ? (
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  ) : (
-                    <CheckSquare className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>Generate Chapter 10 MCQs</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => startLiveMcqQuiz('random')}
-                  disabled={quizLoading}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/60 border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {quizLoading && quizMode === 'random' ? (
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0 text-cyan-400" />
-                  ) : (
-                    <Shuffle className="w-4 h-4 shrink-0 text-cyan-400" />
-                  )}
-                  <span>Random 10 MCQs Anytime</span>
-                </button>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {isSstDigrajMode
+                    ? 'Social Science questions are compulsorily served exclusively from the Digraj Singh Rajput test bank.'
+                    : '100% locked to your chosen Subject & Chapter. Choosing SST automatically activates Digraj Sir’s compulsory SST series.'}
+                </p>
               </div>
             </div>
+
+            {!isSstDigrajMode ? (
+              <button
+                type="button"
+                onClick={() => handleSelectSubject('sst')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" />
+                <span>Switch to SST (DIGRAJ Test)</span>
+              </button>
+            ) : (
+              <span className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[11px] font-black whitespace-nowrap shrink-0">
+                Compulsory SST DSR Bank
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Control & Setup Deck (~35% / 4 cols on lg) */}
+            <div className="lg:col-span-4 space-y-4">
+              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
+                <h2 className="text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  {isSstDigrajMode ? (
+                    <Compass className="w-4 h-4 text-amber-400 shrink-0" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+                  )}
+                  <span>
+                    {isSstDigrajMode
+                      ? 'DIGRAJ SINGH RAJPUT test'
+                      : 'Configure 10-Question Sprint'}
+                  </span>
+                </h2>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                      Subject
+                    </label>
+                    <select
+                      value={selectedSubject?.id || ''}
+                      onChange={(e) => handleSelectSubject(e.target.value)}
+                      disabled={quizLoading}
+                      className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
+                    >
+                      {subjectDropdownOptions.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.id === 'sst'
+                            ? `${sub.name} (${sub.code}) · DIGRAJ Test`
+                            : `${sub.name} (${sub.code})`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {isSstDigrajMode && (
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-[var(--text-secondary)]">
+                        SST Test Scope (Digraj Sir Series)
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSstScope('chapter');
+                            resetActiveQuizState();
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                            sstScope === 'chapter'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          Specific Chapter
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSstScope('stream');
+                            resetActiveQuizState();
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                            sstScope === 'stream'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          Book / All 4 Books
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(!isSstDigrajMode || sstScope === 'chapter') && (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                        Chapter
+                      </label>
+                      <select
+                        value={selectedChapterId}
+                        onChange={(e) => {
+                          setSelectedChapterId(e.target.value);
+                          resetActiveQuizState();
+                        }}
+                        disabled={quizLoading}
+                        className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
+                      >
+                        {availableChapters.map((ch) => {
+                          const zone = ch.priorityZone || getChapterPriorityZone(ch.id);
+                          const zonePrefix = zone ? `${PRIORITY_ZONE_META[zone].emoji} ` : '';
+                          const zoneSuffix = zone ? ` [${PRIORITY_ZONE_META[zone].shortLabel}]` : '';
+                          return (
+                            <option key={ch.id} value={ch.id}>
+                              {zonePrefix}Ch {ch.no}: {ch.name}
+                              {zoneSuffix}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {(() => {
+                        const activeCh = availableChapters.find((c) => c.id === selectedChapterId);
+                        const zone = activeCh
+                          ? activeCh.priorityZone || getChapterPriorityZone(activeCh.id)
+                          : undefined;
+                        if (!zone) return null;
+                        const meta = PRIORITY_ZONE_META[zone];
+                        return (
+                          <div className="mt-1.5 flex items-center gap-2 text-[11px] flex-wrap">
+                            <span className={`px-2 py-0.5 rounded font-bold ${meta.badgeClass}`}>
+                              {meta.emoji} {meta.label}
+                            </span>
+                            <span className="text-[var(--text-secondary)]">
+                              {meta.weightageLabel} · {meta.actionHint}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {isSstDigrajMode && sstScope === 'stream' && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-[var(--text-secondary)]">
+                        Select SST Book / Stream
+                      </label>
+                      <div className="space-y-1.5">
+                        {DIGRAJ_STREAM_OPTIONS.map((opt) => {
+                          const isSelected = sstStream === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => {
+                                setSstStream(opt.key);
+                                resetActiveQuizState();
+                              }}
+                              className={`w-full text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-amber-400/15 border-amber-400 text-[var(--text-primary)]'
+                                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:border-amber-400/50'
+                              }`}
+                            >
+                              <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                                {opt.label}
+                              </div>
+                              <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                                {opt.description}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <label className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] cursor-pointer">
+                    <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
+                      <span>Focus Countdown Timer</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={enableTimer}
+                      onChange={(e) => setEnableTimer(e.target.checked)}
+                      className="w-4 h-4 accent-cyan-500 cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-2.5 pt-1">
+                  {isSstDigrajMode ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startLiveMcqQuiz(sstScope === 'stream' ? 'random' : 'chapter')
+                        }
+                        disabled={quizLoading}
+                        className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Compass className="w-4 h-4 shrink-0" />
+                        <span>
+                          {sstScope === 'stream'
+                            ? 'Start DIGRAJ SST Test (10 MCQs)'
+                            : 'Start Chapter DIGRAJ SST Test'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSstScope('stream');
+                          setSstStream('all');
+                          startLiveMcqQuiz('random', 'all');
+                        }}
+                        disabled={quizLoading}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-amber-400/60 border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Shuffle className="w-4 h-4 shrink-0 text-amber-400" />
+                        <span>All 4 SST Books DSR Test (10 MCQs)</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => startLiveMcqQuiz('chapter')}
+                        disabled={quizLoading}
+                        className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {quizLoading && quizMode === 'chapter' ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        ) : (
+                          <CheckSquare className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>Generate Chapter 10 MCQs</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => startLiveMcqQuiz('random')}
+                        disabled={quizLoading}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/60 border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {quizLoading && quizMode === 'random' ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0 text-cyan-400" />
+                        ) : (
+                          <Shuffle className="w-4 h-4 shrink-0 text-cyan-400" />
+                        )}
+                        <span>Random 10 MCQs Anytime</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {isSstDigrajMode && (
+                  <div className="pt-3 border-t border-[var(--border-color)] space-y-2 text-xs">
+                    <div className="font-bold text-[var(--text-primary)]">
+                      DIGRAJ SINGH RAJPUT RESOURCE Portal
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <a
+                        href="https://digrajsinghrajput.com/test-series"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-amber-400/50 text-amber-300 font-semibold"
+                      >
+                        <span>Open MCQs With DSR (Official Site)</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+                      <a
+                        href="https://digrajsinghrajput.com/study-materials"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-amber-400/50 text-[var(--text-primary)] font-semibold"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span>DSR Study Materials &amp; Notes</span>
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
 
             {/* Quiz Performance Summary */}
             <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-3">
@@ -648,39 +1091,92 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               </div>
             ) : questions.length === 0 ? (
               <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-8 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center mx-auto">
-                  <CheckSquare className="w-7 h-7 text-cyan-400" />
+                <div
+                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto ${
+                    isSstDigrajMode
+                      ? 'bg-amber-500/15 border-amber-400/30'
+                      : 'bg-cyan-500/15 border-cyan-400/30'
+                  }`}
+                >
+                  {isSstDigrajMode ? (
+                    <Compass className="w-7 h-7 text-amber-400" />
+                  ) : (
+                    <CheckSquare className="w-7 h-7 text-cyan-400" />
+                  )}
                 </div>
                 <div className="space-y-1.5 max-w-lg mx-auto">
                   <h3 className="text-xl font-extrabold text-[var(--text-primary)]">
-                    Ready for a 10-Question Quiz Sprint?
+                    {isSstDigrajMode
+                      ? 'DIGRAJ SINGH RAJPUT test — Ready (Class 10 SST)'
+                      : 'Ready for a 10-Question Quiz Sprint?'}
                   </h3>
                   <p className="text-sm text-[var(--text-secondary)]">
-                    Select any chapter on the left for focused NCERT/PYQ practice, or press Random 10 MCQs Anytime for an instant cross-subject board warm-up.
+                    {isSstDigrajMode
+                      ? 'Choosing SST automatically turns on the Digraj Singh Rajput test. Launch the selected SST chapter or take a 10-MCQ test across all 4 SST books.'
+                      : 'Select any chapter on the left for focused NCERT/PYQ practice, or press Random 10 MCQs Anytime for an instant cross-subject board warm-up.'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => startLiveMcqQuiz('chapter')}
-                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer whitespace-nowrap"
-                  >
-                    Start Chapter 10 MCQs
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startLiveMcqQuiz('random')}
-                    className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
-                  >
-                    Surprise Random 10 MCQs
-                  </button>
+                  {isSstDigrajMode ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startLiveMcqQuiz(sstScope === 'stream' ? 'random' : 'chapter')
+                        }
+                        className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                      >
+                        {sstScope === 'stream'
+                          ? 'Launch DIGRAJ SST Test (10 MCQs)'
+                          : 'Launch Chapter DIGRAJ SST Test'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSstScope('stream');
+                          setSstStream('all');
+                          startLiveMcqQuiz('random', 'all');
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-amber-400/60 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                      >
+                        Full All-4-Books DSR Test
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => startLiveMcqQuiz('chapter')}
+                        className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                      >
+                        Start Chapter 10 MCQs
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startLiveMcqQuiz('random')}
+                        className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                      >
+                        Surprise Random 10 MCQs
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ) : !isSubmitted && currentQuestion ? (
               <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm space-y-5">
                 {quizNotice && (
-                  <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/30 px-3.5 py-2 text-xs font-semibold text-cyan-200 flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <div
+                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-2 border ${
+                      isSstDigrajMode
+                        ? 'bg-amber-500/10 border-amber-400/35 text-amber-200'
+                        : 'bg-cyan-500/10 border-cyan-400/30 text-cyan-200'
+                    }`}
+                  >
+                    {isSstDigrajMode ? (
+                      <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    )}
                     <span>{quizNotice}</span>
                   </div>
                 )}
@@ -815,7 +1311,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       onClick={handleSubmitQuiz}
                       className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer whitespace-nowrap"
                     >
-                      <span>Submit 10-MCQ Sprint</span>
+                      <span>
+                        {isSstDigrajMode
+                          ? `Submit DIGRAJ SST Test (${Object.keys(answers).length}/${questions.length})`
+                          : 'Submit 10-MCQ Sprint'}
+                      </span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
                   )}
@@ -828,7 +1328,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <div>
                     <div className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
                       <Award className="w-4 h-4 shrink-0" />
-                      <span>10-Question Sprint Completed</span>
+                      <span>
+                        {isSstDigrajMode
+                          ? 'DIGRAJ SINGH RAJPUT test Completed'
+                          : '10-Question Sprint Completed'}
+                      </span>
                     </div>
                     <h3 className="text-2xl font-black font-mono tabular-nums text-[var(--text-primary)] mt-1">
                       Score: {quizScore} / {questions.length} (
@@ -845,10 +1349,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     <button
                       type="button"
                       onClick={() => startLiveMcqQuiz(quizMode)}
-                      className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className={`px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                        isSstDigrajMode
+                          ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                          : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                      }`}
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span>New 10 Questions</span>
+                      <span>
+                        {isSstDigrajMode ? 'Retake DIGRAJ SST Test' : 'New 10 Questions'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -857,7 +1367,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 {sources.length > 0 && (
                   <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 space-y-2">
                     <div className="text-xs font-extrabold text-[var(--text-primary)]">
-                      Verified Google Search &amp; Curriculum References
+                      {isSstDigrajMode
+                        ? 'DIGRAJ SINGH RAJPUT & NCERT References'
+                        : 'Verified Google Search & Curriculum References'}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {sources.map((src) => (
@@ -935,10 +1447,48 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             )}
           </div>
         </div>
+        </div>
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: SMART FLASHCARDS & FORMULA RECALL DECK                        */}
+      {/* TAB 2: COMPETENCY (A/R + CASE STUDY) & SUBJECTIVE (2/3/5M) STUDIO      */}
+      {/* ===================================================================== */}
+      {activeTab === 'competency' && (
+        <CompetencySubjectiveStudio
+          profile={profile}
+          isGuestPreview={isGuestPreview}
+          onUpdateProfile={onUpdateProfile}
+          onOpenMistakeTracker={() => setActiveTab('tracker')}
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 3: FULL 3-HOUR 80-MARK CBSE MOCK PAPER SIMULATOR                   */}
+      {/* ===================================================================== */}
+      {activeTab === 'mock' && (
+        <MockPaperSimulator
+          profile={profile}
+          isGuestPreview={isGuestPreview}
+          onUpdateProfile={onUpdateProfile}
+          onOpenScoreTracker={() => setActiveTab('tracker')}
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 4: AUTOMATIC MISTAKE NOTEBOOK & SAMPLE PAPER /80 TRACKER          */}
+      {/* ===================================================================== */}
+      {activeTab === 'tracker' && (
+        <MistakeAndScoreTracker
+          profile={profile}
+          isGuestPreview={isGuestPreview}
+          onUpdateProfile={onUpdateProfile}
+          onNavigateToChapter={onNavigateToChapter}
+          onLaunchMockPaper={() => setActiveTab('mock')}
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 5: SMART FLASHCARDS & FORMULA RECALL DECK                         */}
       {/* ===================================================================== */}
       {activeTab === 'flashcards' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

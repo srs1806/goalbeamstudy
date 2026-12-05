@@ -24,18 +24,12 @@ function getOfflineCacheRoutes(): string[] {
     getScreenHref('aura-ai'),
     getScreenHref('insights'),
     getScreenHref('focus'),
-    getScreenHref('leaderboard'),
     getScreenHref('settings'),
     getAppAssetUrl('site.webmanifest'),
     getAppAssetUrl('favicon.png'),
     getAppAssetUrl('favicon-192x192.png'),
     getAppAssetUrl('logo.png'),
   ];
-  const isStaticHost =
-    typeof window !== 'undefined' && /\.github\.io$/i.test(window.location.hostname || '');
-  if (!isStaticHost) {
-    routes.push('/api/leaderboard');
-  }
   return Array.from(new Set(routes));
 }
 
@@ -70,20 +64,6 @@ export function usePWAInstall() {
               .then(async (res) => {
                 if (res && res.ok) {
                   await cache.put(url, res.clone());
-                  if (url === '/api/leaderboard') {
-                    try {
-                      const json = await res.clone().json();
-                      if (Array.isArray(json?.users)) {
-                        localStorage.setItem(
-                          'goalbeam_leaderboard_offline_cache_v1',
-                          JSON.stringify({
-                            users: json.users,
-                            updatedAt: json.updatedAt || new Date().toISOString(),
-                          })
-                        );
-                      }
-                    } catch {}
-                  }
                 }
               })
               .catch(() => {})

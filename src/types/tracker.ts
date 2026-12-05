@@ -75,6 +75,8 @@ export type MorningSoundType =
 export interface Profile {
   id: string;
   name: string;
+  username?: string;
+  lastCloudSyncedAt?: string;
   grade: 10; // strictly Class 10th
   board?: string; // Strictly CBSE Class 10 ('CBSE')
   targetPercentage: number;
@@ -170,7 +172,7 @@ export interface QuizAttempt {
   completedAt: string;
 }
 
-export type BoardPracticeTab = 'mcq' | 'competency' | 'mock' | 'tracker' | 'digraj' | 'flashcards';
+export type BoardPracticeTab = 'mcq' | 'competency' | 'mock' | 'tracker' | 'flashcards';
 
 export interface AssertionReasonItem {
   id: string;
@@ -376,7 +378,6 @@ export type ActiveScreen =
   | 'practice'
   | 'planner'
   | 'resources'
-  | 'leaderboard'
   | 'focus' 
   | 'insights' 
   | 'settings'

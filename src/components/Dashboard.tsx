@@ -3,10 +3,6 @@ import { Profile, ActiveScreen, LanguageMode } from '../types/tracker';
 import { getOverallStats, getMsUntilNext5am } from '../utils/planner';
 import { getLocalStudyDateKey } from '../utils/storage';
 import { buildSectionWiseMorningPayload } from '../utils/notifications';
-import {
-  RealLeaderboardEntry,
-  loadOfflineLeaderboardCache,
-} from '../utils/leaderboardSync';
 import { Logo } from './Logo';
 import { InfoTooltip } from './InfoTooltip';
 import { FireFlame } from './FireFlame';
@@ -19,12 +15,11 @@ import {
   CheckCircle2,
   BookOpen,
   Award,
-  CheckSquare,
-  Trophy,
   Lock,
   ChevronDown,
   ChevronUp,
   Film,
+  Cloud,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import confetti from 'canvas-confetti';
@@ -46,6 +41,8 @@ interface DashboardProps {
   onQuickMarkStageDone: (subjectId: string, chapterId: string, stageKey: any) => void;
   onUpdateProfile?: (profile: Profile) => void;
   onOpenGuide?: () => void;
+  onOpenBoardMastery?: () => void;
+  onOpenSignIn?: () => void;
   forceExpandExtras?: boolean;
   isIncompleteProfile?: boolean;
   language?: LanguageMode;
@@ -58,6 +55,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToChapterTarget,
   onNavigateToResources,
   onOpenGuide,
+  onOpenBoardMastery,
+  onOpenSignIn,
   forceExpandExtras = false,
   isIncompleteProfile = false,
   language = 'en',
@@ -204,30 +203,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const [liveUsers, setLiveUsers] = useState<RealLeaderboardEntry[]>(() =>
-    loadOfflineLeaderboardCache(profile).users
-  );
-
-  useEffect(() => {
-    const refreshCachedUsers = () => {
-      setLiveUsers(loadOfflineLeaderboardCache(profile).users);
-    };
-
-    refreshCachedUsers();
-    window.addEventListener('goalbeam:leaderboard-cache-updated', refreshCachedUsers);
-    window.addEventListener('storage', refreshCachedUsers);
-
-    return () => {
-      window.removeEventListener('goalbeam:leaderboard-cache-updated', refreshCachedUsers);
-      window.removeEventListener('storage', refreshCachedUsers);
-    };
-  }, [profile]);
-
-  const currentUserRankEntry = useMemo(() => {
-    if (!profile?.id || profile.id === 'guest-preview') return null;
-    return liveUsers.find((u) => u.profileId === profile.id) || null;
-  }, [liveUsers, profile?.id]);
-
   const streakCount = profile.streak?.count ?? 0;
   const isTodayStreakEarned =
     streakCount > 0 && profile.streak?.lastActiveDate === getLocalStudyDateKey();
@@ -254,11 +229,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </h2>
             </div>
             <p className="text-[11px] sm:text-xs font-semibold text-[var(--accent-primary)] mt-0.5 line-clamp-2 sm:truncate leading-snug">
-              📜 16:9 Certificate · 🏆{' '}
-              {currentUserRankEntry
-                ? `Your Rank #${currentUserRankEntry.rank}`
-                : 'Your Live Rank'}{' '}
-              · ✨ Master AI Studio · ⚡ Flashcards &amp; 10-MCQ · ▶ YouTube
+              📜 16:9 Certificate · ✨ Master AI Studio · ▶ YouTube
             </p>
           </div>
 
@@ -274,32 +245,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         {showExtrasShelf && (
           <div className="px-3.5 sm:px-5 pb-3.5 pt-2.5 border-t border-cyan-500/25 space-y-2.5 animate-in fade-in">
-            {/* Compact 1-Row (4-Col Desktop / 2-Col Tablet) Unique Vault Tools */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {/* 1. 10-Question Live MCQ & Flashcards */}
-              <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 p-3 flex flex-col justify-between gap-2.5 transition-colors">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-400 flex items-center justify-center shrink-0">
-                    <CheckSquare className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
-                      10-MCQ &amp; Flashcards
-                    </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      Quizzes &amp; formula deck
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('practice')}
-                  className="w-full py-1.5 px-3 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <span>Start Quiz</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
+            {/* Compact 2-Col Vault Tools (Master AI Studio + 16:9 Certificate) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 
               {/* 2. Goalbeam Master AI Studio */}
               {(() => {
@@ -383,61 +330,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 )}
               </div>
 
-              {/* 4. Live Syllabus Leaderboard */}
-              {(() => {
-                const leaderboardCard = (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => onNavigate('leaderboard')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onNavigate('leaderboard');
-                      }
-                    }}
-                    className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-emerald-400/70 p-3 flex flex-col justify-between gap-2.5 cursor-pointer transition-colors h-full"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-400 flex items-center justify-center shrink-0">
-                        <Trophy className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
-                          Live Leaderboard
-                        </div>
-                        <p className="text-[11px] text-[var(--text-secondary)] truncate tabular-nums">
-                          {currentUserRankEntry
-                            ? `Rank #${currentUserRankEntry.rank} of ${liveUsers.length} · ${currentUserRankEntry.overallPercentExact}%`
-                            : `${liveUsers.length} live ranked scholars`}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onNavigate('leaderboard');
-                      }}
-                      className="w-full py-1.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
-                    >
-                      <span>View Ranks</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-
-                return isGuestLocked ? (
-                  <LockedFeatureOverlay
-                    featureLabel="Live Leaderboard"
-                    onCompleteProfile={() => onNavigate('onboarding')}
-                  >
-                    {leaderboardCard}
-                  </LockedFeatureOverlay>
-                ) : (
-                  leaderboardCard
-                );
-              })()}
             </div>
 
             {/* YouTube Channel Subscription Link */}
@@ -569,31 +461,58 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 data-brand-logo-target="hero"
                 className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950"
               >
-                <Logo size="hero" borderless={true} className="w-full h-full rounded-full" />
+                <Logo size="hero" eager borderless={true} className="w-full h-full rounded-full" />
               </div>
             </button>
 
             <div className="entrance-reveal-node entrance-delay-2 min-w-0 flex-1">
               <div className="space-y-2">
                 {isGuestLocked ? (
-                  <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
-                    <span className="shrink-0 select-none">👋</span>
-                    <span className="shrink-0">Welcome back,</span>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('onboarding')}
-                      className="text-left text-[var(--status-amber)] hover:text-[var(--accent-primary)] underline font-black cursor-pointer transition-colors"
-                      title="Click on me to unlock for free"
-                    >
-                      Click on me to unlock for free
-                    </button>
-                  </p>
+                  <div className="space-y-1.5">
+                    <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
+                      <span className="shrink-0 select-none">👋</span>
+                      <span className="shrink-0">Welcome back,</span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('onboarding')}
+                        className="text-left text-[var(--status-amber)] hover:text-[var(--accent-primary)] underline font-black cursor-pointer transition-colors"
+                        title="Click on me to unlock for free"
+                      >
+                        Click on me to unlock for free
+                      </button>
+                    </p>
+                    {onOpenSignIn && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={onOpenSignIn}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold cursor-pointer transition-colors"
+                        >
+                          <Cloud className="w-3.5 h-3.5 shrink-0" />
+                          <span>Already synced? Sign In with Username &amp; Password</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ) : (
-                  <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
-                    <span className="text-lg sm:text-2xl select-none">👋</span>
-                    <span>Welcome back, </span>
-                    <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
-                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                      <span className="text-lg sm:text-2xl select-none">👋</span>
+                      <span>Welcome back, </span>
+                      <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
+                    </p>
+                    {profile.username && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('settings')}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold hover:bg-emerald-500/25 cursor-pointer transition-colors"
+                        title="Cross-device cloud sync active — manage in Profile & Settings"
+                      >
+                        <Cloud className="w-3 h-3 shrink-0" />
+                        <span>@{profile.username}</span>
+                      </button>
+                    )}
+                  </div>
                 )}
                 <LiveTypingShowcase />
               </div>
@@ -632,6 +551,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Day Streak
               </span>
             </div>
+
+            {(() => {
+              const latestMock = (profile.mockPaperAttempts || [])[0];
+              const subSummary = latestMock
+                ? `${latestMock.scoreOutOf80}/80`
+                : '80M Mock';
+              return (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenBoardMastery ? onOpenBoardMastery() : onNavigate('practice')
+                  }
+                  className="btn-3d-emerald-move dash-btn-mastery w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  title="Open 95+ Board Exam Hub: Sample Paper /80 Score Tracker & 3-Hr Mocks"
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <Target className="w-4 h-4 shrink-0" />
+                    <span className="truncate">95+ Exam Hub</span>
+                  </span>
+                  <span className="dash-mastery-meta px-1.5 py-0.5 rounded-md border text-[10px] font-mono tabular-nums font-black shrink-0 flex items-center gap-1">
+                    <span>{subSummary}</span>
+                    <ArrowRight className="w-3 h-3 shrink-0" />
+                  </span>
+                </button>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -720,7 +665,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         const targetsPanel = (
           <div
             data-scroll="bottom"
-            className="entrance-reveal-node entrance-delay-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
+            className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5 [text-wrap:balance]">
@@ -822,15 +767,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         );
 
-        return isGuestLocked ? (
-          <LockedFeatureOverlay
-            featureLabel="Personalized Syllabus Targets"
-            onCompleteProfile={() => onNavigate('onboarding')}
-          >
-            {targetsPanel}
-          </LockedFeatureOverlay>
-        ) : (
-          targetsPanel
+        return (
+          <div className="entrance-reveal-node entrance-delay-4">
+            {isGuestLocked ? (
+              <LockedFeatureOverlay
+                featureLabel="Personalized Syllabus Targets"
+                onCompleteProfile={() => onNavigate('onboarding')}
+              >
+                {targetsPanel}
+              </LockedFeatureOverlay>
+            ) : (
+              targetsPanel
+            )}
+          </div>
         );
       })()}
 

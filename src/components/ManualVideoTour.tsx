@@ -173,22 +173,22 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
     interactionIndex: 4,
   },
   {
-    id: 'tab_leaderboard_insights',
-    title: '07. Real Leaderboard, Insights & SEO',
-    shortTitle: 'Real Ranks',
+    id: 'tab_mastery_insights',
+    title: '07. 95+ Mastery Hub, Insights & Cross-Device Sync',
+    shortTitle: '95+ Mastery & Sync',
     timestamp: '01:52',
     durationSeconds: 18,
-    icon: '🏆',
-    headline: '100% Real SSE Leaderboard, Insights & Offline PWA',
+    icon: '🎯',
+    headline: '95+ Board Mastery Hub, Multi-Line Analytics & Cloud Account Sync',
     stepCallouts: [
-      'Authentic Live Student Rankings (Zero Bots)',
-      'Multi-Line Analytics & Lag Alerts',
-      'Dynamic Origin SEO & Offline PWA',
+      '80-Mark Mock Simulator & Score Tracker',
+      'Insights Improvement Topics & Analytics',
+      'Username/Password Cross-Device Progress Sync',
     ],
     spokenScriptHinglish:
-      'Live Leaderboard par real Class 10 students ka genuine syllabus completion rank dikhta hai, aur Analytics graph batata hai kaunse subject me speed badhani hai. Poori website offline PWA aur dynamic SEO ke saath aati hai.',
+      '95+ Board Mastery Hub aapko 80-mark Mock Paper simulator aur Score Tracker deta hai, Insights har subject ke exact improvement topics dikhata hai, aur aap username-password se kisi bhi device par apna syllabus sync kar sakte hain!',
     spokenScriptEnglish:
-      'Compete on the 100% real SSE-synced Leaderboard ranked purely by genuine syllabus mastery, inspect subject analytics curves, and keep studying offline with full PWA support.',
+      'Track your 80-mark mock scores in the 95+ Mastery Hub, check subject-wise improvement topics inside Insights, and sync your entire syllabus across devices anytime.',
     interactionIndex: 4,
   },
   {
@@ -201,13 +201,13 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
     headline: 'Separated Settings & Why ONLY GOALBEAM Is Best For Class 10',
     stepCallouts: [
       'Zero Nested Dropdowns · 25 Languages · 5 Themes',
-      '100% Free · No Login Wall · Dual PDF Mirrors',
+      '100% Free · Optional Cloud Sync · Dual PDF Mirrors',
       'Why Only GOALBEAM Beats Every Other App',
     ],
     spokenScriptHinglish:
-      'Settings me ab har option alag aur clean hai — 25 textbook languages, fonts aur 5 themes. Aur isiliye sirf GOALBEAM best hai kyunki bina login wall ya fees ke yeh akela app Priority Zones, Dual NCERT Mirrors, 54 subjects, 10-MCQ sprints, AI tools, 3D garden aur real leaderboard sab ek saath deta hai!',
+      'Settings me ab har option alag aur clean hai — 25 textbook languages, fonts aur 5 themes. Aur isiliye sirf GOALBEAM best hai kyunki bina fees ke yeh akela app Priority Zones, Dual NCERT Mirrors, 54 subjects, 10-MCQ sprints, AI tools, 3D garden aur cross-device sync sab ek saath deta hai!',
     spokenScriptEnglish:
-      'All Profile settings are cleanly separated across 25 languages, fonts, and 5 themes with zero nested menus. GOALBEAM stands #1 by combining Priority Zones, NCERT+ePathshala/DIKSHA mirrors, 54 CBSE subjects, quizzes, AI tools, fast 3D Focus Garden, and real rankings completely free.',
+      'All Profile settings are cleanly separated across 25 languages, fonts, and 5 themes with zero nested menus. GOALBEAM stands #1 by combining Priority Zones, NCERT+ePathshala/DIKSHA mirrors, 54 CBSE subjects, quizzes, AI tools, fast 3D Focus Garden, and cross-device sync completely free.',
     interactionIndex: 5,
   },
 ];
@@ -327,9 +327,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
         replyEnglish: 'Clear pacing! Automatic daily milestones aligned straight to your board date-sheet.',
       },
       {
-        label: 'Real Live Leaderboard',
-        replyHinglish: 'Real competition! Genuine students ke real syllabus percentage dekhkar daily boost milta hai.',
-        replyEnglish: '100% real peers! Live syllabus percentages motivate consistent daily finishing.',
+        label: '95+ Mastery Hub & Sync',
+        replyHinglish: 'Smart revision! Mistake Notebook, 80-mark mocks aur cross-device sync aapke har mark ko safe rakhte hain.',
+        replyEnglish: 'Smart mastery! Your Mistake Notebook, 80-mark mocks, and cross-device sync keep every mark safe.',
       },
     ],
   },
@@ -874,7 +874,7 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                 </div>
               )}
 
-              {/* SCENE 6: REAL SSE LEADERBOARD + ANALYTICS + SEO */}
+              {/* SCENE 6: 95+ MASTERY HUB + ANALYTICS + SYNC */}
               {currentChapterIndex === 6 && (
                 <div className="space-y-2.5 animate-in fade-in duration-300">
                   <div
@@ -884,15 +884,15 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-amber-300 flex items-center gap-1.5">
-                        <Trophy className="w-4 h-4" />
-                        <span>100% Real Live Leaderboard (SSE Sync)</span>
+                        <Sparkles className="w-4 h-4" />
+                        <span>95+ Board Mastery &amp; Cross-Device Sync</span>
                       </span>
-                      <span className="text-[11px] text-emerald-400 font-bold">Zero Bots ✓</span>
+                      <span className="text-[11px] text-emerald-400 font-bold">Auto Saved ✓</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-mono">
                       <div className="p-1.5 rounded bg-slate-900 text-white">Overall %</div>
-                      <div className="p-1.5 rounded bg-slate-900 text-cyan-300">Subject Avg</div>
-                      <div className="p-1.5 rounded bg-slate-900 text-emerald-300">Live Rank</div>
+                      <div className="p-1.5 rounded bg-slate-900 text-cyan-300">80M Mocks</div>
+                      <div className="p-1.5 rounded bg-slate-900 text-emerald-300">Cloud Sync</div>
                     </div>
                   </div>
                   <div

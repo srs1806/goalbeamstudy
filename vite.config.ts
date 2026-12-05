@@ -94,6 +94,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cacheId: 'goalbeam-sw-v4',
           importScripts: [`${swPrefix}sw-notifications.js`],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,webmanifest,json}'],
           globIgnores: [
@@ -122,6 +123,10 @@ export default defineConfig(() => {
           navigateFallback: `${swPrefix}index.html`,
           navigateFallbackDenylist: [/\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/api\/guide\/tts/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /\/assets\/scripts\/.*\.js$/i,
               handler: 'CacheFirst',

@@ -20,7 +20,6 @@ let plannerPromise: Promise<typeof import('../components/PlannerView')> | null =
 let insightsPromise: Promise<typeof import('../components/InsightsView')> | null = null;
 let resourcesPromise: Promise<typeof import('../components/ResourcesView')> | null = null;
 let focusPromise: Promise<typeof import('../components/FocusTimerView')> | null = null;
-let leaderboardPromise: Promise<typeof import('../components/LeaderboardView')> | null = null;
 let settingsPromise: Promise<typeof import('../components/SettingsView')> | null = null;
 let auraAIPromise: Promise<typeof import('../components/AuraAIStudio')> | null = null;
 
@@ -64,12 +63,6 @@ export const loadFocusTimerView = () =>
   focusPromise ??
   loadWithRetry(() => import('../components/FocusTimerView'), (p) => {
     focusPromise = p;
-  });
-
-export const loadLeaderboardView = () =>
-  leaderboardPromise ??
-  loadWithRetry(() => import('../components/LeaderboardView'), (p) => {
-    leaderboardPromise = p;
   });
 
 export const loadSettingsView = () =>

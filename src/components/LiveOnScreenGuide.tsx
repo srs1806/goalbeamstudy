@@ -204,27 +204,27 @@ export const LIVE_GUIDE_STEPS: LiveGuideStep[] = [
     penKind: 'bracket',
     flowMode: 'explain-first',
     spokenPreExplanation:
-      'Look at what opens inside Extras and Community. Here you get short ten question quizzes and study cards for quick practice. You also get Master Smart Studio to ask tough doubts, your shareable certificate, live student ranks, and our Trendz of Shahid YouTube channel.',
+      'Look at what opens inside Extras and Community. Here you get Master Smart Studio to ask tough doubts, your shareable sixteen by nine academic certificate, and our Trendz of Shahid YouTube channel. Plus you can launch Quizzes and Flashcards right from Resources and Chapters.',
     question: 'If you have only 10 free minutes tonight, what helps you remember formulas fast?',
     spokenQuestion:
       'If you only have ten free minutes tonight, what here helps you remember formulas fast?',
     spokenAfterCorrect:
-      'Exactly. Five minutes with flashcards and short quizzes helps your brain remember fast. Next, let us look at your three daily cards.',
+      'Exactly. Five minutes with flashcards, short quizzes, and Master AI Studio helps your brain remember fast. Next, let us look at your three daily cards.',
     options: [
-      { id: 'a', label: 'Short 10-MCQ Quizzes, Flashcards & YouTube', isCorrect: true },
+      { id: 'a', label: 'Master AI Studio, Flashcards & 10-MCQ Quizzes', isCorrect: true },
       {
         id: 'b',
         label: 'Closing the app and hoping you remember',
         isCorrect: false,
         wrongSpokenCompliment:
-          'Good try, though that is wrong. Short quizzes and flashcards help your brain keep formulas fresh in just minutes.',
+          'Good try, though that is wrong. Short quizzes and flashcards in Resources help your brain keep formulas fresh in just minutes.',
       },
       {
         id: 'c',
         label: 'Rewriting only your notebook cover page',
         isCorrect: false,
         wrongSpokenCompliment:
-          'Nice try, but that is wrong. Instead, open Flashcards, Quizzes, or Smart Studio right inside this box.',
+          'Nice try, but that is wrong. Instead, open Master AI Studio right inside this box or jump to Quizzes in Resources.',
       },
     ],
   },
@@ -445,18 +445,25 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           const res = await fetch('/api/guide/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: clean }),
+            body: JSON.stringify({ text: clean, lang: 'en' }),
           });
           if (!res.ok) return null;
-          const data = await res.json();
-          if (!data?.success || !data?.audioBase64) return null;
 
-          const binary = atob(data.audioBase64);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i += 1) {
-            bytes[i] = binary.charCodeAt(i);
+          const contentType = res.headers.get('content-type') || '';
+          let blob: Blob;
+          if (contentType.includes('audio/')) {
+            blob = await res.blob();
+          } else {
+            const data = await res.json();
+            if (!data?.success || !data?.audioBase64) return null;
+            const binary = atob(data.audioBase64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1) {
+              bytes[i] = binary.charCodeAt(i);
+            }
+            blob = new Blob([bytes], { type: data.mimeType || 'audio/wav' });
           }
-          const blob = new Blob([bytes], { type: data.mimeType || 'audio/wav' });
+          if (!blob || blob.size === 0) return null;
           const objectUrl = URL.createObjectURL(blob);
           ttsCacheRef.current.set(clean, objectUrl);
           return objectUrl;

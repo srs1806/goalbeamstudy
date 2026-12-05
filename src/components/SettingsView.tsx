@@ -40,7 +40,23 @@ import {
   RotateCcw,
   Users,
   Calendar,
+  Cloud,
+  KeyRound,
+  LogIn,
+  LogOut,
+  RefreshCw,
+  Loader2,
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
+import {
+  getInMemoryAuthToken,
+  getInMemoryAuthUsername,
+  registerAccount,
+  loginAccount,
+  saveAccountProfile,
+  fetchAccountProfile,
+} from '../utils/accountSync';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
 import {
   getLocalizedSubjectName,
@@ -84,6 +100,12 @@ interface SettingsViewProps {
   isIncompleteProfile?: boolean;
   onCompleteProfile?: () => void;
   trackerState?: TrackerState;
+  onCloudAccountConnected?: (
+    profile: Profile,
+    authInfo?: { token: string; username: string }
+  ) => void;
+  onCloudAccountLogout?: () => Promise<void> | void;
+  cloudAuthSessionTick?: number;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -103,6 +125,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateProfile,
   isIncompleteProfile = false,
   onCompleteProfile,
+  onCloudAccountConnected,
+  onCloudAccountLogout,
+  cloudAuthSessionTick = 0,
 }) => {
   const isGuestLocked = isIncompleteProfile || !profile?.id || profile.id === 'guest-preview';
   const [showProfileResetConfirm, setShowProfileResetConfirm] = useState(false);
@@ -131,8 +156,111 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Separated single-level section drawer state (no combined/nested dropdowns)
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState<
-    'goals' | 'alerts' | 'subjects' | 'references' | 'medium' | 'font' | null
+    'cloud' | 'goals' | 'alerts' | 'subjects' | 'references' | 'medium' | 'font' | null
   >(null);
+
+  // ========================================================
+  // 0. Cross-Device Username & Password Cloud Sync State
+  // ========================================================
+  const [cloudMode, setCloudMode] = useState<'register' | 'login'>(() =>
+    profile.username ? 'login' : 'register'
+  );
+  const [cloudUsername, setCloudUsername] = useState<string>(profile.username || '');
+  const [cloudPassword, setCloudPassword] = useState<string>('');
+  const [cloudBusy, setCloudBusy] = useState<boolean>(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+
+  const activeCloudToken = getInMemoryAuthToken();
+  const activeCloudUsername = getInMemoryAuthUsername() || profile.username || '';
+  const isCloudSessionActive = Boolean(activeCloudToken);
+
+  useEffect(() => {
+    if (profile.username && !cloudUsername) {
+      setCloudUsername(profile.username);
+      setCloudMode('login');
+    }
+  }, [profile.username, cloudAuthSessionTick]);
+
+  const handleCloudAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isGuestLocked || cloudBusy) return;
+    setCloudError(null);
+    setCloudBusy(true);
+
+    try {
+      const res =
+        cloudMode === 'register'
+          ? await registerAccount(cloudUsername, cloudPassword, profile)
+          : await loginAccount(cloudUsername, cloudPassword);
+
+      if (!res.ok || !res.profile || !res.token || !res.username) {
+        setCloudError(res.error || 'Authentication failed. Please check credentials.');
+        return;
+      }
+
+      setCloudPassword('');
+      onCloudAccountConnected?.(res.profile, {
+        token: res.token,
+        username: res.username,
+      });
+      showToast(
+        cloudMode === 'register'
+          ? `Cloud sync enabled for @${res.username} ✓`
+          : `Signed in & synced @${res.username} ✓`
+      );
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleManualCloudPush = async () => {
+    if (!activeCloudToken || cloudBusy) return;
+    setCloudError(null);
+    setCloudBusy(true);
+    try {
+      const res = await saveAccountProfile(profile, activeCloudToken);
+      if (!res.ok) {
+        setCloudError(res.error || 'Could not push progress to cloud.');
+        return;
+      }
+      if (onUpdateProfile) {
+        onUpdateProfile({
+          ...profile,
+          username: activeCloudUsername || profile.username,
+          lastCloudSyncedAt: res.lastSyncedAt || new Date().toISOString(),
+        });
+      }
+      showToast('Progress saved to your cloud account ✓');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleManualCloudPull = async () => {
+    if (!activeCloudToken || cloudBusy) return;
+    setCloudError(null);
+    setCloudBusy(true);
+    try {
+      const res = await fetchAccountProfile(activeCloudToken);
+      if (!res.ok || !res.profile) {
+        setCloudError(res.error || 'Could not restore progress from cloud.');
+        return;
+      }
+      onCloudAccountConnected?.(res.profile, {
+        token: activeCloudToken,
+        username: res.username || activeCloudUsername,
+      });
+      showToast(`Restored latest progress for @${res.username || activeCloudUsername} ✓`);
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    setCloudError(null);
+    await onCloudAccountLogout?.();
+    showToast('Signed out from cloud session (local progress kept safely)');
+  };
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -878,6 +1006,216 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               goalsPanel
             );
           })()}
+        </div>
+
+        {/* SECTION 1B: Cross-Device Cloud Account & Sync (Username + Password) */}
+        <div
+          className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
+            openSection === 'cloud'
+              ? 'border-emerald-400/80 ring-1 ring-emerald-400/25'
+              : 'border-[var(--border-color)] hover:border-emerald-400/50'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (isGuestLocked) {
+                triggerCompleteProfile();
+                return;
+              }
+              setOpenSection((prev) => (prev === 'cloud' ? null : 'cloud'));
+            }}
+            aria-expanded={openSection === 'cloud'}
+            className="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                <Cloud className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
+                  Cross-Device Account &amp; Progress Sync
+                </span>
+                <span className="text-[11px] text-[var(--text-secondary)] block truncate">
+                  {isCloudSessionActive
+                    ? `Connected as @${activeCloudUsername} · Auto-sync active`
+                    : profile.username
+                    ? `Saved account @${profile.username} · Enter password to resume sync`
+                    : 'Save with username & password to access your syllabus on any device'}
+                </span>
+              </div>
+            </div>
+            <span className="text-emerald-400 shrink-0">
+              {openSection === 'cloud' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </span>
+          </button>
+
+          {openSection === 'cloud' && (
+            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-color)] space-y-3 animate-in fade-in">
+              {isCloudSessionActive ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[var(--text-primary)] truncate">
+                          Signed in as @{activeCloudUsername}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)]">
+                          {profile.lastCloudSyncedAt
+                            ? `Last synced ${new Date(profile.lastCloudSyncedAt).toLocaleString()}`
+                            : 'Changes sync automatically to your account'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {cloudError && (
+                    <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{cloudError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={handleManualCloudPush}
+                      className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {cloudBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>Sync Now</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={handleManualCloudPull}
+                      className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Cloud className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <span>Restore Latest from Cloud</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={handleCloudSignOut}
+                      className="ml-auto px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5 shrink-0" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleCloudAuthSubmit} className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCloudMode('register');
+                        setCloudError(null);
+                      }}
+                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                        cloudMode === 'register'
+                          ? 'bg-emerald-500 text-slate-950 font-black'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Create Cloud Account
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCloudMode('login');
+                        setCloudError(null);
+                      }}
+                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                        cloudMode === 'login'
+                          ? 'bg-cyan-500 text-slate-950 font-black'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Sign In &amp; Restore
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                    {cloudMode === 'register'
+                      ? 'Save your current syllabus checkmarks, notes, streak, and quiz scores to a username & password so you can open them on any phone or computer.'
+                      : 'Sign in with an existing username & password to restore your saved syllabus progress onto this device.'}
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
+                        Username (3–32 chars: letters, numbers, _, ., -)
+                      </label>
+                      <input
+                        type="text"
+                        value={cloudUsername}
+                        onChange={(e) => setCloudUsername(e.target.value)}
+                        placeholder="e.g. aarav_10cbse"
+                        autoComplete="username"
+                        className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
+                        Password (min 4 chars)
+                      </label>
+                      <input
+                        type="password"
+                        value={cloudPassword}
+                        onChange={(e) => setCloudPassword(e.target.value)}
+                        placeholder="Enter password..."
+                        autoComplete={cloudMode === 'register' ? 'new-password' : 'current-password'}
+                        className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {cloudError && (
+                    <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{cloudError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={cloudBusy}
+                      className={`py-2 px-4 rounded-lg font-black text-xs flex items-center gap-1.5 cursor-pointer transition-opacity shadow-sm whitespace-nowrap disabled:opacity-60 ${
+                        cloudMode === 'register'
+                          ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                          : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                      }`}
+                    >
+                      {cloudBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : cloudMode === 'register' ? (
+                        <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <LogIn className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {cloudMode === 'register'
+                          ? 'Save & Enable Sync'
+                          : 'Sign In & Restore Progress'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
         </div>
 
         {/* SECTION 2: Study Notifications & Sound Chime */}

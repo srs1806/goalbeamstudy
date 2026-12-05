@@ -27,7 +27,12 @@ import {
   Globe,
   ChevronDown,
   Plus,
-  Bookmark
+  Bookmark,
+  Cloud,
+  KeyRound,
+  LogIn,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { ManualVideoTour } from './ManualVideoTour';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
@@ -38,11 +43,21 @@ import {
 } from '../utils/chapterTranslations';
 import { InfoTooltip } from './InfoTooltip';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
+import {
+  loginAccount,
+  connectOrCheckAccountStep1,
+  connectOrCreateAccount,
+} from '../utils/accountSync';
 
 interface OnboardingProps {
   onComplete: (profile: Profile) => void;
   onSkipToExplore?: () => void;
   onStartGuide?: (profile?: Profile) => void;
+  onRestoreCloudProfile?: (
+    profile: Profile,
+    authInfo?: { token: string; username: string }
+  ) => void;
+  initialSignInMode?: boolean;
   existingProfile?: Profile | null;
   preserveProgress?: boolean;
   currentLanguage?: LanguageMode;
@@ -86,6 +101,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   onComplete, 
   onSkipToExplore,
   onStartGuide,
+  onRestoreCloudProfile,
+  initialSignInMode = false,
   existingProfile,
   preserveProgress = false,
   currentLanguage = 'en',
@@ -101,6 +118,28 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   // 7. 'videotour' (Interactive Video Guide)
   const [phase, setPhase] = useState<'details' | 'date' | 'subjects' | 'syllabus' | 'stages' | 'finished' | 'videotour'>('details');
   const [syllabusSubjectIndex, setSyllabusSubjectIndex] = useState<number>(0);
+
+  // Returning-user Cross-Device Sign-In & Restore State (Step 1)
+  const [showSignInRestore, setShowSignInRestore] = useState<boolean>(Boolean(initialSignInMode));
+  const [restoreUsername, setRestoreUsername] = useState<string>('');
+  const [restorePassword, setRestorePassword] = useState<string>('');
+  const [restoreBusy, setRestoreBusy] = useState<boolean>(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+
+  // Cross-Device Account Creation / Check State (Step 1 + Step 6)
+  const [enableFinishSync, setEnableFinishSync] = useState<boolean>(false);
+  const [finishSyncUsername, setFinishSyncUsername] = useState<string>(existingProfile?.username || '');
+  const [finishSyncPassword, setFinishSyncPassword] = useState<string>('');
+  const [finishSyncBusy, setFinishSyncBusy] = useState<boolean>(false);
+  const [finishSyncError, setFinishSyncError] = useState<string | null>(null);
+  const [step1SyncBusy, setStep1SyncBusy] = useState<boolean>(false);
+  const [step1SyncError, setStep1SyncError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (initialSignInMode) {
+      setShowSignInRestore(true);
+    }
+  }, [initialSignInMode]);
 
   // Form State (Strictly CBSE Class 10)
   const [studentName, setStudentName] = useState(existingProfile?.name || '');
@@ -420,10 +459,99 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       }
     });
 
+    if (enableFinishSync || finishSyncUsername.trim().length > 0 || finishSyncPassword.length > 0) {
+      setFinishSyncBusy(true);
+      setFinishSyncError(null);
+      try {
+        const regRes = await connectOrCreateAccount(finishSyncUsername, finishSyncPassword, profile);
+        if (!regRes.ok || !regRes.profile) {
+          setFinishSyncError(regRes.error || 'Could not create sync account.');
+          return;
+        }
+        if (regRes.action === 'restored' && onRestoreCloudProfile && regRes.token && regRes.username) {
+          onRestoreCloudProfile(regRes.profile, {
+            token: regRes.token,
+            username: regRes.username,
+          });
+          return;
+        }
+        profile.username = regRes.username;
+        profile.lastCloudSyncedAt = regRes.lastSyncedAt || new Date().toISOString();
+      } finally {
+        setFinishSyncBusy(false);
+      }
+    }
+
     // Automatically dispatch today's target to mobile & desktop notification tray
     sendMorningStudyReminder(profile, currentLanguage).catch(() => {});
 
     onComplete(profile);
+  };
+
+  const handleStep1Next = async () => {
+    const u = finishSyncUsername.trim();
+    const p = finishSyncPassword;
+
+    if (!u && !p) {
+      setStep1SyncError(null);
+      setPhase('date');
+      return;
+    }
+
+    if (!u || !p) {
+      setStep1SyncError('Enter both Username and Password to sync across devices, or leave both blank.');
+      return;
+    }
+
+    setStep1SyncBusy(true);
+    setStep1SyncError(null);
+    try {
+      const res = await connectOrCheckAccountStep1(u, p);
+      if (!res.ok) {
+        setStep1SyncError(res.error || 'Could not verify username and password.');
+        return;
+      }
+      if (res.action === 'restored' && res.profile && res.token && res.username) {
+        if (onRestoreCloudProfile) {
+          onRestoreCloudProfile(res.profile, {
+            token: res.token,
+            username: res.username,
+          });
+        } else {
+          onComplete(res.profile);
+        }
+        return;
+      }
+      setEnableFinishSync(true);
+      setPhase('date');
+    } finally {
+      setStep1SyncBusy(false);
+    }
+  };
+
+  const handleSignInRestoreSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (restoreBusy) return;
+    setRestoreError(null);
+    setRestoreBusy(true);
+    try {
+      const res = await loginAccount(restoreUsername, restorePassword);
+      if (!res.ok || !res.profile || !res.token || !res.username) {
+        setRestoreError(res.error || 'Invalid username or password.');
+        return;
+      }
+      setRestorePassword('');
+      if (onRestoreCloudProfile) {
+        onRestoreCloudProfile(res.profile, {
+          token: res.token,
+          username: res.username,
+        });
+      } else {
+        onComplete(res.profile);
+      }
+    } finally {
+      setRestoreBusy(false);
+    }
   };
 
   const totalSelectedChapters = Object.values(syllabusSelection).reduce(
@@ -527,28 +655,168 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         {/* STEP 1: Student Details (Scrollable safely on tiny/keyboard mobile viewports) */}
         {phase === 'details' && (
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 sm:gap-3 sm:overflow-hidden animate-in fade-in zoom-in-95">
+            {showSignInRestore ? (
+              <form
+                onSubmit={handleSignInRestoreSubmit}
+                className="flex-1 min-h-0 flex flex-col justify-between gap-3 sm:overflow-y-auto"
+              >
+                <div className="space-y-3">
+                  <div className="border-b border-[var(--border-color)] pb-2 flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+                        <Cloud className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
+                        <span>Sign In &amp; Restore Progress</span>
+                      </h2>
+                      <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5">
+                        Enter your synced username &amp; password to load all syllabus marks, notes, and streaks onto this device.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/35">
+                    <div>
+                      <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
+                        Username
+                      </label>
+                      <input
+                        type="text"
+                        value={restoreUsername}
+                        onChange={(e) => setRestoreUsername(e.target.value)}
+                        placeholder="e.g. aarav_10cbse"
+                        autoComplete="username"
+                        className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
+                        Password
+                      </label>
+                      <input
+                        type="password"
+                        value={restorePassword}
+                        onChange={(e) => setRestorePassword(e.target.value)}
+                        placeholder="Enter your password"
+                        autoComplete="current-password"
+                        className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
+                      />
+                    </div>
+
+                    {restoreError && (
+                      <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{restoreError}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="shrink-0 flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSignInRestore(false);
+                      setRestoreError(null);
+                    }}
+                    className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer shrink-0"
+                  >
+                    Back to New Setup
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={restoreBusy}
+                    className="flex-1 py-2.5 sm:py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
+                  >
+                    {restoreBusy ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <LogIn className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>Sign In &amp; Restore Dashboard</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
             <div className="flex-1 min-h-0 flex flex-col justify-evenly sm:justify-start gap-2.5 sm:gap-3.5 sm:overflow-y-auto">
-              <div className="border-b border-[var(--border-color)] pb-2 shrink-0">
-                <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Award className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent-primary)] shrink-0" />
-                  <span>Step 1: CBSE Class 10 Scholar Details</span>
-                </h2>
-                <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5">
-                  Personalize your CBSE Class 10 board preparation targets.
-                </p>
+              <div className="border-b border-[var(--border-color)] pb-2 shrink-0 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Award className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent-primary)] shrink-0" />
+                    <span>Step 1: CBSE Class 10 Scholar Details</span>
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5">
+                    Personalize your CBSE Class 10 board preparation targets.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRestoreError(null);
+                    setShowSignInRestore(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer transition-colors shrink-0"
+                >
+                  <Cloud className="w-3.5 h-3.5 shrink-0" />
+                  <span>Sign In &amp; Restore</span>
+                </button>
               </div>
 
-              <div className="shrink-0">
-                <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                  Student Name
-                </label>
-                <input
-                  type="text"
-                  value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="Enter your name (e.g. Aarav Sharma)"
-                  className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-[var(--accent-primary)] focus:outline-none"
-                />
+              <div className="shrink-0 space-y-2">
+                <div>
+                  <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
+                    Student Name
+                  </label>
+                  <input
+                    type="text"
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Enter your name (e.g. Aarav Sharma)"
+                    className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/30 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                      <span>Username &amp; Password (Cross-Device Sync)</span>
+                    </label>
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      Opens your saved data on any device
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={finishSyncUsername}
+                      onChange={(e) => {
+                        setFinishSyncUsername(e.target.value);
+                        if (step1SyncError) setStep1SyncError(null);
+                      }}
+                      placeholder="Username (e.g. aarav_10)"
+                      autoComplete="username"
+                      className="w-full px-3 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
+                    />
+                    <input
+                      type="password"
+                      value={finishSyncPassword}
+                      onChange={(e) => {
+                        setFinishSyncPassword(e.target.value);
+                        if (step1SyncError) setStep1SyncError(null);
+                      }}
+                      placeholder="Password (min 4 chars)"
+                      autoComplete="new-password"
+                      className="w-full px-3 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
+                    />
+                  </div>
+                  {step1SyncError && (
+                    <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{step1SyncError}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:gap-3 shrink-0">
@@ -672,13 +940,22 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 </button>
               )}
               <button
-                onClick={() => setPhase('date')}
-                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
+                type="button"
+                disabled={step1SyncBusy}
+                onClick={handleStep1Next}
+                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
               >
-                <span>Next: Target Exam Date</span>
+                {step1SyncBusy ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : null}
+                <span>
+                  {step1SyncBusy ? 'Checking Account...' : 'Next: Target Exam Date'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1892,6 +2169,57 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               })}
             </div>
 
+            {/* Optional Cross-Device Username & Password Sync */}
+            {!preserveProgress && (
+              <div className="shrink-0 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-2.5 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEnableFinishSync((v) => !v);
+                    setFinishSyncError(null);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
+                    <KeyRound className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Save with Username &amp; Password (Sync Across Devices — Optional)</span>
+                  </span>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${enableFinishSync ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
+                    {enableFinishSync ? 'Active' : 'Optional'}
+                  </span>
+                </button>
+
+                {enableFinishSync && (
+                  <div className="space-y-2 pt-1 border-t border-[var(--border-color)]/60">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={finishSyncUsername}
+                        onChange={(e) => setFinishSyncUsername(e.target.value)}
+                        placeholder="Username (e.g. aarav_10)"
+                        autoComplete="username"
+                        className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
+                      />
+                      <input
+                        type="password"
+                        value={finishSyncPassword}
+                        onChange={(e) => setFinishSyncPassword(e.target.value)}
+                        placeholder="Password (min 4 chars)"
+                        autoComplete="new-password"
+                        className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
+                      />
+                    </div>
+                    {finishSyncError && (
+                      <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{finishSyncError}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="shrink-0 flex items-center gap-2 pt-1">
               <button
                 type="button"
@@ -1916,9 +2244,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </button>
               <button
                 type="button"
+                disabled={finishSyncBusy}
                 onClick={handleFinish}
-                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
               >
+                {finishSyncBusy ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : null}
                 <span>Launch Dashboard 🚀</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>

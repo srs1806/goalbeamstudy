@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
             data-brand-logo-target="header"
             className="shrink-0 rounded-full border border-[var(--border-color)] p-0.5 bg-[var(--bg-elevated)]"
           >
-            <Logo size="sm" className="w-7 h-7 sm:w-9 sm:h-9 rounded-full" />
+            <Logo size="sm" eager className="w-7 h-7 sm:w-9 sm:h-9 rounded-full" />
           </div>
           <div className="entrance-reveal-node entrance-delay-1 min-w-0 flex flex-col justify-center">
             <div className="flex items-center gap-1 min-w-0">

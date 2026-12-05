@@ -26,7 +26,7 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Home',
     title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
     description:
-      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & live student leaderboard. Instant access — no login wall.',
+      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 95+ board mastery hub. Instant access with cross-device sync.',
     keywords: 'goalbeam, cbse class 10 course, syllabus tracker, notes pdf, pyq, sample papers, mcq, ncert',
   },
   chapters: {
@@ -92,15 +92,6 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
       'Measure overall CBSE Class 10 course completion percentage, subject-by-subject mastery pace, and daily exam readiness on Goalbeam.',
     keywords: 'syllabus analytics, subject progress, exam readiness, class 10 stats, goalbeam',
   },
-  leaderboard: {
-    path: '/leaderboard',
-    pageName: 'Live Leaderboard of Syllabus',
-    shortName: 'Leaderboard',
-    title: 'Live Class 10 Syllabus Leaderboard — Real Student Ranks | Goalbeam',
-    description:
-      'See 100% real live rankings of Class 10 students across Goalbeam ranked by overall syllabus completed percentage and all-subject average.',
-    keywords: 'syllabus leaderboard, real student ranks, class 10 leaderboard, goalbeam',
-  },
   settings: {
     path: '/settings',
     pageName: 'Edit Profile & Settings',
@@ -116,7 +107,7 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Setup',
     title: 'Personalize Your CBSE Class 10 Course & Target — Goalbeam Setup',
     description:
-      'Select your CBSE Class 10 course subjects, target percentage, and study medium in seconds on Goalbeam to track progress and join the live leaderboard.',
+      'Select your CBSE Class 10 course subjects, target percentage, study medium, and optional username/password sync in seconds on Goalbeam.',
     keywords: 'cbse class 10 setup, select subjects, syllabus setup, goalbeam',
   },
 };
@@ -130,7 +121,6 @@ const KNOWN_APP_SLUGS = new Set([
   'aura-ai-studio',
   'focus-garden',
   'insights',
-  'leaderboard',
   'settings',
   'profile',
   'setup',
