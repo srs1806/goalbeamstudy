@@ -33,6 +33,8 @@ import {
   LogIn,
   Loader2,
   AlertCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { ManualVideoTour } from './ManualVideoTour';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
@@ -134,6 +136,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const [finishSyncError, setFinishSyncError] = useState<string | null>(null);
   const [step1SyncBusy, setStep1SyncBusy] = useState<boolean>(false);
   const [step1SyncError, setStep1SyncError] = useState<string | null>(null);
+  const [showStep1Password, setShowStep1Password] = useState<boolean>(false);
+  const [showRestorePassword, setShowRestorePassword] = useState<boolean>(false);
 
   React.useEffect(() => {
     if (initialSignInMode) {
@@ -415,6 +419,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       Object.assign(profile, {
         id: existingProfile.id,
         createdAt: existingProfile.createdAt,
+        username: existingProfile.username,
+        lastCloudSyncedAt: existingProfile.lastCloudSyncedAt,
         streak: existingProfile.streak,
         xp: existingProfile.xp,
         focusPoints: existingProfile.focusPoints,
@@ -475,6 +481,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
           });
           return;
         }
+        profile.id = regRes.profile.id || profile.id;
         profile.username = regRes.username;
         profile.lastCloudSyncedAt = regRes.lastSyncedAt || new Date().toISOString();
       } finally {
@@ -692,14 +699,24 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
                         Password
                       </label>
-                      <input
-                        type="password"
-                        value={restorePassword}
-                        onChange={(e) => setRestorePassword(e.target.value)}
-                        placeholder="Enter your password"
-                        autoComplete="current-password"
-                        className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
-                      />
+                      <div className="relative">
+                        <input
+                          type={showRestorePassword ? 'text' : 'password'}
+                          value={restorePassword}
+                          onChange={(e) => setRestorePassword(e.target.value)}
+                          placeholder="Enter your password"
+                          autoComplete="current-password"
+                          className="w-full pl-3.5 pr-10 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRestorePassword((v) => !v)}
+                          aria-label={showRestorePassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {showRestorePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
                     </div>
 
                     {restoreError && (
@@ -776,14 +793,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   />
                 </div>
 
-                <div className="p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/30 space-y-1.5">
+                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                       <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                      <span>Username &amp; Password (Cross-Device Sync)</span>
+                      <span>Save Account with Username &amp; Password</span>
                     </label>
-                    <span className="text-[10px] text-[var(--text-muted)]">
-                      Opens your saved data on any device
+                    <span className="text-[10px] font-medium text-[var(--text-secondary)]">
+                      Same credentials open your exact data on any device
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -794,21 +811,31 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                         setFinishSyncUsername(e.target.value);
                         if (step1SyncError) setStep1SyncError(null);
                       }}
-                      placeholder="Username (e.g. aarav_10)"
+                      placeholder="Create username (e.g. aarav_10)"
                       autoComplete="username"
                       className="w-full px-3 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
                     />
-                    <input
-                      type="password"
-                      value={finishSyncPassword}
-                      onChange={(e) => {
-                        setFinishSyncPassword(e.target.value);
-                        if (step1SyncError) setStep1SyncError(null);
-                      }}
-                      placeholder="Password (min 4 chars)"
-                      autoComplete="new-password"
-                      className="w-full px-3 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showStep1Password ? 'text' : 'password'}
+                        value={finishSyncPassword}
+                        onChange={(e) => {
+                          setFinishSyncPassword(e.target.value);
+                          if (step1SyncError) setStep1SyncError(null);
+                        }}
+                        placeholder="Create password (min 4 chars)"
+                        autoComplete="new-password"
+                        className="w-full pl-3 pr-9 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowStep1Password((v) => !v)}
+                        aria-label={showStep1Password ? 'Hide password' : 'Show password'}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        {showStep1Password ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
                   {step1SyncError && (
                     <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">

@@ -857,7 +857,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       {/* 10-MCQ QUIZZES, FLASHCARDS & DIGRAJ SST TESTS BAR (IN RESOURCES)          */}
       {/* ========================================================================= */}
       {onOpenPractice && (
-        <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
+        <div
+          data-guide-target="resources-practice-bar"
+          className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm"
+        >
           <div className="min-w-0">
             <div className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
               <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -913,7 +916,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       {/* ========================================================================= */}
       
       {/* Compact Stepper Navigation */}
-      <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-2.5 sm:p-3 shadow-sm space-y-2">
+      <div
+        data-guide-target="resources-wizard"
+        className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-2.5 sm:p-3 shadow-sm space-y-2"
+      >
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-black uppercase text-cyan-400 tracking-wider">

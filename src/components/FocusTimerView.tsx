@@ -1467,7 +1467,10 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
       )}
 
       {/* COMPACT TOP BAR: Minimal Vertical Space + Permanent Dropdowns */}
-      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-3.5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+      <div
+        data-guide-target="focus-garden-workspace"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-3.5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5"
+      >
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
             <TreeDeciduous className="w-4 h-4" />
@@ -1542,7 +1545,10 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
       )}
 
       {/* UNIFIED COMPACT 3D FOCUS GARDEN DIORAMA: TIMER IN THE BACKGROUND AROUND VIRTUAL LAND */}
-      <div className="keep-dark-surface relative rounded-3xl bg-gradient-to-b from-[#04070e] via-[#0b101c] to-[#04070e] border border-[var(--border-color)] overflow-hidden shadow-2xl min-h-[470px] h-auto sm:h-[470px] flex flex-col justify-between">
+      <div
+        data-guide-target="focus-garden-diorama"
+        className="keep-dark-surface relative rounded-3xl bg-gradient-to-b from-[#04070e] via-[#0b101c] to-[#04070e] border border-[var(--border-color)] overflow-hidden shadow-2xl min-h-[470px] h-auto sm:h-[470px] flex flex-col justify-between"
+      >
         
         {/* BACKGROUND HORIZONTAL CURVED TIMER ARC AROUND VIRTUAL LAND */}
         <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-start pt-12 sm:pt-4 overflow-hidden select-none">

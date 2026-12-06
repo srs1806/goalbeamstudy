@@ -1398,30 +1398,126 @@ TASK:
 
 // ============================================================================
 // 6.6 Gemini AI Voice TTS for Interactive On-Page Website Guide
-// Model: gemini-3.8-flash-lite-tts (v1beta, audio/wav, LRU + coalescing + retry)
+// Model: gemini-3.8-flash-lite-tts (v1beta, audio/wav, Puck Male Voice Only)
+// Layers: Memory LRU + .tts-cache Disk Persistence + Serialized Queue + 429 Cooldown
 // ============================================================================
 type GuideTtsLang = 'hi' | 'hinglish' | 'en';
 
-const GUIDE_TTS_VOICE_MAP: Record<GuideTtsLang, { voiceName: string; style: string }> = {
+const GUIDE_TTS_VOICE_MAP: Record<GuideTtsLang, { voiceName: 'Puck'; style: string }> = {
+  en: {
+    voiceName: 'Puck',
+    style:
+      'Friendly, upbeat, energetic male host enthusiastically guiding a viewer live through an interactive website',
+  },
   hi: {
-    voiceName: 'Kore',
-    style: 'Warm, expressive native Hindi speaker naturally guiding a user live through a website',
+    voiceName: 'Puck',
+    style:
+      'Friendly, high-energy Indian male host speaking crisp, expressive Hindi while enthusiastically guiding a viewer live through an interactive website',
   },
   hinglish: {
     voiceName: 'Puck',
-    style: 'Friendly, energetic Indian host speaking natural conversational Hindi and English (Hinglish) smoothly',
-  },
-  en: {
-    voiceName: 'Kore',
-    style: 'Warm, clear, energetic host guiding a user live through an interactive website',
+    style:
+      'Friendly, energetic Indian male host speaking natural conversational Hindi and English (Hinglish) smoothly while guiding a viewer live through an interactive website',
   },
 };
 
-const GUIDE_TTS_CACHE_MAX = 150;
+const GUIDE_TTS_CACHE_MAX = 200;
+const GUIDE_TTS_DISK_DIR = path.resolve(__dirname, '.tts-cache');
+const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 260;
+const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
+type GuideTtsModelName = (typeof GUIDE_TTS_MODELS)[number];
+
 const guideTtsWavCache = new Map<string, Buffer>();
 const guideTtsInFlight = new Map<string, Promise<Buffer>>();
 const guideTtsRateLimits = new Map<string, number[]>();
+const guideTtsModelCooldownUntil = new Map<GuideTtsModelName, number>();
 let cachedGuideTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
+let guideTtsUpstreamChain: Promise<void> = Promise.resolve();
+let guideTtsLastUpstreamCallAt = 0;
+let lastQuotaNoticeLoggedAt = 0;
+
+function parseRetryDelaySeconds(err: any): number {
+  const msg = String(err?.message || err || '');
+  const jsonDelayMatch = msg.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i);
+  if (jsonDelayMatch) {
+    const secs = Math.ceil(Number(jsonDelayMatch[1]));
+    if (Number.isFinite(secs) && secs > 0) return Math.max(60, Math.min(86400, secs));
+  }
+  const humanHourMatch = msg.match(/retry\s+in\s+(?:(\d+)h)?(?:(\d+)m)?(\d+(?:\.\d+)?)s/i);
+  if (humanHourMatch) {
+    const hours = Number(humanHourMatch[1] || 0);
+    const mins = Number(humanHourMatch[2] || 0);
+    const secs = Number(humanHourMatch[3] || 0);
+    const total = Math.ceil(hours * 3600 + mins * 60 + secs);
+    if (Number.isFinite(total) && total > 0) return Math.max(60, Math.min(86400, total));
+  }
+  if (/per\s*day|daily|free_tier_requests/i.test(msg)) {
+    return 3600;
+  }
+  return 180;
+}
+
+function ensureGuideTtsDiskDir(): void {
+  try {
+    if (!fs.existsSync(GUIDE_TTS_DISK_DIR)) {
+      fs.mkdirSync(GUIDE_TTS_DISK_DIR, { recursive: true });
+    }
+  } catch {
+    // Non-fatal if filesystem is read-only; memory LRU still operates
+  }
+}
+
+function resolveSafeTtsDiskPath(hashKey: string): string | null {
+  if (!/^[a-f0-9]{64}$/i.test(hashKey)) return null;
+  const candidate = path.resolve(GUIDE_TTS_DISK_DIR, `${hashKey}.wav`);
+  if (!candidate.startsWith(`${GUIDE_TTS_DISK_DIR}${path.sep}`)) {
+    return null;
+  }
+  return candidate;
+}
+
+function readGuideTtsDiskCache(hashKey: string): Buffer | null {
+  try {
+    const filePath = resolveSafeTtsDiskPath(hashKey);
+    if (!filePath || !fs.existsSync(filePath)) return null;
+    const data = fs.readFileSync(filePath);
+    if (data.length >= 44 && data.subarray(0, 4).toString('ascii') === 'RIFF') {
+      return data;
+    }
+  } catch {
+    // ignore read failure
+  }
+  return null;
+}
+
+function writeGuideTtsDiskCache(hashKey: string, wavBuf: Buffer): void {
+  try {
+    ensureGuideTtsDiskDir();
+    const filePath = resolveSafeTtsDiskPath(hashKey);
+    if (!filePath) return;
+    fs.writeFile(filePath, wavBuf, () => {});
+  } catch {
+    // ignore write failure
+  }
+}
+
+function enqueueGuideTtsUpstream<T>(task: () => Promise<T>): Promise<T> {
+  const run = guideTtsUpstreamChain.then(async () => {
+    const elapsed = Date.now() - guideTtsLastUpstreamCallAt;
+    if (elapsed < GUIDE_TTS_MIN_CALL_INTERVAL_MS) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, GUIDE_TTS_MIN_CALL_INTERVAL_MS - elapsed)
+      );
+    }
+    guideTtsLastUpstreamCallAt = Date.now();
+    return task();
+  });
+  guideTtsUpstreamChain = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
 
 function getGuideTtsClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY || '';
@@ -1500,12 +1596,12 @@ function ensureWavBuffer(rawBuffer: Buffer): Buffer {
   return Buffer.concat([header, rawBuffer]);
 }
 
-function isTransientTtsError(err: any): boolean {
+function isTransientNonQuotaTtsError(err: any): boolean {
+  if (isQuotaOrRateLimitError(err)) return false;
   const status = Number(err?.status || err?.code || 0);
-  if (status === 429 || (status >= 500 && status < 600)) return true;
+  if (status >= 500 && status < 600) return true;
   const msg = String(err?.message || err || '').toLowerCase();
   return (
-    msg.includes('429') ||
     msg.includes('500') ||
     msg.includes('502') ||
     msg.includes('503') ||
@@ -1514,42 +1610,44 @@ function isTransientTtsError(err: any): boolean {
     msg.includes('econnreset') ||
     msg.includes('fetch failed') ||
     msg.includes('network') ||
-    msg.includes('resource_exhausted') ||
     msg.includes('unavailable')
   );
 }
 
-async function generateGuideWavWithRetry(
+async function generateGuideWavWithModel(
+  model: GuideTtsModelName,
   text: string,
-  voiceName: string,
+  voiceName: 'Puck',
   style: string
 ): Promise<Buffer> {
   const client = getGuideTtsClient();
-  const maxAttempts = 3;
+  const maxAttempts = 2;
   let lastErr: unknown;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      const response = await withTimeoutMs(
-        client.models.generateContent({
-          model: 'gemini-3.8-flash-lite-tts',
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text, speechMetadata: { style } } as any],
-            },
-          ],
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName },
+      const response = await enqueueGuideTtsUpstream(() =>
+        withTimeoutMs(
+          client.models.generateContent({
+            model,
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text, speechMetadata: { style } } as any],
+              },
+            ],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName },
+                },
               },
             },
-          },
-        }),
-        14000,
-        'Gemini Guide TTS'
+          }),
+          14000,
+          `Gemini Guide TTS (${model})`
+        )
       );
 
       const parts = response?.candidates?.[0]?.content?.parts || [];
@@ -1572,14 +1670,59 @@ async function generateGuideWavWithRetry(
       return ensureWavBuffer(rawBuf);
     } catch (err) {
       lastErr = err;
-      if (attempt < maxAttempts - 1 && isTransientTtsError(err)) {
-        const delayMs = 380 * Math.pow(2, attempt) + Math.floor(Math.random() * 160);
+      if (isQuotaOrRateLimitError(err)) {
+        const retrySecs = parseRetryDelaySeconds(err);
+        guideTtsModelCooldownUntil.set(model, Date.now() + retrySecs * 1000);
+        throw err;
+      }
+      if (attempt < maxAttempts - 1 && isTransientNonQuotaTtsError(err)) {
+        const delayMs = 400 + Math.floor(Math.random() * 180);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         continue;
       }
       throw err;
     }
   }
+  throw lastErr instanceof Error ? lastErr : new Error('Failed to generate TTS audio');
+}
+
+async function generateGuideWavWithRetry(
+  text: string,
+  voiceName: 'Puck',
+  style: string
+): Promise<Buffer> {
+  const now = Date.now();
+  let lastErr: unknown;
+  let allQuotaExhausted = true;
+  let minRemainingRetrySecs = 180;
+
+  for (const model of GUIDE_TTS_MODELS) {
+    const cooldownUntil = guideTtsModelCooldownUntil.get(model) || 0;
+    if (now < cooldownUntil) {
+      minRemainingRetrySecs = Math.max(
+        60,
+        Math.min(minRemainingRetrySecs, Math.ceil((cooldownUntil - now) / 1000))
+      );
+      continue;
+    }
+
+    try {
+      return await generateGuideWavWithModel(model, text, voiceName, style);
+    } catch (err) {
+      lastErr = err;
+      if (!isQuotaOrRateLimitError(err)) {
+        allQuotaExhausted = false;
+      }
+    }
+  }
+
+  if (allQuotaExhausted && lastErr === undefined) {
+    const quotaErr: any = new Error('Guide TTS quota cooldown active.');
+    quotaErr.status = 429;
+    quotaErr.retryAfterSec = minRemainingRetrySecs;
+    throw quotaErr;
+  }
+
   throw lastErr instanceof Error ? lastErr : new Error('Failed to generate TTS audio');
 }
 
@@ -1621,17 +1764,25 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
   const { voiceName, style } = GUIDE_TTS_VOICE_MAP[lang];
   const cacheKey = crypto
     .createHash('sha256')
-    .update(JSON.stringify({ lang, voiceName, text: cleanText }))
+    .update(JSON.stringify({ v: 2, lang, voiceName, style, text: cleanText }))
     .digest('hex');
 
   const cachedBuf = guideTtsWavCache.get(cacheKey);
   if (cachedBuf) {
-    // Refresh LRU order
     setGuideTtsCache(cacheKey, cachedBuf);
     res.setHeader('Content-Type', 'audio/wav');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.setHeader('X-Guide-TTS-Cache', 'hit');
+    res.setHeader('X-Guide-TTS-Cache', 'hit-mem');
     return res.status(200).send(cachedBuf);
+  }
+
+  const diskBuf = readGuideTtsDiskCache(cacheKey);
+  if (diskBuf) {
+    setGuideTtsCache(cacheKey, diskBuf);
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Guide-TTS-Cache', 'hit-disk');
+    return res.status(200).send(diskBuf);
   }
 
   try {
@@ -1640,6 +1791,7 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
       pending = generateGuideWavWithRetry(cleanText, voiceName, style)
         .then((wavBuf) => {
           setGuideTtsCache(cacheKey, wavBuf);
+          writeGuideTtsDiskCache(cacheKey, wavBuf);
           return wavBuf;
         })
         .finally(() => {
@@ -1654,11 +1806,25 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
     res.setHeader('X-Guide-TTS-Cache', stepId ? `miss:${stepId}` : 'miss');
     return res.status(200).send(wavBuffer);
   } catch (err: any) {
-    console.warn('Gemini Guide TTS error:', err?.message || err);
-    const statusCode = isQuotaOrRateLimitError(err) ? 429 : 502;
-    return res.status(statusCode).json({
+    const isQuota = isQuotaOrRateLimitError(err);
+    const retryAfterSec = isQuota
+      ? Number(err?.retryAfterSec || parseRetryDelaySeconds(err))
+      : 120;
+
+    if (Date.now() - lastQuotaNoticeLoggedAt > 300_000) {
+      lastQuotaNoticeLoggedAt = Date.now();
+      console.info(
+        `[Guide TTS] Switching cleanly to client fallback voice (${isQuota ? 'API quota limit reached' : 'upstream temporarily unavailable'}).`
+      );
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Guide-TTS-Fallback', isQuota ? 'quota' : 'unavailable');
+    return res.status(200).json({
       success: false,
-      error: 'Unable to synthesize guide audio right now.',
+      fallback: true,
+      reason: isQuota ? 'quota_exceeded' : 'upstream_unavailable',
+      retryAfterSec,
     });
   }
 });
@@ -2902,7 +3068,8 @@ function parseCookiesHeader(cookieHeader: string | undefined): Record<string, st
 
 function isHttpsRequest(req: Request): boolean {
   const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
-  return req.secure || forwardedProto === 'https';
+  const origin = req.get('origin') || '';
+  return req.secure || forwardedProto === 'https' || origin.startsWith('https://');
 }
 
 function setAuthSessionCookie(req: Request, res: Response, token: string): void {
@@ -2914,7 +3081,9 @@ function setAuthSessionCookie(req: Request, res: Response, token: string): void 
     `Max-Age=${Math.floor(TOKEN_TTL_MS / 1000)}`,
     isHttps ? 'SameSite=None' : 'SameSite=Lax',
   ];
-  if (isHttps) parts.push('Secure');
+  if (isHttps) {
+    parts.push('Secure', 'Partitioned');
+  }
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
@@ -2927,7 +3096,9 @@ function clearAuthSessionCookie(req: Request, res: Response): void {
     'Max-Age=0',
     isHttps ? 'SameSite=None' : 'SameSite=Lax',
   ];
-  if (isHttps) parts.push('Secure');
+  if (isHttps) {
+    parts.push('Secure', 'Partitioned');
+  }
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 

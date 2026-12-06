@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Profile, ActiveScreen, LanguageMode } from '../types/tracker';
 import { getOverallStats, getMsUntilNext5am } from '../utils/planner';
 import { getLocalStudyDateKey } from '../utils/storage';
@@ -30,7 +30,8 @@ import { getT } from '../utils/translations';
 import { PRIORITY_ZONE_META } from '../data/priorityZones';
 import { ExpandableText } from './ui/ResponsiveTextControls';
 
-const EXTRAS_STORAGE_KEY = 'goalbeam_dash_extras_open';
+const LEGACY_EXTRAS_STORAGE_KEY = 'goalbeam_dash_extras_open';
+const EXTRAS_IDLE_AUTO_HIDE_MS = 60_000;
 
 interface DashboardProps {
   profile: Profile;
@@ -83,27 +84,75 @@ export const Dashboard: React.FC<DashboardProps> = ({
   }, []);
 
   const [showCertificateModal, setShowCertificateModal] = useState<boolean>(false);
-  const [showExtrasShelf, setShowExtrasShelf] = useState<boolean>(() => {
+  const [showExtrasShelf, setShowExtrasShelf] = useState<boolean>(false);
+  const prevForceExpandExtrasRef = useRef<boolean>(forceExpandExtras);
+  const extrasIdleTimerRef = useRef<number | null>(null);
+  const lastExtrasActivityResetRef = useRef<number>(0);
+
+  // Ensure any previously saved open flag is cleared so page refresh always starts hidden
+  useEffect(() => {
     try {
-      return localStorage.getItem(EXTRAS_STORAGE_KEY) === 'true';
+      localStorage.removeItem(LEGACY_EXTRAS_STORAGE_KEY);
     } catch {
-      return false;
+      // ignore storage errors
     }
-  });
+  }, []);
+
+  const clearExtrasIdleTimer = useCallback(() => {
+    if (extrasIdleTimerRef.current !== null) {
+      window.clearTimeout(extrasIdleTimerRef.current);
+      extrasIdleTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleExtrasIdleTimer = useCallback(() => {
+    clearExtrasIdleTimer();
+    if (!showExtrasShelf || forceExpandExtras || showCertificateModal) return;
+    extrasIdleTimerRef.current = window.setTimeout(() => {
+      extrasIdleTimerRef.current = null;
+      setShowExtrasShelf(false);
+    }, EXTRAS_IDLE_AUTO_HIDE_MS);
+  }, [clearExtrasIdleTimer, showExtrasShelf, forceExpandExtras, showCertificateModal]);
+
+  const handleExtrasActivity = useCallback(
+    (throttled = false) => {
+      if (!showExtrasShelf) return;
+      const now = Date.now();
+      if (throttled && now - lastExtrasActivityResetRef.current < 2000) return;
+      lastExtrasActivityResetRef.current = now;
+      scheduleExtrasIdleTimer();
+    },
+    [showExtrasShelf, scheduleExtrasIdleTimer]
+  );
+
+  // Start / clear 1-minute inactivity auto-hide timer whenever shelf open state changes
+  useEffect(() => {
+    if (showExtrasShelf && !forceExpandExtras && !showCertificateModal) {
+      lastExtrasActivityResetRef.current = Date.now();
+      scheduleExtrasIdleTimer();
+    } else {
+      clearExtrasIdleTimer();
+    }
+    return clearExtrasIdleTimer;
+  }, [
+    showExtrasShelf,
+    forceExpandExtras,
+    showCertificateModal,
+    scheduleExtrasIdleTimer,
+    clearExtrasIdleTimer,
+  ]);
 
   const toggleExtrasShelf = () => {
-    setShowExtrasShelf((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(EXTRAS_STORAGE_KEY, String(next));
-      } catch {}
-      return next;
-    });
+    setShowExtrasShelf((prev) => !prev);
   };
 
   useEffect(() => {
+    const wasForced = prevForceExpandExtrasRef.current;
+    prevForceExpandExtrasRef.current = forceExpandExtras;
     if (forceExpandExtras) {
       setShowExtrasShelf(true);
+    } else if (wasForced) {
+      setShowExtrasShelf(false);
     }
   }, [forceExpandExtras]);
 
@@ -213,6 +262,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <section
         data-guide-target="extras-vault"
         data-scroll-skip="true"
+        onPointerDown={() => handleExtrasActivity(false)}
+        onTouchStart={() => handleExtrasActivity(false)}
+        onKeyDown={() => handleExtrasActivity(false)}
+        onFocusCapture={() => handleExtrasActivity(false)}
+        onMouseMove={() => handleExtrasActivity(true)}
         className="entrance-reveal-node entrance-delay-3 relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-card)] to-amber-500/10 border border-cyan-500/45 shadow-[0_0_20px_rgba(6,182,212,0.12)] hover:border-cyan-400/75 transition-all"
       >
         <button
@@ -244,7 +298,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </button>
 
         {showExtrasShelf && (
-          <div className="px-3.5 sm:px-5 pb-3.5 pt-2.5 border-t border-cyan-500/25 space-y-2.5 animate-in fade-in">
+          <div
+            onClick={() => handleExtrasActivity(false)}
+            className="px-3.5 sm:px-5 pb-3.5 pt-2.5 border-t border-cyan-500/25 space-y-2.5 animate-in fade-in"
+          >
             {/* Compact 2-Col Vault Tools (Master AI Studio + 16:9 Certificate) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 
@@ -383,7 +440,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Interactive Website Guide
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                Live On-Screen Walkthrough with Automatic Movement &amp; MCQ Checkpoints
+                AI Voice-First Guided Tour in Hindi, English &amp; Hinglish with Live Spotlight
               </p>
             </div>
           </div>
@@ -664,7 +721,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {sectionTargets.length > 0 && (() => {
         const targetsPanel = (
           <div
-            data-scroll="bottom"
+            data-guide-target="today-targets"
+            data-scroll-skip="true"
             className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
           >
             <div className="flex items-center justify-between flex-wrap gap-2">

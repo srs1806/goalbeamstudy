@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { flushSync } from 'react-dom';
 import { 
   Profile, 
@@ -44,8 +44,10 @@ import {
 } from './components/LaunchPortalTransition';
 import { MorningNotificationModal } from './components/MorningNotificationModal';
 import { AppUpdateModal } from './components/AppUpdateModal';
+import { AccountSyncFeatureBanner } from './components/AccountSyncFeatureBanner';
+import { DailyNotificationBanner } from './components/DailyNotificationBanner';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
-import { LiveOnScreenGuide } from './components/LiveOnScreenGuide';
+import { LiveOnScreenGuide, hasActiveGuideSession } from './components/LiveOnScreenGuide';
 import { attachScrollChoreography } from './utils/scrollChoreography';
 
 import {
@@ -103,6 +105,10 @@ import {
   shouldPromptMorningNotification,
   dismissMorningNotificationPrompt,
   requestNotificationPermission,
+  getNotificationPermission,
+  isNotificationSupported,
+  isDeviceDailyNotifConfirmed,
+  setDeviceDailyNotifConfirmed,
 } from './utils/notifications';
 import {
   APP_RELEASES,
@@ -208,7 +214,7 @@ export default function App() {
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
-  // Launch & Onboarding transition state (plays on initial website open for all visitors, onboarding complete, or guide complete — skips smoothly if reduced-motion is enabled)
+  // Launch & Onboarding transition state (skips cleanly if reduced-motion is enabled or an active Website Guide session is resuming)
   const [transitionState, setTransitionState] = useState<{
     isOpen: boolean;
     mode: LaunchTransitionMode;
@@ -218,7 +224,7 @@ export default function App() {
     streakDays: number;
     selectedSubjectsCount: number;
   } | null>(() => {
-    if (prefersReducedMotion()) return null;
+    if (prefersReducedMotion() || hasActiveGuideSession()) return null;
     const prof =
       trackerState.profiles.find((p) => p.id === trackerState.activeProfileId) ||
       trackerState.profiles[0] ||
@@ -235,7 +241,7 @@ export default function App() {
   });
 
   const [entrancePhase, setEntrancePhase] = useState<'pending' | 'gliding' | 'revealing' | 'ready'>(() =>
-    prefersReducedMotion() ? 'ready' : 'pending'
+    prefersReducedMotion() || hasActiveGuideSession() ? 'ready' : 'pending'
   );
   const [landingTarget, setLandingTarget] = useState<BrandLogoTargetKind>('hero');
   const entranceRevealTimerRef = useRef<number | null>(null);
@@ -270,8 +276,31 @@ export default function App() {
   }, []);
 
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(CLASS_10_SUBJECTS[0].id);
-  const [isLiveGuideOpen, setIsLiveGuideOpen] = useState<boolean>(false);
+  const [isLiveGuideOpen, setIsLiveGuideOpen] = useState<boolean>(() => hasActiveGuideSession());
   const [guideExpandExtras, setGuideExpandExtras] = useState<boolean>(false);
+  const [guidePreviewTheme, setGuidePreviewTheme] = useState<ThemeMode | null>(null);
+
+  const handleGuideNavigateScreen = useCallback((screen: ActiveScreen) => {
+    setCurrentScreen(screen);
+  }, []);
+
+  const handleGuideExpandExtras = useCallback((expanded: boolean) => {
+    setGuideExpandExtras(expanded);
+  }, []);
+
+  const handleGuidePreviewTheme = useCallback((theme: ThemeMode) => {
+    setGuidePreviewTheme(theme);
+  }, []);
+
+  const handleGuideRestoreTheme = useCallback(() => {
+    setGuidePreviewTheme(null);
+  }, []);
+
+  const handleGuideClose = useCallback(() => {
+    setIsLiveGuideOpen(false);
+    setGuideExpandExtras(false);
+    setGuidePreviewTheme(null);
+  }, []);
   const [autoResetNotification, setAutoResetNotification] = useState<string | null>(null);
   const [morningNotificationPayload, setMorningNotificationPayload] =
     useState<MorningNotificationPayload | null>(null);
@@ -279,6 +308,14 @@ export default function App() {
   const [showSecondVisitPromptModal, setShowSecondVisitPromptModal] = useState<boolean>(false);
   const [activeLegalModal, setActiveLegalModal] = useState<'about' | 'privacy' | 'disclaimer' | null>(null);
   const [pendingAppUpdate, setPendingAppUpdate] = useState<PendingAppUpdateSummary | null>(null);
+  const [updateBannerDelayPassed, setUpdateBannerDelayPassed] = useState<boolean>(false);
+  const [syncBannerDelayPassed, setSyncBannerDelayPassed] = useState<boolean>(false);
+  const [syncPromptDismissedSession, setSyncPromptDismissedSession] = useState<boolean>(false);
+  const [dailyNotifDelayPassed, setDailyNotifDelayPassed] = useState<boolean>(false);
+  const [isDailyNotifConfirmed, setIsDailyNotifConfirmed] = useState<boolean>(() =>
+    isDeviceDailyNotifConfirmed()
+  );
+  const [settingsInitialSection, setSettingsInitialSection] = useState<'cloud' | 'goals' | 'alerts' | null>(null);
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
   const [resetNonce, setResetNonce] = useState<number>(0);
   const [modeTransition, setModeTransition] = useState<ActiveModeTransition | null>(null);
@@ -398,10 +435,10 @@ export default function App() {
     setAutoResetNotification(result.message);
   };
 
-  // Apply theme whenever it changes
+  // Apply theme whenever it changes (supports temporary non-destructive guide theme demos)
   useEffect(() => {
-    applyThemeToDOM(trackerState.theme);
-  }, [trackerState.theme]);
+    applyThemeToDOM(guidePreviewTheme ?? trackerState.theme);
+  }, [trackerState.theme, guidePreviewTheme]);
 
   // Apply font whenever it changes
   useEffect(() => {
@@ -834,6 +871,34 @@ export default function App() {
     };
   }, [transitionState?.isOpen, trackerState.profiles.length]);
 
+  // Sequence banners cleanly ONLY after website finishes opening to the main screen
+  useEffect(() => {
+    if (entrancePhase !== 'ready' || transitionState?.isOpen || currentScreen === 'onboarding') {
+      setUpdateBannerDelayPassed(false);
+      setSyncBannerDelayPassed(false);
+      setDailyNotifDelayPassed(false);
+      return;
+    }
+
+    const notifTimer = window.setTimeout(() => {
+      setDailyNotifDelayPassed(true);
+    }, 550);
+
+    const updateTimer = window.setTimeout(() => {
+      setUpdateBannerDelayPassed(true);
+    }, 1550);
+
+    const syncTimer = window.setTimeout(() => {
+      setSyncBannerDelayPassed(true);
+    }, 1850);
+
+    return () => {
+      window.clearTimeout(notifTimer);
+      window.clearTimeout(updateTimer);
+      window.clearTimeout(syncTimer);
+    };
+  }, [entrancePhase, transitionState?.isOpen, currentScreen]);
+
   // Silky 5-Mode Optical Morph & Ambient Veil Transition handler
   const handleThemeChange = (newTheme: ThemeMode, origin?: { x: number; y: number }) => {
     if (newTheme === trackerState.theme) return;
@@ -1047,6 +1112,38 @@ export default function App() {
     setEntrancePhase('ready');
     setIsLiveGuideOpen(false);
     setGuideExpandExtras(false);
+  };
+
+  // Option 3: Logout from this device only (clears local device session & storage while preserving cloud account)
+  const handleLogoutThisDeviceOnly = () => {
+    const loggedOutUser = activeProfile?.username;
+    hasVerifiedCookieSessionRef.current = false;
+    hasPendingLocalSyncRef.current = false;
+    lastSyncedSignatureRef.current = '';
+    lastKnownServerSyncAtRef.current = '';
+    latestProfileToSyncRef.current = null;
+    void logoutAccount();
+    setCloudAuthSessionTick((t) => t + 1);
+    setOnboardingInitialSignIn(false);
+    const freshState = resetTrackerState();
+    setResetNonce((n) => n + 1);
+    setTrackerState(freshState);
+    setIsUpdatingFormInPlace(false);
+    setTargetChapterFocus(null);
+    setCurrentScreen('onboarding');
+    setTransitionState(null);
+    setEntrancePhase('ready');
+    setIsLiveGuideOpen(false);
+    setGuideExpandExtras(false);
+    if (loggedOutUser) {
+      setAutoResetNotification(
+        `Logged out from this device only. Your cloud data (@${loggedOutUser}) is safe — sign in anytime on any device.`
+      );
+    } else {
+      setAutoResetNotification(
+        'Logged out from this device only.'
+      );
+    }
   };
 
   // Reset ONLY study activities in the chapter section (clear in_progress & done stages)
@@ -1347,7 +1444,7 @@ export default function App() {
 
       {/* Permanently Pinned Top Header */}
       <Header
-        currentTheme={trackerState.theme}
+        currentTheme={guidePreviewTheme ?? trackerState.theme}
         onThemeChange={handleThemeChange}
         onResetTracker={handleResetTracker}
         onBrandClick={() => {
@@ -1622,6 +1719,7 @@ export default function App() {
                 currentLanguage={trackerState.language || 'en'}
                 onLanguageChange={handleLanguageChange}
                 onResetTracker={handleResetTracker}
+                onLogoutThisDeviceOnly={handleLogoutThisDeviceOnly}
                 onResetActivities={handleResetActivities}
                 onOpenVideoTour={() => {
                   setCurrentScreen('dashboard');
@@ -1645,6 +1743,8 @@ export default function App() {
                 }
                 onCloudAccountLogout={handleCloudAccountLogout}
                 cloudAuthSessionTick={cloudAuthSessionTick}
+                isCloudSessionVerified={hasVerifiedCookieSessionRef.current}
+                initialOpenSection={settingsInitialSection}
                 onTriggerLaunchTransition={() => {
                   const prof = activeProfile || GUEST_PREVIEW_PROFILE;
                   startEntranceTransition({
@@ -1764,16 +1864,16 @@ export default function App() {
         />
       )}
 
-      {/* Live On-Screen Guided Walkthrough (Direct Main-Screen Movement + MCQ Pause Gate) */}
+      {/* Voice-First Interactive AI Website Guide */}
       <LiveOnScreenGuide
         isOpen={isLiveGuideOpen}
         currentScreen={currentScreen}
-        onNavigateScreen={(screen) => setCurrentScreen(screen)}
-        onExpandExtras={() => setGuideExpandExtras(true)}
-        onClose={() => {
-          setIsLiveGuideOpen(false);
-          setGuideExpandExtras(false);
-        }}
+        profile={activeProfile || GUEST_PREVIEW_PROFILE}
+        onNavigateScreen={handleGuideNavigateScreen}
+        onExpandExtras={handleGuideExpandExtras}
+        onPreviewTheme={handleGuidePreviewTheme}
+        onRestoreTheme={handleGuideRestoreTheme}
+        onClose={handleGuideClose}
       />
 
       {/* Full-Screen Launch & Entry Portal Transition */}
@@ -2102,9 +2202,97 @@ export default function App() {
         </div>
       )}
 
-      {/* Qualifying Website Update Screen (Strictly Form Changes & New Features Only) */}
+      {/* Permanent Top-Center Slide-Down "Turn On Daily Notification" Banner */}
+      <DailyNotificationBanner
+        visible={(() => {
+          if (
+            entrancePhase !== 'ready' ||
+            Boolean(transitionState?.isOpen) ||
+            currentScreen === 'onboarding' ||
+            !dailyNotifDelayPassed ||
+            isLiveGuideOpen
+          ) {
+            return false;
+          }
+          const notifDisabledInProfile = activeProfile?.notificationSettings?.enabled === false;
+          const perm = getNotificationPermission();
+          const browserAllows = !isNotificationSupported() || perm !== 'denied';
+          const alreadyFullyActive = isDailyNotifConfirmed && browserAllows && !notifDisabledInProfile;
+          return !alreadyFullyActive;
+        })()}
+        onTurnOnNotification={async () => {
+          dismissMorningNotificationPrompt();
+          setShowSecondVisitPromptModal(false);
+          setShowInactivityModal(false);
+          const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
+          if (perm !== 'denied') {
+            setDeviceDailyNotifConfirmed(true);
+            setIsDailyNotifConfirmed(true);
+          }
+          const targetProf = activeProfile || GUEST_PREVIEW_PROFILE;
+          if (activeProfile) {
+            const updatedProfile: Profile = {
+              ...activeProfile,
+              notificationSettings: {
+                ...activeProfile.notificationSettings,
+                enabled: true,
+                morningReminderTime:
+                  activeProfile.notificationSettings?.morningReminderTime || '05:00',
+                studyStartTime:
+                  activeProfile.notificationSettings?.studyStartTime || '05:00',
+                studyEndTime:
+                  activeProfile.notificationSettings?.studyEndTime || '22:00',
+              },
+            };
+            handleUpdateProfile(updatedProfile);
+            resumeNotificationsAfterInactivity(updatedProfile, trackerState.language || 'en');
+          } else {
+            await sendMorningStudyReminder(targetProf, trackerState.language || 'en');
+          }
+        }}
+        onPreviewNotification={async () => {
+          await sendMorningStudyReminder(
+            activeProfile || GUEST_PREVIEW_PROFILE,
+            trackerState.language || 'en',
+            true,
+            'targets'
+          );
+        }}
+      />
+
+      {/* Separate Feature Banner for Already-Enrolled Users Without Username & Password */}
+      {activeProfile && (
+        <AccountSyncFeatureBanner
+          profile={activeProfile}
+          visible={
+            entrancePhase === 'ready' &&
+            !transitionState?.isOpen &&
+            currentScreen !== 'onboarding' &&
+            syncBannerDelayPassed &&
+            !pendingAppUpdate &&
+            !syncPromptDismissedSession &&
+            !activeProfile.username &&
+            !hasVerifiedCookieSessionRef.current &&
+            !isLiveGuideOpen
+          }
+          onConnected={(cloudProfile, authInfo) => {
+            setSyncPromptDismissedSession(true);
+            handleCloudAccountConnected(cloudProfile, authInfo, { navigateToDashboard: false });
+          }}
+          onDismiss={() => setSyncPromptDismissedSession(true)}
+        />
+      )}
+
+      {/* Qualifying Website Update Screen (Shown after website opens cleanly for enrolled users) */}
       <AppUpdateModal
-        update={entrancePhase === 'ready' && !transitionState?.isOpen ? pendingAppUpdate : null}
+        update={
+          entrancePhase === 'ready' &&
+          !transitionState?.isOpen &&
+          updateBannerDelayPassed &&
+          currentScreen !== 'onboarding'
+            ? pendingAppUpdate
+            : null
+        }
         onDismiss={() => {
           if (pendingAppUpdate?.latestVersion) {
             try {
@@ -2120,6 +2308,22 @@ export default function App() {
             } catch {}
           }
           setPendingAppUpdate(null);
+          if (item.customAction === 'open-guide') {
+            setCurrentScreen('dashboard');
+            resetScrollToTop();
+            setIsLiveGuideOpen(true);
+            return;
+          }
+          if (item.customAction === 'open-cloud-sync') {
+            setSettingsInitialSection('cloud');
+            setCurrentScreen('settings');
+            return;
+          }
+          if (item.customAction === 'open-notifications') {
+            setSettingsInitialSection('alerts');
+            setCurrentScreen('settings');
+            return;
+          }
           if (item.scope === 'form-change') {
             setIsUpdatingFormInPlace(true);
             setCurrentScreen(item.actionScreen || 'onboarding');

@@ -70,6 +70,7 @@ import {
   sendMorningStudyReminder,
   MORNING_SOUND_OPTIONS,
   playCustomMorningNotificationSound,
+  setDeviceDailyNotifConfirmed,
 } from '../utils/notifications';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
 import { InfoTooltip } from './InfoTooltip';
@@ -88,6 +89,7 @@ interface SettingsViewProps {
   currentLanguage: LanguageMode;
   onLanguageChange: (lang: LanguageMode) => void;
   onResetTracker: () => void;
+  onLogoutThisDeviceOnly?: () => void;
   onResetActivities?: () => void;
   onOpenVideoTour?: () => void;
   onSimulateAutoReset?: () => void;
@@ -106,6 +108,8 @@ interface SettingsViewProps {
   ) => void;
   onCloudAccountLogout?: () => Promise<void> | void;
   cloudAuthSessionTick?: number;
+  isCloudSessionVerified?: boolean;
+  initialOpenSection?: 'cloud' | 'goals' | 'alerts' | null;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -118,6 +122,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   currentLanguage,
   onLanguageChange,
   onResetTracker,
+  onLogoutThisDeviceOnly,
   onResetActivities,
   onOpenVideoTour,
   onSimulateAutoReset,
@@ -128,6 +133,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onCloudAccountConnected,
   onCloudAccountLogout,
   cloudAuthSessionTick = 0,
+  isCloudSessionVerified = false,
+  initialOpenSection = null,
 }) => {
   const isGuestLocked = isIncompleteProfile || !profile?.id || profile.id === 'guest-preview';
   const [showProfileResetConfirm, setShowProfileResetConfirm] = useState(false);
@@ -157,7 +164,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState<
     'cloud' | 'goals' | 'alerts' | 'subjects' | 'references' | 'medium' | 'font' | null
-  >(null);
+  >(initialOpenSection);
+
+  useEffect(() => {
+    if (initialOpenSection) {
+      setOpenSection(initialOpenSection);
+    }
+  }, [initialOpenSection]);
 
   // ========================================================
   // 0. Cross-Device Username & Password Cloud Sync State
@@ -172,7 +185,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const activeCloudToken = getInMemoryAuthToken();
   const activeCloudUsername = getInMemoryAuthUsername() || profile.username || '';
-  const isCloudSessionActive = Boolean(activeCloudToken);
+  const isCloudSessionActive = Boolean(activeCloudToken || isCloudSessionVerified);
 
   useEffect(() => {
     if (profile.username && !cloudUsername) {
@@ -214,7 +227,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleManualCloudPush = async () => {
-    if (!activeCloudToken || cloudBusy) return;
+    if (!isCloudSessionActive || cloudBusy) return;
     setCloudError(null);
     setCloudBusy(true);
     try {
@@ -237,7 +250,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleManualCloudPull = async () => {
-    if (!activeCloudToken || cloudBusy) return;
+    if (!isCloudSessionActive || cloudBusy) return;
     setCloudError(null);
     setCloudBusy(true);
     try {
@@ -247,7 +260,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         return;
       }
       onCloudAccountConnected?.(res.profile, {
-        token: activeCloudToken,
+        token: activeCloudToken || '',
         username: res.username || activeCloudUsername,
       });
       showToast(`Restored latest progress for @${res.username || activeCloudUsername} ✓`);
@@ -332,6 +345,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleToggleReminder = async (newEnabled: boolean) => {
     setReminderEnabled(newEnabled);
+    setDeviceDailyNotifConfirmed(newEnabled);
     if (newEnabled) {
       await requestNotificationPermission();
       playCustomMorningNotificationSound(reminderSound);
@@ -696,7 +710,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* ========================================================
           1. COMPACT PROFILE HERO & ACCOUNT ACTION BAR
          ======================================================== */}
-      <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-sm">
+      <div
+        data-guide-target="settings-workspace"
+        className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-sm"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Identity Summary */}
           <div className="flex items-center gap-3 min-w-0">
@@ -801,15 +818,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Two-Option Reset Modal: 1. Reset Profile  2. Reset Activities */}
+      {/* Three-Option Reset Modal: 1. Reset Profile  2. Reset Activities  3. Logout from this device only */}
       {showProfileResetConfirm && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-md bg-[var(--bg-card)] border-2 border-rose-500/55 rounded-2xl shadow-2xl p-5 space-y-3.5 animate-in zoom-in-95">
+          <div className="w-full max-w-md bg-[var(--bg-card)] border-2 border-rose-500/55 rounded-2xl shadow-2xl p-5 space-y-3.5 animate-in zoom-in-95 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 text-rose-400">
                 <RotateCcw className="w-5 h-5 shrink-0 text-rose-400" />
                 <h3 className="font-extrabold text-sm sm:text-base text-[var(--text-primary)]">
-                  Choose What to Reset
+                  Choose Reset / Logout Option
                 </h3>
               </div>
               <button
@@ -867,6 +884,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </p>
                 </div>
               </button>
+
+              {/* Option 3: Logout from this device only */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileResetConfirm(false);
+                  if (onLogoutThisDeviceOnly) {
+                    onLogoutThisDeviceOnly();
+                  } else {
+                    onResetTracker();
+                  }
+                }}
+                className="w-full text-left p-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/45 hover:border-cyan-400 transition-all cursor-pointer flex items-start gap-3"
+              >
+                <div className="w-9 h-9 rounded-lg bg-cyan-500/20 text-cyan-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <LogOut className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                    3. Logout from this device only
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    {activeCloudUsername
+                      ? `Signs out and clears local storage on this browser only. Your saved cloud account (@${activeCloudUsername}) & all progress remain intact for any device.`
+                      : 'Signs out from this browser only without deleting any cloud-saved account.'}
+                  </p>
+                </div>
+              </button>
             </div>
 
             <div className="flex items-center justify-end pt-1">
@@ -885,7 +930,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* ========================================================
           2. SEPARATED FEATURE SECTIONS (1 LEVEL EACH, NO COMBINED DROPDOWNS)
          ======================================================== */}
-      <div className="space-y-2.5">
+      <div
+        data-guide-target="settings-sections"
+        className="space-y-2.5"
+      >
         {/* SECTION 1: Profile & Board Goals */}
         <div
           className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
@@ -2069,7 +2117,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     Interactive Website Guide
                   </p>
                   <p className="text-[10px] text-[var(--text-muted)] truncate">
-                    Live on-screen walkthrough with MCQs
+                    AI voice-first walkthrough in Hindi, English &amp; Hinglish
                   </p>
                 </div>
               </div>

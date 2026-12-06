@@ -129,7 +129,10 @@ export const AuraAIStudio: React.FC<{ initialTopic?: string; onClose?: () => voi
   };
 
   return (
-    <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl overflow-hidden flex flex-col text-[var(--text-primary)]">
+    <div
+      data-guide-target="aura-ai-workspace"
+      className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl overflow-hidden flex flex-col text-[var(--text-primary)]"
+    >
       {/* Studio Top Bar */}
       <div className="p-4 sm:p-5 bg-[var(--bg-elevated)] border-b border-[var(--border-color)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">

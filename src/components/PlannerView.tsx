@@ -189,7 +189,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   return (
     <div className="space-y-6 pb-16 sm:pb-20 animate-in fade-in min-w-0">
       {/* Header */}
-      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm">
+      <div
+        data-guide-target="planner-workspace"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
@@ -427,7 +430,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         </div>
 
         {/* Board Exam Date-Sheet Section */}
-        <div className="lg:col-span-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
+        <div
+          data-guide-target="planner-datesheet"
+          className="lg:col-span-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4"
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold text-[var(--text-primary)] flex items-center gap-2">
               <CalendarDays className="w-5 h-5 text-cyan-400 shrink-0" />

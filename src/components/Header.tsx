@@ -140,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
           <PWAInstallButton variant="header-desktop" className="hidden sm:inline-flex" />
 
           {/* Theme Mode Selector */}
-          <div className="relative shrink-0" ref={themeMenuRef}>
+          <div className="relative shrink-0" ref={themeMenuRef} data-guide-target="theme-switcher">
             <button
               type="button"
               onClick={() => {

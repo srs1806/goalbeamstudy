@@ -16,10 +16,12 @@ export type UpdateChangeScope =
 export interface AppUpdateChangeItem {
   id: string;
   scope: UpdateChangeScope;
+  emoji?: string;
   title: string;
   description: string;
   actionScreen?: ActiveScreen;
   actionLabel?: string;
+  customAction?: 'open-guide' | 'open-cloud-sync' | 'open-notifications';
 }
 
 export interface AppReleaseEntry {
@@ -44,14 +46,14 @@ export const NOTIFIED_APP_VERSION_KEY = 'zenith_notified_app_version';
 /**
  * Current baseline release version.
  * Whenever you deploy a future update:
- * 1. Bump CURRENT_APP_VERSION (e.g. '2026.11.25.1')
+ * 1. Bump CURRENT_APP_VERSION (e.g. '2026.12.06.1')
  * 2. Append a matching AppReleaseEntry to APP_RELEASES below.
  *    - Mark form changes as scope: 'form-change'
  *    - Mark new features as scope: 'new-feature'
  *    - Mark home/main-screen tweaks as scope: 'main-screen-only' (automatically excluded from banner/notification)
  *    - Mark existing-section tweaks as scope: 'accessible-without-reset' (automatically excluded from banner/notification)
  */
-export const CURRENT_APP_VERSION = '2026.11.22.1';
+export const CURRENT_APP_VERSION = '2026.12.06.1';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
   {
@@ -60,6 +62,62 @@ export const APP_RELEASES: AppReleaseEntry[] = [
     headline: 'Baseline Release',
     summary: 'Core CBSE Class 10 study workspace with smart update notifications.',
     changes: [],
+  },
+  {
+    version: '2026.12.06.1',
+    releasedAt: '2026-12-06T02:00:00.000Z',
+    headline: 'Fresh Features & Smarter Sync Ready!',
+    summary: 'Short & crisp highlights of what is new on Goalbeam.',
+    changes: [
+      {
+        id: 'cross-device-sync',
+        scope: 'new-feature',
+        emoji: '🔐',
+        title: 'Username & Password Sync',
+        description: 'Open your exact same account & study data on any phone or PC.',
+        actionScreen: 'settings',
+        actionLabel: 'Set Up Sync',
+        customAction: 'open-cloud-sync',
+      },
+      {
+        id: 'device-only-logout',
+        scope: 'new-feature',
+        emoji: '📱',
+        title: 'Device-Only Logout Option',
+        description: 'Log out from one device safely without deleting saved cloud progress.',
+        actionScreen: 'settings',
+        actionLabel: 'View in Settings',
+      },
+      {
+        id: 'ai-voice-guide',
+        scope: 'new-feature',
+        emoji: '🎙️',
+        title: 'AI Voice Website Guide',
+        description: 'Live interactive voice walkthrough in English, Hindi, or Hinglish.',
+        actionScreen: 'dashboard',
+        actionLabel: 'Open Guide',
+        customAction: 'open-guide',
+      },
+      {
+        id: 'daily-notif-toaster',
+        scope: 'new-feature',
+        emoji: '🔔',
+        title: 'One-Tap Daily Target Alerts',
+        description: 'Quick banner on the main screen to turn on daily study notifications.',
+        actionScreen: 'settings',
+        actionLabel: 'Alert Settings',
+        customAction: 'open-notifications',
+      },
+      {
+        id: 'insights-zones-dropdown',
+        scope: 'new-feature',
+        emoji: '📊',
+        title: 'Smarter Insights & Focus Topics',
+        description: 'Today completion, exact improvement topics, and zone filter dropdown.',
+        actionScreen: 'insights',
+        actionLabel: 'Open Insights',
+      },
+    ],
   },
 ];
 

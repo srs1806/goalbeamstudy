@@ -94,7 +94,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          cacheId: 'goalbeam-sw-v4',
+          cacheId: 'goalbeam-sw-v5',
           importScripts: [`${swPrefix}sw-notifications.js`],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,webmanifest,json}'],
           globIgnores: [
@@ -121,10 +121,10 @@ export default defineConfig(() => {
           clientsClaim: true,
           skipWaiting: true,
           navigateFallback: `${swPrefix}index.html`,
-          navigateFallbackDenylist: [/\/api\//],
+          navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
-              urlPattern: /\/api\/guide\/tts/i,
+              urlPattern: /^\/api\/.*/i,
               handler: 'NetworkOnly',
             },
             {
@@ -161,17 +161,6 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'app-updates-cache',
                 networkTimeoutSeconds: 3,
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /\/api\/leaderboard$/i,
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'leaderboard-cache',
-                networkTimeoutSeconds: 4,
                 cacheableResponse: {
                   statuses: [0, 200],
                 },

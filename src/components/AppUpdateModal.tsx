@@ -1,7 +1,7 @@
 import React from 'react';
-import { Sparkles, ClipboardEdit, ArrowRight, RefreshCw, X, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, RefreshCw, X, CheckCircle2, Sparkles } from 'lucide-react';
 import { PendingAppUpdateSummary, AppUpdateChangeItem } from '../data/appUpdates';
-import { IconFrame } from './ui/IconFrame';
+import logoImg256 from '../assets/logo-256.png';
 
 interface AppUpdateModalProps {
   update: PendingAppUpdateSummary | null;
@@ -20,20 +20,10 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     return null;
   }
 
-  const hasFormChange = update.changes.some((c) => c.scope === 'form-change');
-  const hasNewFeature = update.changes.some((c) => c.scope === 'new-feature');
-
-  const headerSubtitle =
-    hasFormChange && hasNewFeature
-      ? 'Form Updates & New Features Added'
-      : hasFormChange
-      ? 'Setup Form Updated'
-      : 'New Feature Added';
-
   const resolveDefaultLabel = (item: AppUpdateChangeItem): string => {
     if (item.actionLabel) return item.actionLabel;
-    if (item.scope === 'form-change') return 'Review Form (Keep Progress)';
-    return 'Explore Feature';
+    if (item.scope === 'form-change') return 'Update Form';
+    return 'Try Feature';
   };
 
   return (
@@ -41,28 +31,37 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="app-update-modal-title"
-      className="fixed inset-0 z-[126] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-hidden animate-in fade-in duration-200"
+      className="fixed inset-0 z-[126] bg-black/70 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-hidden animate-in fade-in duration-300"
     >
-      <div className="relative w-full sm:max-w-xl max-h-[92dvh] rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] overflow-hidden flex flex-col text-[var(--text-primary)]">
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+      <div className="relative w-full sm:max-w-lg max-h-[90dvh] rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--accent-primary)]/40 shadow-2xl overflow-hidden flex flex-col text-[var(--text-primary)] animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-300">
+        {/* Top Accent Ribbon */}
+        <div
+          aria-hidden="true"
+          className="h-1 w-full bg-gradient-to-r from-[var(--accent-primary)] via-emerald-400 to-amber-400 shrink-0"
+        />
+
+        <div className="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0">
           <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
         </div>
 
-        {/* Header */}
-        <div className="px-4 sm:px-6 py-4 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-color)] flex items-start justify-between gap-3 shrink-0">
-          <div className="flex items-start gap-3 min-w-0">
-            <IconFrame icon={Sparkles} size="md" tone="accent" />
+        {/* Crisp Brand Header with Official Logo */}
+        <div className="px-4 sm:px-5 py-3.5 bg-[var(--bg-elevated)]/70 border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 shadow-md overflow-hidden flex items-center justify-center shrink-0">
+              <img
+                src={logoImg256}
+                alt="Goalbeam Logo"
+                className="w-full h-full object-cover"
+              />
+            </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono text-[var(--text-muted)]">
-                <span className="font-semibold text-[var(--accent-primary)] uppercase tracking-wider">
-                  {headerSubtitle}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>v{update.latestVersion}</span>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--accent-primary)] font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>What&apos;s New · v{update.latestVersion}</span>
               </div>
               <h2
                 id="app-update-modal-title"
-                className="text-base sm:text-lg font-bold text-[var(--text-primary)] mt-1 leading-snug break-words tracking-tight"
+                className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] leading-snug truncate"
               >
                 {update.headline}
               </h2>
@@ -72,80 +71,74 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
           <button
             type="button"
             onClick={onDismiss}
-            aria-label="Close update screen"
+            aria-label="Close update banner"
             className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0 flex items-center justify-center"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Qualifying Changes List */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-3">
+        {/* Short, Crisp Graphic Cards */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-2.5">
           {update.changes.map((item) => {
-            const isForm = item.scope === 'form-change';
-            const canOpenTarget = Boolean(item.actionScreen || isForm);
+            const canOpenTarget = Boolean(item.actionScreen || item.customAction || item.scope === 'form-change');
 
             return (
               <div
                 key={item.id}
-                className="group p-4 rounded-xl border border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--bg-elevated)]/40 transition-colors"
+                className="p-3 rounded-xl border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 bg-[var(--bg-elevated)]/45 transition-colors flex items-center justify-between gap-3"
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <IconFrame
-                    icon={isForm ? ClipboardEdit : Sparkles}
-                    size="sm"
-                    tone={isForm ? 'amber' : 'accent'}
-                    className="mt-0.5"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="text-[11px] font-mono font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                      {isForm ? 'Form Update' : 'New Feature'}
-                    </div>
-                    <h3 className="text-sm font-bold text-[var(--text-primary)] leading-snug break-words">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div
+                    aria-hidden="true"
+                    className="w-10 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-center text-xl shrink-0 shadow-sm"
+                  >
+                    {item.emoji || (item.scope === 'form-change' ? '📝' : '✨')}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug break-words">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words">
+                    <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] leading-snug break-words mt-0.5">
                       {item.description}
                     </p>
                   </div>
                 </div>
 
                 {canOpenTarget && (
-                  <div className="mt-3 pt-3 border-t border-[var(--border-color)] flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => onOpenChangeTarget(item)}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-opacity"
-                    >
-                      <span>{resolveDefaultLabel(item)}</span>
-                      <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenChangeTarget(item)}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-opacity whitespace-nowrap shrink-0"
+                  >
+                    <span>{resolveDefaultLabel(item)}</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+                  </button>
                 )}
               </div>
             );
           })}
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-4 sm:px-6 py-3.5 bg-[var(--bg-elevated)] border-t border-[var(--border-color)] flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 shrink-0">
+        {/* Clean Footer */}
+        <div className="px-4 sm:px-5 py-3 bg-[var(--bg-elevated)] border-t border-[var(--border-color)] flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
           {update.isLiveServerUpdate && onReloadToLatest && (
             <button
               type="button"
               onClick={onReloadToLatest}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
             >
-              <RefreshCw className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.75} />
-              <span>Refresh to Load Update</span>
+              <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} />
+              <span>Load Latest Update</span>
             </button>
           )}
           <button
             type="button"
             onClick={onDismiss}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-opacity"
+            className="min-h-[42px] px-5 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-opacity whitespace-nowrap"
           >
-            <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
-            <span>Got It, Continue</span>
+            <CheckCircle2 className="w-4 h-4" strokeWidth={2} />
+            <span>Got It!</span>
           </button>
         </div>
       </div>

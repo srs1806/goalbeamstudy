@@ -576,7 +576,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   return (
     <div className="space-y-6 pb-16 sm:pb-20 animate-in fade-in min-w-0">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm space-y-4">
+      <div
+        data-guide-target="practice-controls"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm space-y-4"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
@@ -592,7 +595,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         </div>
 
         {/* Clean Segmented Mode Switcher */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+        <div
+          data-guide-target="practice-mode-tabs"
+          className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]"
+        >
           <button
             type="button"
             onClick={() => setActiveTab('mcq')}

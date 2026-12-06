@@ -328,8 +328,8 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
       },
       {
         label: '95+ Mastery Hub & Sync',
-        replyHinglish: 'Smart revision! Mistake Notebook, 80-mark mocks aur cross-device sync aapke har mark ko safe rakhte hain.',
-        replyEnglish: 'Smart mastery! Your Mistake Notebook, 80-mark mocks, and cross-device sync keep every mark safe.',
+        replyHinglish: 'Smart revision! Insights improvement topics, 80-mark mocks aur cross-device sync aapke har mark ko safe rakhte hain.',
+        replyEnglish: 'Smart mastery! Insights improvement topics, 80-mark mocks, and cross-device sync keep every mark safe.',
       },
     ],
   },

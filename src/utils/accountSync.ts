@@ -1,29 +1,7 @@
 import { Profile } from '../types/tracker';
 
-const CLOUD_SESSION_STORAGE_KEY = 'goalbeam_cloud_session_v1';
-
-function readPersistedSession(): { token: string | null; username: string | null } {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return { token: null, username: null };
-    }
-    const raw = window.localStorage.getItem(CLOUD_SESSION_STORAGE_KEY);
-    if (!raw) return { token: null, username: null };
-    const parsed = JSON.parse(raw);
-    const token = typeof parsed?.token === 'string' && parsed.token.trim() ? parsed.token.trim() : null;
-    const username =
-      typeof parsed?.username === 'string' && parsed.username.trim()
-        ? parsed.username.trim().toLowerCase()
-        : null;
-    return { token, username };
-  } catch {
-    return { token: null, username: null };
-  }
-}
-
-const initialPersistedSession = readPersistedSession();
-let inMemoryAuthToken: string | null = initialPersistedSession.token;
-let inMemoryAuthUsername: string | null = initialPersistedSession.username;
+let inMemoryAuthToken: string | null = null;
+let inMemoryAuthUsername: string | null = null;
 
 export function getInMemoryAuthToken(): string | null {
   return inMemoryAuthToken;
@@ -36,32 +14,11 @@ export function getInMemoryAuthUsername(): string | null {
 export function setInMemoryAuthSession(token: string | null, username?: string | null): void {
   inMemoryAuthToken = token ? token.trim() : null;
   inMemoryAuthUsername = username ? username.trim().toLowerCase() : null;
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      if (inMemoryAuthToken) {
-        window.localStorage.setItem(
-          CLOUD_SESSION_STORAGE_KEY,
-          JSON.stringify({ token: inMemoryAuthToken, username: inMemoryAuthUsername })
-        );
-      } else {
-        window.localStorage.removeItem(CLOUD_SESSION_STORAGE_KEY);
-      }
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
 }
 
 export function clearInMemoryAuthSession(): void {
   inMemoryAuthToken = null;
   inMemoryAuthUsername = null;
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(CLOUD_SESSION_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 export function validateCredentialsFormat(usernameRaw: string, passwordRaw: string): string | null {

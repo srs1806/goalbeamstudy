@@ -122,6 +122,27 @@ export const LAST_VISIT_STORAGE_KEY = 'zenith_last_visit_timestamp';
 export const NOTIFS_PAUSED_INACTIVITY_KEY = 'zenith_notifs_paused_inactivity';
 export const VISIT_COUNT_STORAGE_KEY = 'zenith_user_visit_count';
 export const NOTIF_PROMPT_DISMISSED_KEY = 'zenith_morning_notif_prompt_dismissed';
+export const DEVICE_NOTIF_CONFIRMED_KEY = 'goalbeam_device_notif_confirmed';
+
+export function isDeviceDailyNotifConfirmed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(DEVICE_NOTIF_CONFIRMED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setDeviceDailyNotifConfirmed(confirmed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (confirmed) {
+      localStorage.setItem(DEVICE_NOTIF_CONFIRMED_KEY, 'true');
+    } else {
+      localStorage.removeItem(DEVICE_NOTIF_CONFIRMED_KEY);
+    }
+  } catch {}
+}
 
 /**
  * Returns total recorded visits across sessions.
@@ -216,7 +237,12 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      const existingReg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+      if (!existingReg) {
+        navigator.serviceWorker
+          .register(getAppAssetUrl('sw-notifications.js'), { scope: '/' })
+          .catch(() => {});
+      }
     }
 
     const currentPerm = getNotificationPermission();
@@ -618,7 +644,9 @@ export async function showStudyNotification(
       let reg = await navigator.serviceWorker.getRegistration();
       if (!reg) {
         const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
-        reg = await navigator.serviceWorker.register(getAppAssetUrl('sw.js'), { scope: swScope });
+        reg = await navigator.serviceWorker
+          .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
+          .catch(() => undefined);
       }
       if (reg && typeof reg.showNotification === 'function') {
         if (reg.active) {

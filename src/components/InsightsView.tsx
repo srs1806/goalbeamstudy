@@ -580,7 +580,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
       {/* Left Panel  = Syllabus Completed + How Much Is Done Today             */}
       {/* Right Panel = Improvement Subjects + Exact Topic To Improve           */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+      <div
+        data-guide-target="insights-panels"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start"
+      >
         {/* LEFT PANEL (Desktop Left / Mobile Top): Syllabus Completion & Done Today */}
         <div className="lg:col-span-7 space-y-4 min-w-0">
           {/* Done Today Card */}
@@ -1243,7 +1246,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           {/* Priority Zone Dropdown Card (Shows ONLY Selected Zone — Never All 3 At Once) */}
           {zoneSummary.hasEnrolledZoneSubjects && (() => {
             const zoneDropdownCard = (
-              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3">
+              <div
+                data-guide-target="insights-zone-dropdown"
+                className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3"
+              >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2 min-w-0">
