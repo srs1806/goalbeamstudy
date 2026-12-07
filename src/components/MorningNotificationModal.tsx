@@ -43,7 +43,7 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
   const [isStarting, setIsStarting] = useState(false);
 
   useEffect(() => {
-    if (payload) {
+    if (payload && payload.previewMode !== 'screens') {
       try {
         playCustomMorningNotificationSound(payload.soundType || 'zenith-symphony');
         setIsPlayingSound(true);

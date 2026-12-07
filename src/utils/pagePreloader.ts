@@ -1,3 +1,5 @@
+import type { ActiveScreen } from '../types/tracker';
+
 // On-demand memoized page loaders so each section downloads only when clicked.
 // Failed dynamic imports reset their cached promise and retry once cleanly on flaky mobile networks.
 
@@ -76,3 +78,30 @@ export const loadAuraAIStudio = () =>
   loadWithRetry(() => import('../components/AuraAIStudio'), (p) => {
     auraAIPromise = p;
   });
+
+export function preloadScreenChunk(screen: ActiveScreen): Promise<unknown> {
+  switch (screen) {
+    case 'onboarding':
+      return loadOnboarding().catch(() => {});
+    case 'chapters':
+      return loadChaptersView().catch(() => {});
+    case 'practice':
+      return loadPracticeView().catch(() => {});
+    case 'planner':
+      return loadPlannerView().catch(() => {});
+    case 'insights':
+      return loadInsightsView().catch(() => {});
+    case 'resources':
+      return loadResourcesView().catch(() => {});
+    case 'focus':
+      return loadFocusTimerView().catch(() => {});
+    case 'settings':
+      return loadSettingsView().catch(() => {});
+    case 'aura-ai':
+      return loadAuraAIStudio().catch(() => {});
+    case 'dashboard':
+    default:
+      return Promise.resolve();
+  }
+}
+

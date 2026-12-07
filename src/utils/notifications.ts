@@ -237,11 +237,20 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const existingReg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-      if (!existingReg) {
-        navigator.serviceWorker
+      let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+      if (!reg) {
+        reg = await navigator.serviceWorker
           .register(getAppAssetUrl('sw-notifications.js'), { scope: '/' })
-          .catch(() => {});
+          .catch(() => undefined);
+      }
+      if (reg && 'periodicSync' in reg) {
+        try {
+          await (reg as any).periodicSync.register('goalbeam-daily-target', {
+            minInterval: 4 * 60 * 60 * 1000,
+          });
+        } catch {
+          // Periodic background sync requires installed PWA & Chromium permission
+        }
       }
     }
 
@@ -254,6 +263,47 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   } catch (err) {
     console.warn('Notification permission request:', err);
     return getNotificationPermission();
+  }
+}
+
+export async function syncDailyNotificationScheduleToSW(
+  profile: Profile,
+  language: LanguageMode = 'en'
+): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+    if (!reg) {
+      reg = await navigator.serviceWorker
+        .register(getAppAssetUrl('sw-notifications.js'), { scope: '/' })
+        .catch(() => undefined);
+    }
+    const targetWorker = reg?.active || reg?.waiting || reg?.installing;
+    if (!targetWorker) return;
+
+    const payload = buildSectionWiseMorningPayload(profile, language);
+    const topTarget = payload.sectionTargets[0];
+    const title = topTarget
+      ? `🌅 Today's Target: ${topTarget.chapterPrefix} ${topTarget.chapterNo} - ${topTarget.chapterName}`
+      : `🌅 Today's Study Target: ${payload.studentName}`;
+    const body = topTarget
+      ? `📚 ${topTarget.subjectName} (${topTarget.sectionName}) • Next: ${topTarget.nextStageLabel}\n🎯 Goal: ${payload.dailyStageGoal} Stages/Day`
+      : `🔥 ${payload.streakCount}d Streak • ⏳ ${payload.daysLeft}d to 1st Paper`;
+
+    targetWorker.postMessage({
+      type: 'SYNC_DAILY_NOTIFICATION_CONFIG',
+      config: {
+        enabled: profile.notificationSettings?.enabled !== false,
+        paused: isNotificationsPausedForInactivity(),
+        lastFiredSlotKey: profile.notificationSettings?.lastNotifiedDate || '',
+        title,
+        body,
+        icon: getAppAssetUrl('logo.png'),
+        badge: getAppAssetUrl('logo.png'),
+      },
+    });
+  } catch {
+    // Ignore SW sync failures
   }
 }
 
@@ -705,19 +755,23 @@ export async function sendMorningStudyReminder(
     return buildSectionWiseMorningPayload(profile, language);
   }
 
-  await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
+  const isSilentVideoScreenPreview = showInAppModal && previewMode === 'screens';
+
+  if (!isSilentVideoScreenPreview) {
+    await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
+  }
 
   const payload = buildSectionWiseMorningPayload(profile, language);
   if (showInAppModal) {
     payload.previewMode = previewMode;
   }
 
-  // 1. Play distinctive custom morning notification melody if explicit modal test
-  if (showInAppModal) {
+  // Strictly silent for OS device video preview ('screens' -> no audio, only video)
+  if (showInAppModal && !isSilentVideoScreenPreview) {
     playCustomMorningNotificationSound(payload.soundType);
   }
 
-  // 2. Dispatch in-app modal event only when explicitly requested (do not pop up on start)
+  // Dispatch in-app modal event when explicitly requested
   if (showInAppModal && typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent<MorningNotificationPayload>(MORNING_NOTIFICATION_EVENT, {
@@ -726,7 +780,11 @@ export async function sendMorningStudyReminder(
     );
   }
 
-  // 3. Build top target notification for OS notification bar (mobile pull-down & laptop corner)
+  if (isSilentVideoScreenPreview) {
+    return payload;
+  }
+
+  // Build top target notification for OS notification bar (mobile pull-down & laptop corner)
   const topTarget = payload.sectionTargets[0];
   const notifTitle = topTarget
     ? `🌅 Today's Target: ${topTarget.chapterPrefix} ${topTarget.chapterNo} - ${topTarget.chapterName}`
@@ -743,6 +801,8 @@ export async function sendMorningStudyReminder(
     icon: getAppAssetUrl('logo.png'),
     image: bannerImage,
   });
+
+  await syncDailyNotificationScheduleToSW(profile, language);
 
   return payload;
 }

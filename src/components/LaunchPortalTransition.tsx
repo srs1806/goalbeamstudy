@@ -1,7 +1,5 @@
 import React, { useEffect, useState, useRef, useId } from 'react';
 import logoImg256 from '../assets/logo-256.png';
-import realOpenBookImg from '../assets/images/real_open_book_1796486433836.jpg';
-import realLeafImg from '../assets/images/real_botanical_leaf_1796486434477.jpg';
 import { playSoftStartupChime } from '../utils/audio';
 
 export type LaunchTransitionMode = 'welcome-launch' | 'onboarding-complete' | 'tour-complete';
@@ -22,60 +20,19 @@ interface LaunchPortalTransitionProps {
 
 type EntranceStage = 'story' | 'transforming' | 'gliding';
 
-const BOOK_LEFT_CLIP =
-  'polygon(0% 0%, 50.4% 0%, 49.1% 14%, 50.8% 28%, 48.9% 42%, 50.9% 56%, 49.0% 70%, 50.6% 85%, 49.2% 100%, 0% 100%)';
-
-const BOOK_RIGHT_CLIP =
-  'polygon(50.4% 0%, 100% 0%, 100% 100%, 49.2% 100%, 50.6% 85%, 49.0% 70%, 50.9% 56%, 48.9% 42%, 50.8% 28%, 49.1% 14%)';
-
-const MAGIC_SPARKS: ReadonlyArray<{ x: string; y: string; color: string; size: number; delay: string }> = [
-  { x: '-62px', y: '-44px', color: '#fde047', size: 4.5, delay: '5680ms' },
-  { x: '64px', y: '-46px', color: '#7dd3fc', size: 4.5, delay: '5740ms' },
-  { x: '-72px', y: '8px', color: '#38bdf8', size: 4, delay: '5820ms' },
-  { x: '70px', y: '14px', color: '#fef08a', size: 4, delay: '5880ms' },
-  { x: '-46px', y: '56px', color: '#fbbf24', size: 4, delay: '5940ms' },
-  { x: '48px', y: '54px', color: '#38bdf8', size: 4.5, delay: '6000ms' },
-  { x: '0px', y: '-72px', color: '#fef9c3', size: 4, delay: '5840ms' },
-  { x: '0px', y: '72px', color: '#7dd3fc', size: 3.5, delay: '6040ms' },
-  { x: '-36px', y: '-62px', color: '#bae6fd', size: 3.5, delay: '6100ms' },
-  { x: '40px', y: '-60px', color: '#fde047', size: 3.5, delay: '6160ms' },
+const CIRCUIT_NODES: ReadonlyArray<{
+  cx: number;
+  cy: number;
+  r: number;
+  color: string;
+  delay: string;
+}> = [
+  { cx: 74, cy: 62, r: 4.3, color: '#fde047', delay: '6020ms' },
+  { cx: 72, cy: 99, r: 4.1, color: '#38bdf8', delay: '6180ms' },
+  { cx: 168, cy: 73, r: 4.5, color: '#fde047', delay: '6340ms' },
+  { cx: 196, cy: 92, r: 4.0, color: '#38bdf8', delay: '6500ms' },
+  { cx: 176, cy: 148, r: 4.2, color: '#fbbf24', delay: '6660ms' },
 ];
-
-const IllustratedOpenBookFallback: React.FC = () => (
-  <svg viewBox="0 0 256 256" fill="none" className="w-full h-full" aria-hidden="true">
-    <rect x="20" y="48" width="108" height="160" rx="8" fill="#1e293b" stroke="#fbbf24" strokeWidth="3" />
-    <rect x="128" y="48" width="108" height="160" rx="8" fill="#1e293b" stroke="#fbbf24" strokeWidth="3" />
-    <path d="M 28 56 H 124 V 200 H 28 Z" fill="#fef3c7" />
-    <path d="M 132 56 H 228 V 200 H 132 Z" fill="#fef3c7" />
-    <line x1="40" y1="80" x2="112" y2="80" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="2" />
-    <line x1="40" y1="100" x2="112" y2="100" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="2" />
-    <line x1="40" y1="120" x2="112" y2="120" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="2" />
-    <line x1="144" y1="80" x2="216" y2="80" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="2" />
-    <line x1="144" y1="100" x2="216" y2="100" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="2" />
-    <line x1="144" y1="120" x2="216" y2="120" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="2" />
-    <rect x="124" y="48" width="8" height="160" fill="#0f172a" />
-  </svg>
-);
-
-const IllustratedLeafFallback: React.FC<{ uid: string }> = ({ uid }) => (
-  <svg viewBox="0 0 256 256" fill="none" className="w-full h-full" aria-hidden="true">
-    <defs>
-      <linearGradient id={`${uid}-leafFb`} x1="20%" y1="10%" x2="80%" y2="90%">
-        <stop offset="0%" stopColor="#4ade80" />
-        <stop offset="55%" stopColor="#16a34a" />
-        <stop offset="100%" stopColor="#15803d" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M 128 24 C 176 62 194 128 164 190 C 148 212 136 224 128 232 C 120 224 108 212 92 190 C 62 128 80 62 128 24 Z"
-      fill={`url(#${uid}-leafFb)`}
-      stroke="#86efac"
-      strokeWidth="3"
-    />
-    <path d="M 128 36 V 236" stroke="#dcfce7" strokeWidth="4" strokeLinecap="round" />
-    <path d="M 128 92 L 96 68 M 128 92 L 160 68 M 128 134 L 90 106 M 128 134 L 166 106 M 128 176 L 98 148 M 128 176 L 158 148" stroke="#bbf7d0" strokeWidth="2.5" strokeLinecap="round" />
-  </svg>
-);
 
 export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   mode,
@@ -90,12 +47,10 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   const [activeBeat, setActiveBeat] = useState<number>(1);
   const [isPainted, setIsPainted] = useState<boolean>(false);
   const [isLogoReady, setIsLogoReady] = useState<boolean>(false);
-  const [useBookFallback, setUseBookFallback] = useState<boolean>(false);
-  const [useLeafFallback, setUseLeafFallback] = useState<boolean>(false);
   const [useLogoFallback, setUseLogoFallback] = useState<boolean>(false);
   const [glideTransform, setGlideTransform] = useState<string>('translate3d(0px, 0px, 0) scale(1)');
   const [loadingProgress, setLoadingProgress] = useState<number>(4);
-  const [statusText, setStatusText] = useState<string>('Opening your study book');
+  const [statusText, setStatusText] = useState<string>('Focusing your intent');
 
   const emblemRef = useRef<HTMLDivElement>(null);
   const logoImgRef = useRef<HTMLImageElement>(null);
@@ -112,27 +67,8 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     setIsLogoReady(true);
   };
 
-  // Preload & decode the open book, botanical leaf, and official emblem before starting animations
   useEffect(() => {
     let active = true;
-
-    const preloadAsset = (src: string, onFail?: () => void): Promise<void> =>
-      new Promise((resolve) => {
-        const img = new Image();
-        img.decoding = 'sync';
-        img.onload = () => {
-          if (typeof img.decode === 'function') {
-            img.decode().catch(() => {}).finally(() => resolve());
-          } else {
-            resolve();
-          }
-        };
-        img.onerror = () => {
-          onFail?.();
-          resolve();
-        };
-        img.src = src;
-      });
 
     const logoEl = logoImgRef.current;
     if (logoEl && logoEl.complete && logoEl.naturalWidth > 0) {
@@ -145,21 +81,12 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
     const safetyTimeout = window.setTimeout(() => {
       if (active) setIsPainted(true);
-    }, 900);
+    }, 350);
 
-    Promise.all([
-      preloadAsset(realOpenBookImg, () => {
-        if (active) setUseBookFallback(true);
-      }),
-      preloadAsset(realLeafImg, () => {
-        if (active) setUseLeafFallback(true);
-      }),
-    ]).finally(() => {
-      window.clearTimeout(safetyTimeout);
+    window.requestAnimationFrame(() => {
       if (active) {
-        window.requestAnimationFrame(() => {
-          if (active) setIsPainted(true);
-        });
+        window.clearTimeout(safetyTimeout);
+        setIsPainted(true);
       }
     });
 
@@ -190,17 +117,17 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     let transformStartedAtMs: number | null = null;
     let lastBeat = 1;
 
-    // Proper 10-Second (10,000ms) Element-by-Element Emblem Choreography:
-    //   0    – 1400ms : 01. Real open book unfolds gently at center
-    //   1400 – 2920ms : 02. Center spine tears; right half peels away cleanly, left wing tucks into left slot
-    //   2920 – 4520ms : 03. Fresh botanical leaf enters cleanly on the right & pivots smoothly from stem to +39deg
-    //   4520 – 5620ms : 04. Sculpted center 'S' bridges the book wing and tilted leaf with crisp silhouette contrast
-    //   5620 – 7300ms : 05. Central 'S' radiates golden & cyan magic ripples + luminous circuit traces outward
-    //   7300 – 8300ms : 06. Clean diagonal prism shine sweeps smoothly across the assembled emblem
-    //   8300 – 9150ms : 07. Luminous morph into official GOALBEAM logo inside its crystal lock ring
-    //   9150 – 10000ms: Glides seamlessly into resting Hero / Header emblem slot as dashboard reveals
-    const STORY_TOTAL_MS = 8300;
-    const TRANSFORM_HOLD_MS = 850;
+    // 10-Second Architectural Optical Beam Choreography:
+    //   0    – 1300ms : 01. Optical aperture reticle & focal spark ignite at center
+    //   1300 – 2850ms : 02. Three scattered energy beams converge cleanly into central Goal Beam axis
+    //   2850 – 4500ms : 03. Left knowledge frame & right aerodynamic crest draw smoothly stroke-by-stroke
+    //   4500 – 6000ms : 04. Interlocking dual-tone Gold & Cyan core S-prism weaves the halves together
+    //   6000 – 7450ms : 05. Circuit milestone traces extend & lock onto 5 glowing nodes + resonance ring
+    //   7450 – 8350ms : 06. Specular optical prism sheen sweeps diagonally across the forged emblem
+    //   8350 – 9150ms : 07. Zero-jump crystallization into official GOALBEAM medallion
+    //   9150 – 10000ms: Seamless glide directly into Hero / Header brand slot
+    const STORY_TOTAL_MS = 8350;
+    const TRANSFORM_HOLD_MS = 800;
     const MAX_NETWORK_WAIT_MS = 9100;
     const GLIDE_DURATION_MS = 850;
 
@@ -208,7 +135,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       try {
         playSoftStartupChime();
       } catch {
-        // Ignore browser autoplay guard prior to interaction
+        // Ignore browser autoplay guard prior to user gesture
       }
     };
 
@@ -315,33 +242,33 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
       if (elapsedMs < STORY_TOTAL_MS) {
         setStage('story');
-        const p = Math.round(4 + (elapsedMs / STORY_TOTAL_MS) * 79);
+        const p = Math.round(4 + (elapsedMs / STORY_TOTAL_MS) * 80);
         setLoadingProgress(p);
 
-        if (elapsedMs < 1400) {
+        if (elapsedMs < 1300) {
           updateBeat(1);
-          setStatusText('Opening your study book');
-        } else if (elapsedMs < 2920) {
+          setStatusText('Focusing your intent');
+        } else if (elapsedMs < 2850) {
           updateBeat(2);
-          setStatusText('Shaping the left knowledge wing');
-        } else if (elapsedMs < 4520) {
+          setStatusText('Converging effort into one beam');
+        } else if (elapsedMs < 4500) {
           updateBeat(3);
-          setStatusText('Balancing growth with a tilted leaf');
-        } else if (elapsedMs < 5620) {
+          setStatusText('Structuring your syllabus arcs');
+        } else if (elapsedMs < 6000) {
           updateBeat(4);
-          setStatusText('Anchoring the core S at center');
-        } else if (elapsedMs < 7300) {
+          setStatusText('Forging the central focus prism');
+        } else if (elapsedMs < 7450) {
           updateBeat(5);
-          setStatusText('Radiating circuit light from center');
+          setStatusText('Connecting milestone circuit nodes');
         } else {
           updateBeat(6);
-          setStatusText('Polishing with a soft prism shine');
+          setStatusText('Polishing optical emblem');
         }
       } else if (!isLogoReadyRef.current && elapsedMs < MAX_NETWORK_WAIT_MS) {
         setStage('story');
         updateBeat(6);
-        setLoadingProgress(84);
-        setStatusText('Preparing your GOALBEAM emblem');
+        setLoadingProgress(85);
+        setStatusText('Crystallizing GOALBEAM emblem');
       } else {
         if (!isLogoReadyRef.current) {
           setUseLogoFallback(true);
@@ -353,7 +280,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
           updateBeat(7);
         }
         const transformElapsed = elapsedMs - transformStartedAtMs;
-        const p = Math.round(84 + Math.min(1, transformElapsed / TRANSFORM_HOLD_MS) * 16);
+        const p = Math.round(85 + Math.min(1, transformElapsed / TRANSFORM_HOLD_MS) * 15);
         setLoadingProgress(p);
         setStatusText(`Calibrated for your ${targetPercentage}% board goal`);
 
@@ -399,7 +326,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       ? `Personalized Workspace Ready for ${formattedStudentName}`
       : mode === 'tour-complete'
       ? `Guided Tour Complete · Keep Shining, ${formattedStudentName}`
-      : 'CBSE Class 10 · Course & Board Exam Mastery';
+      : 'Scattered Effort to Focused Mastery';
 
   return (
     <div
@@ -408,7 +335,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       aria-label="GOALBEAM Welcome Entrance"
       className="fixed inset-0 z-[99999] flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-hidden pointer-events-none"
     >
-      {/* Theme-Matched Full-Screen Backdrop (fades gently while finished logo glides to slot) */}
+      {/* Theme-Matched Backdrop */}
       <div
         aria-hidden="true"
         className="absolute inset-0"
@@ -429,7 +356,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle 38vmax at 62% 54%, rgba(251, 191, 36, 0.08) 0%, transparent 62%)',
+              'radial-gradient(circle 36vmax at 62% 54%, rgba(251, 191, 36, 0.08) 0%, transparent 62%)',
           }}
         />
         <div
@@ -437,7 +364,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
           style={{
             backgroundImage: 'radial-gradient(var(--text-primary) 1px, transparent 1px)',
             backgroundSize: '28px 28px',
-            opacity: 0.08,
+            opacity: 0.07,
             WebkitMaskImage:
               'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
             maskImage:
@@ -446,7 +373,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         />
       </div>
 
-      {/* Responsive Center Showcase Stage */}
+      {/* Center Showcase Medallion */}
       <div className="relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible">
         <div
           ref={emblemRef}
@@ -462,7 +389,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
             willChange: 'transform',
           }}
         >
-          {/* Architectural Outer Reticle + Orbital Ring Around Stage */}
+          {/* Outer Dual-Axis Optical Compass Ring */}
           <div
             aria-hidden="true"
             className={`absolute -inset-6 pointer-events-none ${
@@ -479,7 +406,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 cy="128"
                 r="122"
                 stroke="#38bdf8"
-                strokeOpacity="0.32"
+                strokeOpacity="0.34"
                 strokeWidth="1"
                 strokeDasharray="6 10"
               />
@@ -488,14 +415,13 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 cy="128"
                 r="114"
                 stroke="#fbbf24"
-                strokeOpacity="0.22"
+                strokeOpacity="0.24"
                 strokeWidth="0.9"
                 strokeDasharray="2 14"
               />
             </svg>
           </div>
 
-          {/* Step 7 Transform Rim Highlight */}
           {isTransforming && (
             <div
               aria-hidden="true"
@@ -507,7 +433,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
             />
           )}
 
-          {/* Circular Obsidian Medallion Stage (clean dark velvet backdrop matching GOALBEAM emblem) */}
+          {/* Deep Obsidian Optical Lens Stage */}
           <div
             className="keep-dark-surface relative w-full h-full rounded-full overflow-hidden"
             style={{
@@ -516,326 +442,276 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 ? '1px solid rgba(56, 189, 248, 0.25)'
                 : isTransforming
                 ? '2px solid rgba(103, 232, 249, 0.88)'
-                : '1.5px solid rgba(56, 189, 248, 0.36)',
+                : '1.5px solid rgba(56, 189, 248, 0.38)',
               boxShadow: isGliding
                 ? '0 0 10px rgba(6, 182, 212, 0.14)'
                 : isTransforming
                 ? '0 0 44px rgba(56, 189, 248, 0.48), 0 0 24px rgba(251, 191, 36, 0.28)'
-                : '0 18px 46px rgba(2, 6, 23, 0.56), 0 0 26px rgba(56, 189, 248, 0.14), inset 0 0 26px rgba(15, 23, 42, 0.75)',
-              transition:
-                'box-shadow 520ms ease-out, border-color 520ms ease-out',
+                : '0 18px 48px rgba(2, 6, 23, 0.62), 0 0 28px rgba(56, 189, 248, 0.16), inset 0 0 28px rgba(15, 23, 42, 0.82)',
+              transition: 'box-shadow 520ms ease-out, border-color 520ms ease-out',
             }}
           >
-            {/* STEPS 1 – 6: Real Book -> Tear Right Half -> Tilted Leaf -> Center 'S' -> Magic Circuits -> Shine */}
+            {/* STEPS 1–6: Pure Architectural Optical Construction Matching GOALBEAM Geometry */}
             <div
               className="absolute inset-0 w-full h-full pointer-events-none"
               style={{
                 opacity: showFinishedEmblem ? 0 : 1,
-                transform: showFinishedEmblem ? 'scale(0.96)' : 'scale(1)',
-                transition:
-                  'opacity 720ms cubic-bezier(0.22, 1, 0.36, 1), transform 720ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transform: showFinishedEmblem ? 'scale(1)' : 'scale(1)',
+                transition: 'opacity 720ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
-              {/* STEP 1 & 2 (0–2920ms): Real Open Book Enters Whole, Tears Right Half Cleanly Away, Left Wing Tucks Left */}
-              <div
-                className={`absolute inset-[9%] ${isPainted ? 'story-book-stage' : 'opacity-0'}`}
-              >
-                {/* Left Book Wing — Settles cleanly into left quadrant (no overlap with right leaf) */}
-                <div
-                  className={`absolute inset-0 ${isPainted ? 'story-book-left-half' : ''}`}
-                  style={{
-                    clipPath: BOOK_LEFT_CLIP,
-                    WebkitClipPath: BOOK_LEFT_CLIP,
-                  }}
-                >
-                  {!useBookFallback ? (
-                    <img
-                      src={realOpenBookImg}
-                      alt="Left page of open study book"
-                      referrerPolicy="no-referrer"
-                      onError={() => setUseBookFallback(true)}
-                      className="w-full h-full object-contain pointer-events-none select-none"
-                      style={{
-                        mixBlendMode: 'lighten',
-                        filter: 'contrast(1.16) brightness(1.03)',
-                        WebkitMaskImage:
-                          'radial-gradient(ellipse 90% 74% at 50% 50%, #000 72%, transparent 98%)',
-                        maskImage:
-                          'radial-gradient(ellipse 90% 74% at 50% 50%, #000 72%, transparent 98%)',
-                      }}
-                    />
-                  ) : (
-                    <IllustratedOpenBookFallback />
-                  )}
-                </div>
-
-                {/* Right Book Half — Flush at start, then tears cleanly off & dissolves */}
-                <div
-                  className={`absolute inset-0 ${isPainted ? 'story-book-right-half' : ''}`}
-                  style={{
-                    clipPath: BOOK_RIGHT_CLIP,
-                    WebkitClipPath: BOOK_RIGHT_CLIP,
-                  }}
-                >
-                  {!useBookFallback ? (
-                    <img
-                      src={realOpenBookImg}
-                      alt="Right page tearing away"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain pointer-events-none select-none"
-                      style={{
-                        mixBlendMode: 'lighten',
-                        filter: 'contrast(1.16) brightness(1.03)',
-                        WebkitMaskImage:
-                          'radial-gradient(ellipse 90% 74% at 50% 50%, #000 72%, transparent 98%)',
-                        maskImage:
-                          'radial-gradient(ellipse 90% 74% at 50% 50%, #000 72%, transparent 98%)',
-                      }}
-                    />
-                  ) : (
-                    <IllustratedOpenBookFallback />
-                  )}
-                </div>
-
-                {/* Luminous Spine Tear Line & Delicate Paper Shreds (1380ms–2500ms) */}
-                {isPainted && (
-                  <>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 100 100"
-                      className="absolute inset-0 w-full h-full pointer-events-none story-tear-seam"
-                    >
-                      <path
-                        d="M 50.4 17 L 49.1 28 L 50.8 39 L 48.9 50 L 50.9 61 L 49.0 72 L 50.6 83"
-                        stroke="#fef9c3"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        fill="none"
-                        style={{ filter: 'drop-shadow(0 0 6px rgba(254, 240, 138, 0.92))' }}
-                      />
-                    </svg>
-                    {[
-                      { top: '24%', x: '16px', y: '-8px', rot: '26deg', delay: '1500ms', w: 5, h: 7 },
-                      { top: '40%', x: '23px', y: '2px', rot: '-34deg', delay: '1550ms', w: 6, h: 5 },
-                      { top: '54%', x: '20px', y: '9px', rot: '42deg', delay: '1600ms', w: 4, h: 6 },
-                      { top: '68%', x: '17px', y: '14px', rot: '-24deg', delay: '1650ms', w: 5, h: 4 },
-                      { top: '79%', x: '12px', y: '18px', rot: '31deg', delay: '1700ms', w: 4, h: 5 },
-                    ].map((shred, idx) => (
-                      <span
-                        key={idx}
-                        aria-hidden="true"
-                        className="absolute left-1/2 rounded-[1px] bg-amber-50/90 story-paper-shred pointer-events-none"
-                        style={
-                          {
-                            top: shred.top,
-                            width: `${shred.w}px`,
-                            height: `${shred.h}px`,
-                            boxShadow: '0 0 6px rgba(254, 243, 199, 0.65)',
-                            '--shred-x': shred.x,
-                            '--shred-y': shred.y,
-                            '--shred-rot': shred.rot,
-                            '--shred-delay': shred.delay,
-                          } as React.CSSProperties
-                        }
-                      />
-                    ))}
-                  </>
-                )}
-              </div>
-
-              {/* STEP 3 (2920–4520ms): Fresh Botanical Leaf Enters Cleanly on Right Wing & Pivots Smoothly From Stem Base (+39deg) */}
-              <div
-                className={`absolute left-[38%] top-[20%] w-[38%] h-[58%] pointer-events-none ${
-                  isPainted ? 'story-leaf-wrap' : 'opacity-0'
-                }`}
-              >
-                {!useLeafFallback ? (
-                  <img
-                    src={realLeafImg}
-                    alt="Fresh botanical leaf"
-                    referrerPolicy="no-referrer"
-                    onError={() => setUseLeafFallback(true)}
-                    className="w-full h-full object-contain pointer-events-none select-none"
-                    style={{
-                      mixBlendMode: 'lighten',
-                      filter: 'contrast(1.14) saturate(1.18) brightness(1.06)',
-                      WebkitMaskImage:
-                        'radial-gradient(ellipse 68% 84% at 50% 50%, #000 62%, transparent 95%)',
-                      maskImage:
-                        'radial-gradient(ellipse 68% 84% at 50% 50%, #000 62%, transparent 95%)',
-                    }}
-                  />
-                ) : (
-                  <IllustratedLeafFallback uid={uid} />
-                )}
-              </div>
-
-              {/* STEP 5 (5620–7300ms): Luminous Circuit Linework & Radiating Magic Flow Across Book + Leaf */}
               {isPainted && (
-                <>
-                  <svg
-                    viewBox="0 0 256 256"
-                    fill="none"
-                    aria-hidden="true"
-                    className="absolute inset-0 w-full h-full pointer-events-none"
-                  >
-                    <defs>
-                      <linearGradient id={`${uid}-traceGold`} x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#fef08a" />
-                        <stop offset="100%" stopColor="#f59e0b" />
-                      </linearGradient>
-                      <linearGradient id={`${uid}-traceCyan`} x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#7dd3fc" />
-                        <stop offset="100%" stopColor="#0284c7" />
-                      </linearGradient>
-                    </defs>
-                    {/* Left book wing golden & cyan frame lines tracing outward from center */}
-                    <path
-                      pathLength={100}
-                      d="M 122 202 C 98 182 76 170 50 164 L 50 56 C 78 60 100 72 116 88"
-                      stroke={`url(#${uid}-traceGold)`}
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="story-circuit-path"
-                      style={{ '--trace-delay': '5780ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 118 206 C 92 188 68 178 40 174 L 40 72 L 66 96 L 66 138"
-                      stroke={`url(#${uid}-traceCyan)`}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="story-circuit-path"
-                      style={{ '--trace-delay': '5920ms' } as React.CSSProperties}
-                    />
-                    {/* Right leaf wing golden border & cyan central veins tracing outward from center stem */}
-                    <path
-                      pathLength={100}
-                      d="M 130 206 C 142 196 156 188 168 180 C 198 154 214 108 214 50 C 160 58 128 84 114 108"
-                      stroke={`url(#${uid}-traceCyan)`}
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="story-circuit-path"
-                      style={{ '--trace-delay': '5840ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 142 138 L 208 56 M 174 98 L 174 74 M 164 112 L 186 112"
-                      stroke={`url(#${uid}-traceGold)`}
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      className="story-circuit-path"
-                      style={{ '--trace-delay': '6020ms' } as React.CSSProperties}
-                    />
-                  </svg>
+                <svg
+                  viewBox="0 0 256 256"
+                  fill="none"
+                  aria-hidden="true"
+                  className="w-full h-full"
+                >
+                  <defs>
+                    <radialGradient id={`${uid}-coreGlow`} cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.95" />
+                      <stop offset="32%" stopColor="#fbbf24" stopOpacity="0.45" />
+                      <stop offset="68%" stopColor="#38bdf8" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#050811" stopOpacity="0" />
+                    </radialGradient>
+                    <linearGradient id={`${uid}-goldStroke`} x1="12%" y1="8%" x2="88%" y2="92%">
+                      <stop offset="0%" stopColor="#fef08a" />
+                      <stop offset="48%" stopColor="#fbbf24" />
+                      <stop offset="100%" stopColor="#d97706" />
+                    </linearGradient>
+                    <linearGradient id={`${uid}-cyanStroke`} x1="15%" y1="10%" x2="90%" y2="90%">
+                      <stop offset="0%" stopColor="#bae6fd" />
+                      <stop offset="45%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#0284c7" />
+                    </linearGradient>
+                  </defs>
 
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  >
-                    <div
-                      className="w-[78%] h-[78%] rounded-full story-magic-core"
-                      style={{
-                        background:
-                          'radial-gradient(circle, rgba(254,249,195,0.88) 0%, rgba(251,191,36,0.46) 30%, rgba(56,189,248,0.42) 58%, transparent 78%)',
-                        mixBlendMode: 'screen',
-                      }}
+                  {/* Beat 1 (0-1300ms): Subtle Golden-Ratio Compass Lines & Core Singularity */}
+                  <g className="beam-aperture-grid">
+                    <circle
+                      cx="128"
+                      cy="128"
+                      r="86"
+                      stroke="#38bdf8"
+                      strokeOpacity="0.16"
+                      strokeWidth="0.9"
+                      strokeDasharray="3 7"
                     />
-                    <div
-                      className="absolute w-[62%] h-[62%] rounded-full story-magic-wave-1"
-                      style={{
-                        border: '2px solid rgba(253, 224, 71, 0.85)',
-                        boxShadow: '0 0 18px rgba(251, 191, 36, 0.45)',
-                      }}
+                    <circle
+                      cx="128"
+                      cy="128"
+                      r="54"
+                      stroke="#fbbf24"
+                      strokeOpacity="0.18"
+                      strokeWidth="0.8"
                     />
-                    <div
-                      className="absolute w-[62%] h-[62%] rounded-full story-magic-wave-2"
-                      style={{
-                        border: '1.5px solid rgba(56, 189, 248, 0.88)',
-                        boxShadow: '0 0 22px rgba(56, 189, 248, 0.52)',
-                      }}
+                    <line
+                      x1="28"
+                      y1="128"
+                      x2="228"
+                      y2="128"
+                      stroke="#94a3b8"
+                      strokeOpacity="0.14"
+                      strokeWidth="0.75"
                     />
-                    {MAGIC_SPARKS.map((sp, i) => (
-                      <span
-                        key={i}
-                        className="absolute rounded-full story-magic-spark"
-                        style={
-                          {
-                            width: `${sp.size}px`,
-                            height: `${sp.size}px`,
-                            backgroundColor: sp.color,
-                            boxShadow: `0 0 10px ${sp.color}`,
-                            '--spark-x': sp.x,
-                            '--spark-y': sp.y,
-                            '--spark-delay': sp.delay,
-                          } as React.CSSProperties
-                        }
-                      />
-                    ))}
-                  </div>
-                </>
+                    <line
+                      x1="128"
+                      y1="28"
+                      x2="128"
+                      y2="228"
+                      stroke="#94a3b8"
+                      strokeOpacity="0.14"
+                      strokeWidth="0.75"
+                    />
+                  </g>
+
+                  <circle
+                    cx="128"
+                    cy="128"
+                    r="44"
+                    fill={`url(#${uid}-coreGlow)`}
+                    className="beam-spark-core"
+                  />
+
+                  {/* Beat 2 (1300-2850ms): Three Converging Goal Beams Sweep From Outer Rim to Center */}
+                  <g strokeLinecap="round" strokeLinejoin="round">
+                    <path
+                      pathLength={100}
+                      d="M 30 58 Q 78 96 128 128"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="2.4"
+                      className="beam-converge-ray"
+                      style={{ '--beam-delay': '1320ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 224 44 Q 178 88 128 128"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="2.6"
+                      className="beam-converge-ray"
+                      style={{ '--beam-delay': '1560ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 128 228 Q 128 178 128 128"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="2.2"
+                      className="beam-converge-ray"
+                      style={{ '--beam-delay': '1800ms' } as React.CSSProperties}
+                    />
+                  </g>
+
+                  {/* Beat 3 (2850-4500ms): Left Structural Arc & Right Radiant Trajectory Wing Draw Cleanly */}
+                  <g strokeLinecap="round" strokeLinejoin="round">
+                    {/* Left Outer Cyan Shield Rail */}
+                    <path
+                      pathLength={100}
+                      d="M 44 70 L 44 174 C 72 178 97 188 122 206"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="4.2"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '2880ms', '--draw-dur': '1350ms' } as React.CSSProperties}
+                    />
+                    {/* Left Primary Golden Knowledge Frame */}
+                    <path
+                      pathLength={100}
+                      d="M 55 82 L 55 48 C 82 51 104 63 119 80"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="5.8"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '3060ms', '--draw-dur': '1180ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 55 84 L 55 162 C 80 169 104 181 124 202"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="6.0"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '3200ms', '--draw-dur': '1250ms' } as React.CSSProperties}
+                    />
+
+                    {/* Right Aerodynamic Cyan Wing */}
+                    <path
+                      pathLength={100}
+                      d="M 110 106 C 124 82 160 56 216 48 C 216 112 198 162 162 188 C 146 198 134 205 126 211"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="6.0"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '3140ms', '--draw-dur': '1380ms' } as React.CSSProperties}
+                    />
+                    {/* Right Golden Horizon Edge */}
+                    <path
+                      pathLength={100}
+                      d="M 128 214 C 144 204 164 192 184 174 C 206 150 214 114 214 68"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="4.4"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '3420ms', '--draw-dur': '1150ms' } as React.CSSProperties}
+                    />
+                  </g>
+
+                  {/* Beat 4 (4500-6000ms): Interlocking Gold & Cyan Core Beam Prism ('S' Nexus) */}
+                  <g strokeLinecap="round" strokeLinejoin="round">
+                    <path
+                      pathLength={100}
+                      d="M 146 104 C 132 90 105 94 104 114 C 103 132 149 138 149 156 C 149 172 122 176 108 162"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="6.4"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '4520ms', '--draw-dur': '1200ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 140 106 C 126 98 115 104 115 116 C 115 123 122 127 128 131"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="4.2"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '4820ms', '--draw-dur': '950ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 131 138 C 138 143 141 151 138 159 C 133 168 118 168 111 159"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="4.2"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '4980ms', '--draw-dur': '950ms' } as React.CSSProperties}
+                    />
+                  </g>
+
+                  {/* Beat 5 (6000-7450ms): Milestone Circuit Traces & Illuminated Node Terminals */}
+                  <g strokeLinecap="round" strokeLinejoin="round">
+                    <path
+                      pathLength={100}
+                      d="M 106 76 L 78 64"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="2.8"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '5980ms', '--draw-dur': '720ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 110 150 L 72 128 L 72 103"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="2.6"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '6080ms', '--draw-dur': '800ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 142 135 L 210 53 M 176 95 L 176 74 M 164 109 L 192 94"
+                      stroke={`url(#${uid}-cyanStroke)`}
+                      strokeWidth="3.4"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '6180ms', '--draw-dur': '950ms' } as React.CSSProperties}
+                    />
+                    <path
+                      pathLength={100}
+                      d="M 148 162 L 172 150"
+                      stroke={`url(#${uid}-goldStroke)`}
+                      strokeWidth="2.6"
+                      className="beam-emblem-stroke"
+                      style={{ '--draw-delay': '6380ms', '--draw-dur': '700ms' } as React.CSSProperties}
+                    />
+                  </g>
+
+                  {CIRCUIT_NODES.map((node, idx) => (
+                    <circle
+                      key={idx}
+                      cx={node.cx}
+                      cy={node.cy}
+                      r={node.r}
+                      fill="#050811"
+                      stroke={node.color}
+                      strokeWidth="2.5"
+                      className="beam-node-lock"
+                      style={
+                        {
+                          transformOrigin: `${node.cx}px ${node.cy}px`,
+                          '--node-delay': node.delay,
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+                </svg>
               )}
 
-              {/* STEP 4 & 5 (4520–7300ms): Crisp Center 'S' Emerges Cleanly & Radiates Energy */}
-              <div
-                className={`absolute inset-0 flex items-center justify-center pointer-events-none ${
-                  isPainted ? 'story-center-s' : 'opacity-0'
-                }`}
-              >
-                <div className={isPainted ? 'story-s-magic-glyph' : undefined}>
-                  <svg
-                    viewBox="0 0 80 100"
-                    className="w-[4.1rem] h-[5.1rem] sm:w-[4.7rem] sm:h-[5.8rem]"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <linearGradient id={`${uid}-simpleSGrad`} x1="15%" y1="5%" x2="85%" y2="95%">
-                        <stop offset="0%" stopColor="#fef9c3" />
-                        <stop offset="42%" stopColor="#fde047" />
-                        <stop offset="78%" stopColor="#38bdf8" />
-                        <stop offset="100%" stopColor="#7dd3fc" />
-                      </linearGradient>
-                    </defs>
-                    <text
-                      x="40"
-                      y="76"
-                      textAnchor="middle"
-                      fill="#050811"
-                      fillOpacity="0.94"
-                      stroke="#050811"
-                      strokeOpacity="0.94"
-                      strokeWidth="7.5"
-                      strokeLinejoin="round"
-                      style={{
-                        fontFamily: 'Georgia, "Fraunces", serif',
-                        fontWeight: 700,
-                        fontSize: '78px',
-                      }}
-                    >
-                      S
-                    </text>
-                    <text
-                      x="40"
-                      y="76"
-                      textAnchor="middle"
-                      fill={`url(#${uid}-simpleSGrad)`}
-                      style={{
-                        fontFamily: 'Georgia, "Fraunces", serif',
-                        fontWeight: 700,
-                        fontSize: '78px',
-                      }}
-                    >
-                      S
-                    </text>
-                  </svg>
+              {/* Beat 5 Concentric Optical Resonance Wave */}
+              {isPainted && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                >
+                  <div
+                    className="w-[66%] h-[66%] rounded-full beam-resonance-wave"
+                    style={{
+                      border: '1.5px solid rgba(56, 189, 248, 0.72)',
+                      boxShadow: '0 0 18px rgba(56, 189, 248, 0.35)',
+                    }}
+                  />
                 </div>
-              </div>
+              )}
 
-              {/* STEP 6 (7300–8300ms): Clean Diagonal Prism Shine Sweeping Across Assembled Emblem */}
+              {/* Beat 6 (7450-8350ms): Specular Prism Sweep */}
               {isPainted && (
                 <div
                   aria-hidden="true"
@@ -845,14 +721,14 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                     className="w-1/2 h-[145%] -top-[22%] relative story-subtle-shine"
                     style={{
                       background:
-                        'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.56) 48%, rgba(186,230,253,0.42) 66%, transparent 100%)',
+                        'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.54) 48%, rgba(186,230,253,0.38) 66%, transparent 100%)',
                     }}
                   />
                 </div>
               )}
             </div>
 
-            {/* STEP 7 (8300–10000ms): Morphs Into Official GOALBEAM Logo & Glides to Resting Slot */}
+            {/* Beat 7 (8350-10000ms): Official GOALBEAM Medallion Crossfades on Exact Alignment & Glides */}
             {!useLogoFallback ? (
               <img
                 ref={logoImgRef}
@@ -866,9 +742,9 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 className="relative z-10 w-full h-full object-contain rounded-full block pointer-events-none select-none"
                 style={{
                   opacity: showFinishedEmblem && isLogoReady ? 1 : 0,
-                  transform: showFinishedEmblem && isLogoReady ? 'scale(1)' : 'scale(0.92)',
+                  transform: showFinishedEmblem && isLogoReady ? 'scale(1)' : 'scale(0.95)',
                   transition:
-                    'opacity 760ms cubic-bezier(0.22, 1, 0.36, 1), transform 760ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    'opacity 740ms cubic-bezier(0.22, 1, 0.36, 1), transform 740ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
             ) : (
@@ -907,7 +783,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
           </div>
         </div>
 
-        {/* Clean Title, 7-Beat Architectural Step Ticks & Progress Bar */}
+        {/* Clean Title, 7-Beat Architectural Progress Ticks & Tabular Counter */}
         <div
           className="mt-8 sm:mt-9 w-full max-w-[290px] sm:max-w-[350px] space-y-2.5"
           style={{
@@ -933,7 +809,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
             {subtitleCopy}
           </p>
 
-          {/* 7 Hairline Formation Stage Ticks */}
           <div className="grid grid-cols-7 gap-1.5 pt-1" aria-hidden="true">
             {[1, 2, 3, 4, 5, 6, 7].map((beat) => {
               const isLit = beat <= activeBeat;

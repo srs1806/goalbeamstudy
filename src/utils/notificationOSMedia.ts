@@ -1,5 +1,8 @@
 import { MorningNotificationPayload } from './notifications';
 
+export type NotificationPreviewDevice = 'mobile' | 'tablet' | 'pc';
+export type NotificationActionScenario = 'arrive' | 'mark_done' | 'open_target';
+
 export interface NotificationPreviewCopy {
   mobileAppLine: string;
   mobileTitle: string;
@@ -185,7 +188,8 @@ export function renderMobileNotificationScreen(
   canvas: HTMLCanvasElement,
   payload: MorningNotificationPayload,
   copy: NotificationPreviewCopy,
-  timelineProgress: number = 1
+  timelineProgress: number = 1,
+  actionFocus: NotificationActionScenario = 'arrive'
 ) {
   const w = 540;
   const h = 960;
@@ -196,14 +200,17 @@ export function renderMobileNotificationScreen(
   if (!ctx) return;
 
   const t = Math.max(0, Math.min(1, timelineProgress));
-  const bellArrived = t >= 0.12;
-  const arrivalPulse = t >= 0.12 && t <= 0.26 ? Math.sin(((t - 0.12) / 0.14) * Math.PI) : 0;
+  const isInteractiveAction = actionFocus !== 'arrive';
+  const bellArrived = isInteractiveAction || t >= 0.12;
+  const arrivalPulse = !isInteractiveAction && t >= 0.12 && t <= 0.26 ? Math.sin(((t - 0.12) / 0.14) * Math.PI) : 0;
 
-  let shadeProgress = 0;
-  if (t >= 0.24 && t <= 0.62) {
-    shadeProgress = easeInOutCubic((t - 0.24) / 0.38);
-  } else if (t > 0.62) {
-    shadeProgress = 1;
+  let shadeProgress = isInteractiveAction ? 1 : 0;
+  if (!isInteractiveAction) {
+    if (t >= 0.24 && t <= 0.62) {
+      shadeProgress = easeInOutCubic((t - 0.24) / 0.38);
+    } else if (t > 0.62) {
+      shadeProgress = 1;
+    }
   }
 
   const now = new Date();
@@ -449,19 +456,40 @@ export function renderMobileNotificationScreen(
     ctx.stroke();
 
     // Real OS Push Notification Action Buttons ("✅ Mark Done" & "🎯 View Target")
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+    const actionDoneTriggered = actionFocus === 'mark_done' && t >= 0.56;
+    const actionViewTriggered = actionFocus === 'open_target' && t >= 0.56;
+
+    ctx.fillStyle = actionDoneTriggered ? 'rgba(16, 185, 129, 0.38)' : 'rgba(16, 185, 129, 0.16)';
     drawRoundedRect(ctx, cardX + 16, cardY + 260, (cardW - 44) / 2, 38, 10);
     ctx.fill();
+    if (actionFocus === 'mark_done' && t >= 0.42 && t <= 0.68) {
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.fillStyle = '#34d399';
     ctx.font = '800 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('✅ Mark Done', cardX + 16 + (cardW - 44) / 4, cardY + 284);
+    ctx.fillText(
+      actionDoneTriggered ? '✅ Stage Done ✓' : '✅ Mark Done',
+      cardX + 16 + (cardW - 44) / 4,
+      cardY + 284
+    );
 
-    ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+    ctx.fillStyle = actionViewTriggered ? 'rgba(34, 211, 238, 0.38)' : 'rgba(34, 211, 238, 0.16)';
     drawRoundedRect(ctx, cardX + 28 + (cardW - 44) / 2, cardY + 260, (cardW - 44) / 2, 38, 10);
     ctx.fill();
+    if (actionFocus === 'open_target' && t >= 0.42 && t <= 0.68) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.fillStyle = '#38bdf8';
-    ctx.fillText('🎯 View Target', cardX + 28 + ((cardW - 44) * 3) / 4, cardY + 284);
+    ctx.fillText(
+      actionViewTriggered ? '🚀 Opening App...' : '🎯 View Target',
+      cardX + 28 + ((cardW - 44) * 3) / 4,
+      cardY + 284
+    );
 
     // Clear all pill + Shade Drag Handle Pill
     ctx.fillStyle = 'rgba(255,255,255,0.1)';
@@ -510,8 +538,8 @@ export function renderMobileNotificationScreen(
   ctx.font = '700 12px system-ui, sans-serif';
   ctx.fillText('5G   98%', w - 26, 27);
 
-  // 5. Realistic Scroll-Down Finger Swipe Gesture Indicator during transition
-  if (t >= 0.20 && t <= 0.66) {
+  // 5. Realistic Swipe / Action Tap Indicator
+  if (!isInteractiveAction && t >= 0.20 && t <= 0.66) {
     const swipeT = Math.max(0, Math.min(1, (t - 0.20) / 0.42));
     const fingerY = 30 + easeInOutCubic(swipeT) * 510;
     const fingerX = w / 2;
@@ -519,7 +547,6 @@ export function renderMobileNotificationScreen(
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, gestureOpacity));
-    // Soft swipe trail
     const trailGrad = ctx.createLinearGradient(fingerX, Math.max(24, fingerY - 90), fingerX, fingerY);
     trailGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
     trailGrad.addColorStop(1, 'rgba(34, 211, 238, 0.45)');
@@ -531,7 +558,6 @@ export function renderMobileNotificationScreen(
     ctx.lineTo(fingerX, fingerY);
     ctx.stroke();
 
-    // Fingertip press circle
     ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
     ctx.beginPath();
     ctx.arc(fingerX, fingerY, 24, 0, Math.PI * 2);
@@ -546,21 +572,307 @@ export function renderMobileNotificationScreen(
     ctx.fill();
     ctx.restore();
   }
+
+  if (isInteractiveAction) {
+    const cardW = w - 48;
+    const targetBtnX =
+      actionFocus === 'mark_done'
+        ? 24 + 16 + (cardW - 44) / 4
+        : 24 + 28 + ((cardW - 44) * 3) / 4;
+    const targetBtnY = 194 + 279;
+    const moveT = easeInOutCubic(Math.min(1, t / 0.44));
+    const tapX = w / 2 + (targetBtnX - w / 2) * moveT;
+    const tapY = 740 + (targetBtnY - 740) * moveT;
+
+    if (t <= 0.72) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.beginPath();
+      ctx.arc(tapX, tapY, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(tapX, tapY, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (t >= 0.45 && t <= 0.78) {
+      const ripple = ((t - 0.45) / 0.33) * 34;
+      ctx.strokeStyle = actionFocus === 'mark_done' ? 'rgba(52, 211, 153, 0.85)' : 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(targetBtnX, targetBtnY, 8 + ripple, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (t >= 0.62) {
+      const bannerAlpha = Math.min(1, (t - 0.62) / 0.18);
+      ctx.save();
+      ctx.globalAlpha = bannerAlpha;
+      ctx.fillStyle = actionFocus === 'mark_done' ? '#065f46' : '#0c4a6e';
+      drawRoundedRect(ctx, 36, 620, w - 72, 74, 18);
+      ctx.fill();
+      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        actionFocus === 'mark_done'
+          ? '✅ Progress Updated (+25 XP) Without Opening App!'
+          : '🎯 Opens Goalbeam Directly to Today’s Chapter!',
+        w / 2,
+        663
+      );
+      ctx.restore();
+    }
+  }
+}
+
+/**
+ * Renders an authentic 4:3 Landscape Tablet Screen (NO website open!).
+ */
+export function renderTabletNotificationScreen(
+  canvas: HTMLCanvasElement,
+  payload: MorningNotificationPayload,
+  copy: NotificationPreviewCopy,
+  timelineProgress: number = 1,
+  actionFocus: NotificationActionScenario = 'arrive'
+) {
+  const w = 880;
+  const h = 620;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const t = Math.max(0, Math.min(1, timelineProgress));
+  const isInteractiveAction = actionFocus !== 'arrive';
+  const bellArrived = isInteractiveAction || t >= 0.12;
+  const arrivalPulse = !isInteractiveAction && t >= 0.12 && t <= 0.26 ? Math.sin(((t - 0.12) / 0.14) * Math.PI) : 0;
+
+  let shadeProgress = isInteractiveAction ? 1 : 0;
+  if (!isInteractiveAction) {
+    if (t >= 0.24 && t <= 0.62) {
+      shadeProgress = easeInOutCubic((t - 0.24) / 0.38);
+    } else if (t > 0.62) {
+      shadeProgress = 1;
+    }
+  }
+
+  const now = new Date();
+  const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const dateLabel = payload.cycleDateFormatted || now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // Tablet Home Wallpaper
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#091024');
+  bg.addColorStop(0.5, '#132a4f');
+  bg.addColorStop(1, '#0c3342');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, 2, 2, w - 4, h - 4, 24);
+  ctx.stroke();
+
+  // Clock Widget + Normal Tablet App Grid
+  ctx.save();
+  ctx.globalAlpha = 1 - shadeProgress * 0.4;
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 58px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(timeLabel, 54, 130);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.fillText(`${dateLabel}  •  Tablet Home Screen (No Website Open)`, 56, 162);
+
+  const tabApps = [
+    { name: 'Notes', color: '#f59e0b' },
+    { name: 'Calendar', color: '#ec4899' },
+    { name: 'Files', color: '#10b981' },
+    { name: 'Calculator', color: '#6366f1' },
+    { name: 'Clock', color: '#3b82f6' },
+    { name: 'Settings', color: '#64748b' },
+  ];
+  tabApps.forEach((app, idx) => {
+    const ax = 54 + idx * 132;
+    const ay = 390;
+    ctx.fillStyle = app.color;
+    drawRoundedRect(ctx, ax, ay, 72, 72, 18);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(ax + 36, ay + 36, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(app.name, ax + 36, ay + 94);
+  });
+  ctx.restore();
+
+  // Tablet Top-Center Notification Shade
+  if (shadeProgress > 0.01) {
+    const panelW = 500;
+    const panelH = 404;
+    const panelX = (w - panelW) / 2;
+    const targetY = 44;
+    const panelY = targetY - (1 - shadeProgress) * 260;
+
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, shadeProgress * 1.2);
+    ctx.fillStyle = 'rgba(11, 17, 32, 0.96)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, panelX, panelY, panelW, panelH, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '800 11.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('TABLET NOTIFICATION CENTER', panelX + 20, panelY + 28);
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'right';
+    ctx.fillText('Goalbeam Daily Study Alert', panelX + panelW - 20, panelY + 28);
+
+    const cardX = panelX + 16;
+    const cardY = panelY + 44;
+    const cardW = panelW - 32;
+    const cardH = 340;
+    ctx.fillStyle = '#162238';
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 16);
+    ctx.fill();
+
+    ctx.fillStyle = '#f59e0b';
+    drawRoundedRect(ctx, cardX + 14, cardY + 14, 22, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.font = '900 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡', cardX + 25, cardY + 29.5);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(copy.mobileAppLine, cardX + 44, cardY + 29);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 16px system-ui, sans-serif';
+    const titleLines = wrapTextLines(ctx, copy.pcTitle, cardW - 32, 2);
+    titleLines.forEach((ln, i) => ctx.fillText(ln, cardX + 16, cardY + 60 + i * 21));
+
+    const bodyY = cardY + 60 + titleLines.length * 21 + 6;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '500 13px system-ui, sans-serif';
+    const bodyLines = wrapTextLines(ctx, copy.pcBody, cardW - 32, 2);
+    bodyLines.forEach((ln, i) => ctx.fillText(ln, cardX + 16, bodyY + i * 18));
+
+    drawNotificationBannerStrip(ctx, cardX + 16, cardY + 158, cardW - 32, 84, payload);
+
+    const actionDoneTriggered = actionFocus === 'mark_done' && t >= 0.56;
+    const actionViewTriggered = actionFocus === 'open_target' && t >= 0.56;
+    const btnY = cardY + cardH - 52;
+    const btnW = (cardW - 44) / 2;
+
+    ctx.fillStyle = actionDoneTriggered ? 'rgba(16, 185, 129, 0.38)' : 'rgba(16, 185, 129, 0.18)';
+    drawRoundedRect(ctx, cardX + 16, btnY, btnW, 38, 10);
+    ctx.fill();
+    ctx.fillStyle = '#34d399';
+    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(actionDoneTriggered ? '✅ Stage Done ✓' : '✅ Mark Done', cardX + 16 + btnW / 2, btnY + 24);
+
+    ctx.fillStyle = actionViewTriggered ? 'rgba(34, 211, 238, 0.38)' : 'rgba(34, 211, 238, 0.18)';
+    drawRoundedRect(ctx, cardX + 28 + btnW, btnY, btnW, 38, 10);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(actionViewTriggered ? '🚀 Opening App...' : '🎯 View Target', cardX + 28 + btnW * 1.5, btnY + 24);
+
+    ctx.restore();
+  }
+
+  // Tablet Status Bar
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(timeLabel, 24, 26);
+  if (bellArrived) {
+    ctx.fillStyle = arrivalPulse > 0 ? '#fbbf24' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(82, 21, 7 + arrivalPulse * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.font = '900 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡', 82, 24.5);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 12px system-ui, sans-serif';
+  ctx.fillText('Wi-Fi   99%', w - 24, 26);
+
+  if (isInteractiveAction) {
+    const panelW = 500;
+    const panelX = (w - panelW) / 2;
+    const cardX = panelX + 16;
+    const cardW = panelW - 32;
+    const btnW = (cardW - 44) / 2;
+    const targetBtnX = actionFocus === 'mark_done' ? cardX + 16 + btnW / 2 : cardX + 28 + btnW * 1.5;
+    const targetBtnY = 44 + 44 + 340 - 52 + 19;
+    const moveT = easeInOutCubic(Math.min(1, t / 0.44));
+    const tapX = w / 2 + (targetBtnX - w / 2) * moveT;
+    const tapY = 540 + (targetBtnY - 540) * moveT;
+
+    if (t <= 0.72) {
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.arc(tapX, tapY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    if (t >= 0.60) {
+      ctx.fillStyle = actionFocus === 'mark_done' ? '#065f46' : '#0c4a6e';
+      drawRoundedRect(ctx, panelX + 30, 480, panelW - 60, 56, 14);
+      ctx.fill();
+      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        actionFocus === 'mark_done'
+          ? '✅ Marked Done Directly From Tablet Alert!'
+          : '🎯 Launches Straight Into Today’s Target!',
+        w / 2,
+        513
+      );
+    }
+  }
 }
 
 /**
  * Renders an authentic 16:9 PC Desktop Screen (NO website/browser open!).
- * timelineProgress: 0.0..1.0 where:
- *  - 0.00..0.22: Clean PC Desktop, notification NOT visible yet (tray badge appears at 0.14)
- *  - 0.22..0.56: Cursor moves to taskbar notification tray, clicks & scrolls/opens Notification Panel
- *  - 0.56..1.00: PC Notification Toast & Action Center panel fully visible on screen
  * Pass timeline = 1 for the final still PC Preview Image.
  */
 export function renderPCNotificationScreen(
   canvas: HTMLCanvasElement,
   payload: MorningNotificationPayload,
   copy: NotificationPreviewCopy,
-  timelineProgress: number = 1
+  timelineProgress: number = 1,
+  actionFocus: NotificationActionScenario = 'arrive'
 ) {
   const w = 960;
   const h = 540;
@@ -571,14 +883,17 @@ export function renderPCNotificationScreen(
   if (!ctx) return;
 
   const t = Math.max(0, Math.min(1, timelineProgress));
-  const bellBadgeReady = t >= 0.12;
-  const badgePulse = t >= 0.12 && t <= 0.26 ? Math.sin(((t - 0.12) / 0.14) * Math.PI) : 0;
+  const isInteractiveAction = actionFocus !== 'arrive';
+  const bellBadgeReady = isInteractiveAction || t >= 0.12;
+  const badgePulse = !isInteractiveAction && t >= 0.12 && t <= 0.26 ? Math.sin(((t - 0.12) / 0.14) * Math.PI) : 0;
 
-  let panelProgress = 0;
-  if (t >= 0.34 && t <= 0.68) {
-    panelProgress = easeOutCubic((t - 0.34) / 0.34);
-  } else if (t > 0.68) {
-    panelProgress = 1;
+  let panelProgress = isInteractiveAction ? 1 : 0;
+  if (!isInteractiveAction) {
+    if (t >= 0.34 && t <= 0.68) {
+      panelProgress = easeOutCubic((t - 0.34) / 0.34);
+    } else if (t > 0.68) {
+      panelProgress = 1;
+    }
   }
 
   const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -720,20 +1035,31 @@ export function renderPCNotificationScreen(
     });
 
     // Desktop Action Buttons
+    const actionDoneTriggered = actionFocus === 'mark_done' && t >= 0.56;
+    const actionViewTriggered = actionFocus === 'open_target' && t >= 0.56;
     const btnY = cardY + cardH - 46;
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+
+    ctx.fillStyle = actionDoneTriggered ? 'rgba(16, 185, 129, 0.42)' : 'rgba(16, 185, 129, 0.22)';
     drawRoundedRect(ctx, cardX + 14, btnY, (cardW - 38) / 2, 32, 8);
     ctx.fill();
     ctx.fillStyle = '#34d399';
     ctx.font = '800 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('✅ Mark Done', cardX + 14 + (cardW - 38) / 4, btnY + 20.5);
+    ctx.fillText(
+      actionDoneTriggered ? '✅ Stage Done ✓' : '✅ Mark Done',
+      cardX + 14 + (cardW - 38) / 4,
+      btnY + 20.5
+    );
 
-    ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+    ctx.fillStyle = actionViewTriggered ? 'rgba(34, 211, 238, 0.42)' : 'rgba(34, 211, 238, 0.22)';
     drawRoundedRect(ctx, cardX + 24 + (cardW - 38) / 2, btnY, (cardW - 38) / 2, 32, 8);
     ctx.fill();
     ctx.fillStyle = '#38bdf8';
-    ctx.fillText('🎯 View Target', cardX + 24 + ((cardW - 38) * 3) / 4, btnY + 20.5);
+    ctx.fillText(
+      actionViewTriggered ? '🚀 Opening App...' : '🎯 View Target',
+      cardX + 24 + ((cardW - 38) * 3) / 4,
+      btnY + 20.5
+    );
 
     ctx.restore();
   }
@@ -806,13 +1132,12 @@ export function renderPCNotificationScreen(
     ctx.fillText('1', bellX + 10, bellY - 4.5);
   }
 
-  // 4. Desktop Mouse Pointer Gliding to System Tray & Opening Notification Panel
-  if (t >= 0.16 && t <= 0.50) {
+  // 4. Desktop Mouse Pointer Gliding to System Tray OR Notification Buttons
+  if (!isInteractiveAction && t >= 0.16 && t <= 0.50) {
     const moveT = easeInOutCubic(Math.min(1, (t - 0.16) / 0.18));
     const cursorX = 560 + (bellX - 560) * moveT;
     const cursorY = 260 + (bellY - 260) * moveT;
 
-    // Click ripple right when cursor reaches notification tray (0.32..0.42)
     if (t >= 0.31 && t <= 0.44) {
       const clickR = ((t - 0.31) / 0.13) * 24;
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
@@ -822,7 +1147,6 @@ export function renderPCNotificationScreen(
       ctx.stroke();
     }
 
-    // Crisp White Arrow Cursor
     ctx.save();
     ctx.translate(cursorX, cursorY);
     ctx.fillStyle = '#ffffff';
@@ -840,6 +1164,72 @@ export function renderPCNotificationScreen(
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  if (isInteractiveAction) {
+    const panelW = 416;
+    const panelH = 368;
+    const panelX = w - panelW - 18;
+    const panelY = h - 48 - panelH - 12;
+    const cardX = panelX + 14;
+    const cardY = panelY + 44;
+    const cardW = panelW - 28;
+    const cardH = 308;
+    const btnY = cardY + cardH - 46;
+    const targetBtnX =
+      actionFocus === 'mark_done'
+        ? cardX + 14 + (cardW - 38) / 4
+        : cardX + 24 + ((cardW - 38) * 3) / 4;
+    const targetBtnY = btnY + 16;
+    const moveT = easeInOutCubic(Math.min(1, t / 0.44));
+    const cursorX = 320 + (targetBtnX - 320) * moveT;
+    const cursorY = 240 + (targetBtnY - 240) * moveT;
+
+    if (t >= 0.44 && t <= 0.66) {
+      const clickR = ((t - 0.44) / 0.22) * 24;
+      ctx.strokeStyle = actionFocus === 'mark_done' ? 'rgba(52, 211, 153, 0.9)' : 'rgba(56, 189, 248, 0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(targetBtnX, targetBtnY, 6 + clickR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(cursorX, cursorY);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 20);
+    ctx.lineTo(6, 15);
+    ctx.lineTo(11, 23);
+    ctx.lineTo(14, 21);
+    ctx.lineTo(9, 13);
+    ctx.lineTo(16, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (t >= 0.60) {
+      ctx.fillStyle = actionFocus === 'mark_done' ? '#065f46' : '#0c4a6e';
+      drawRoundedRect(ctx, 130, 380, 370, 56, 14);
+      ctx.fill();
+      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 13.5px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        actionFocus === 'mark_done'
+          ? '✅ Stage Marked Done Without Opening Browser!'
+          : '🎯 Opens Goalbeam Directly to Your Daily Chapter!',
+        315,
+        412
+      );
+    }
   }
 }
 

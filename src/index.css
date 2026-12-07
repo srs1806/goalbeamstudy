@@ -945,258 +945,139 @@ body {
   animation: logo-fusion-sheen 1.28s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.18s forwards;
 }
 
-@keyframes story-book-appear {
+@keyframes beam-aperture-reveal {
   0% {
     opacity: 0;
-    transform: perspective(680px) rotateX(14deg) scale(0.8) translate3d(0, 14px, 0);
-  }
-  65% {
-    opacity: 1;
-    transform: perspective(680px) rotateX(0deg) scale(1.02) translate3d(0, -1px, 0);
+    transform: scale(0.86);
   }
   100% {
     opacity: 1;
-    transform: perspective(680px) rotateX(0deg) scale(1) translate3d(0, 0, 0);
-  }
-}
-
-.story-book-stage {
-  opacity: 0;
-  animation: story-book-appear 1.15s cubic-bezier(0.16, 1, 0.3, 1) 140ms forwards;
-}
-
-@keyframes story-book-left-settle {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-    filter: brightness(1);
-  }
-  100% {
-    transform: translate3d(-6%, 2.5%, 0) scale(0.89);
-    filter: brightness(1.04);
-  }
-}
-
-.story-book-left-half {
-  transform-origin: 42% 54%;
-  animation: story-book-left-settle 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1680ms forwards;
-}
-
-@keyframes story-book-right-tear {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  22% {
-    opacity: 1;
-    transform: translate3d(12px, 3px, 0) rotate(6deg) scale(0.98);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(76px, 28px, 0) rotate(26deg) scale(0.72);
-  }
-}
-
-.story-book-right-half {
-  transform-origin: 50% 82%;
-  animation: story-book-right-tear 1.25s cubic-bezier(0.32, 0.08, 0.24, 1) 1520ms forwards;
-}
-
-@keyframes story-tear-seam-flash {
-  0% {
-    opacity: 0;
-    transform: scaleY(0.12);
-  }
-  25% {
-    opacity: 0.96;
-    transform: scaleY(1);
-  }
-  72% {
-    opacity: 0.78;
-    transform: scaleY(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleY(1);
-  }
-}
-
-.story-tear-seam {
-  transform-origin: top center;
-  opacity: 0;
-  animation: story-tear-seam-flash 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1380ms forwards;
-}
-
-@keyframes story-paper-shred {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.5);
-  }
-  24% {
-    opacity: 0.92;
-    transform: translate3d(var(--shred-x, 18px), var(--shred-y, 8px), 0) rotate(var(--shred-rot, 28deg)) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(calc(var(--shred-x, 18px) * 2.4), calc(var(--shred-y, 8px) + 32px), 0) rotate(calc(var(--shred-rot, 28deg) * 2.1)) scale(0.42);
-  }
-}
-
-.story-paper-shred {
-  opacity: 0;
-  animation: story-paper-shred 1.05s cubic-bezier(0.22, 1, 0.36, 1) var(--shred-delay, 1520ms) forwards;
-}
-
-@keyframes story-leaf-appear-tilt {
-  0% {
-    opacity: 0;
-    transform: translate3d(10px, 16px, 0) scale(0.72) rotate(3deg);
-  }
-  38% {
-    opacity: 1;
-    transform: translate3d(4px, 2px, 0) scale(0.95) rotate(3deg);
-  }
-  50% {
-    opacity: 1;
-    transform: translate3d(4px, 0, 0) scale(0.96) rotate(4deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(0.98) rotate(39deg);
-  }
-}
-
-.story-leaf-wrap {
-  opacity: 0;
-  transform-origin: 50% 86%;
-  animation: story-leaf-appear-tilt 1.48s cubic-bezier(0.22, 1, 0.36, 1) 2920ms forwards;
-}
-
-@keyframes story-center-s-enter {
-  0% {
-    opacity: 0;
-    transform: scale(0.58) translate3d(0, 8px, 0);
-  }
-  68% {
-    opacity: 1;
-    transform: scale(1.06) translate3d(0, -1px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-}
-
-.story-center-s {
-  opacity: 0;
-  animation: story-center-s-enter 0.85s cubic-bezier(0.16, 1, 0.3, 1) 4520ms forwards;
-}
-
-@keyframes story-s-magic-swell {
-  0% {
     transform: scale(1);
-    filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.4));
-  }
-  52% {
-    transform: scale(1.18);
-    filter: drop-shadow(0 0 24px rgba(253, 224, 71, 0.94)) drop-shadow(0 0 38px rgba(56, 189, 248, 0.78));
-  }
-  100% {
-    transform: scale(1.04);
-    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.7));
   }
 }
 
-.story-s-magic-glyph {
-  animation: story-s-magic-swell 1.55s cubic-bezier(0.22, 1, 0.36, 1) 5620ms forwards;
+.beam-aperture-grid {
+  opacity: 0;
+  transform-origin: 128px 128px;
+  animation: beam-aperture-reveal 1.05s cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
 }
 
-@keyframes story-magic-core-spread {
+@keyframes beam-spark-ignite {
   0% {
     opacity: 0;
-    transform: scale(0.14);
-  }
-  30% {
-    opacity: 0.96;
-    transform: scale(0.76);
-  }
-  78% {
-    opacity: 0.56;
-    transform: scale(1.38);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.56);
-  }
-}
-
-.story-magic-core {
-  opacity: 0;
-  animation: story-magic-core-spread 1.55s cubic-bezier(0.16, 1, 0.3, 1) 5620ms forwards;
-}
-
-@keyframes story-magic-ripple {
-  0% {
-    opacity: 0;
-    transform: scale(0.16);
-  }
-  22% {
-    opacity: 0.88;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.62);
-  }
-}
-
-.story-magic-wave-1 {
-  opacity: 0;
-  animation: story-magic-ripple 1.35s cubic-bezier(0.16, 1, 0.3, 1) 5660ms forwards;
-}
-
-.story-magic-wave-2 {
-  opacity: 0;
-  animation: story-magic-ripple 1.4s cubic-bezier(0.16, 1, 0.3, 1) 5980ms forwards;
-}
-
-@keyframes story-magic-spark-out {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) scale(0.32);
+    transform: scale(0.18);
   }
   26% {
-    opacity: 1;
-    transform: translate3d(calc(var(--spark-x, 30px) * 0.45), calc(var(--spark-y, -30px) * 0.45), 0) scale(1.18);
+    opacity: 0.96;
+    transform: scale(1.06);
+  }
+  58% {
+    opacity: 0.55;
+    transform: scale(0.76);
+  }
+  82% {
+    opacity: 0.85;
+    transform: scale(1.22);
   }
   100% {
-    opacity: 0;
-    transform: translate3d(var(--spark-x, 30px), var(--spark-y, -30px), 0) scale(0.35);
+    opacity: 0.16;
+    transform: scale(1.42);
   }
 }
 
-.story-magic-spark {
+.beam-spark-core {
   opacity: 0;
-  animation: story-magic-spark-out 1.35s cubic-bezier(0.22, 1, 0.36, 1) var(--spark-delay, 5720ms) forwards;
+  transform-origin: 128px 128px;
+  animation: beam-spark-ignite 7.1s cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
 }
 
-@keyframes story-circuit-draw {
+@keyframes beam-converge-sweep {
   0% {
     opacity: 0;
     stroke-dashoffset: 100;
   }
   18% {
-    opacity: 0.92;
+    opacity: 0.95;
+  }
+  52% {
+    opacity: 0.95;
+    stroke-dashoffset: 0;
+  }
+  88% {
+    opacity: 0.32;
+    stroke-dashoffset: -42;
   }
   100% {
-    opacity: 0.95;
+    opacity: 0;
+    stroke-dashoffset: -100;
+  }
+}
+
+.beam-converge-ray {
+  opacity: 0;
+  stroke-dasharray: 48 110;
+  stroke-dashoffset: 100;
+  animation: beam-converge-sweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) var(--beam-delay, 1320ms) forwards;
+}
+
+@keyframes beam-emblem-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 100;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
     stroke-dashoffset: 0;
   }
 }
 
-.story-circuit-path {
+.beam-emblem-stroke {
   opacity: 0;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: story-circuit-draw 1.45s cubic-bezier(0.22, 1, 0.36, 1) var(--trace-delay, 5800ms) forwards;
+  animation: beam-emblem-draw var(--draw-dur, 1.2s) cubic-bezier(0.22, 1, 0.36, 1) var(--draw-delay, 2900ms) forwards;
+}
+
+@keyframes beam-node-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.28);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.beam-node-lock {
+  opacity: 0;
+  animation: beam-node-pop 0.58s cubic-bezier(0.16, 1, 0.3, 1) var(--node-delay, 6020ms) forwards;
+}
+
+@keyframes beam-resonance-expand {
+  0% {
+    opacity: 0;
+    transform: scale(0.22);
+  }
+  28% {
+    opacity: 0.82;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.52);
+  }
+}
+
+.beam-resonance-wave {
+  opacity: 0;
+  animation: beam-resonance-expand 1.35s cubic-bezier(0.16, 1, 0.3, 1) 6050ms forwards;
 }
 
 @keyframes story-subtle-shine {
@@ -1218,7 +1099,7 @@ body {
 
 .story-subtle-shine {
   opacity: 0;
-  animation: story-subtle-shine 0.96s cubic-bezier(0.25, 0.46, 0.45, 0.94) 7320ms forwards;
+  animation: story-subtle-shine 0.92s cubic-bezier(0.25, 0.46, 0.45, 0.94) 7450ms forwards;
 }
 
 .logo-stroke-write {
@@ -2019,18 +1900,12 @@ html.theme-transitioning.theme-vt-cyberpunk::view-transition-new(mode-portal-fx)
   .portal-bar-shimmer,
   .logo-fusion-sheen,
   .logo-geo-grid-fade,
-  .story-book-stage,
-  .story-book-left-half,
-  .story-book-right-half,
-  .story-tear-seam,
-  .story-paper-shred,
-  .story-leaf-wrap,
-  .story-center-s,
-  .story-s-magic-glyph,
-  .story-magic-core,
-  .story-magic-wave-1,
-  .story-magic-wave-2,
-  .story-magic-spark,
+  .beam-aperture-grid,
+  .beam-spark-core,
+  .beam-converge-ray,
+  .beam-emblem-stroke,
+  .beam-node-lock,
+  .beam-resonance-wave,
   .story-subtle-shine,
   .logo-stroke-write,
   .logo-prism-wait-pulse {

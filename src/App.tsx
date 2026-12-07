@@ -109,6 +109,7 @@ import {
   isNotificationSupported,
   isDeviceDailyNotifConfirmed,
   setDeviceDailyNotifConfirmed,
+  syncDailyNotificationScheduleToSW,
 } from './utils/notifications';
 import {
   APP_RELEASES,
@@ -312,6 +313,7 @@ export default function App() {
   const [syncBannerDelayPassed, setSyncBannerDelayPassed] = useState<boolean>(false);
   const [syncPromptDismissedSession, setSyncPromptDismissedSession] = useState<boolean>(false);
   const [dailyNotifDelayPassed, setDailyNotifDelayPassed] = useState<boolean>(false);
+  const [notifBannerDismissedThisLoad, setNotifBannerDismissedThisLoad] = useState<boolean>(false);
   const [isDailyNotifConfirmed, setIsDailyNotifConfirmed] = useState<boolean>(() =>
     isDeviceDailyNotifConfirmed()
   );
@@ -722,6 +724,9 @@ export default function App() {
     if (!activeProfile) return;
 
     const triggerReminder = async () => {
+      if (activeProfile.notificationSettings?.enabled !== false) {
+        void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
+      }
       await checkAndTriggerMorningReminder(
         activeProfile,
         (dateKey, _payload) => {
@@ -1921,7 +1926,12 @@ export default function App() {
           dismissMorningNotificationPrompt();
           setShowSecondVisitPromptModal(false);
           setShowInactivityModal(false);
-          await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
+          const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
+          if (perm !== 'denied') {
+            setDeviceDailyNotifConfirmed(true);
+            setIsDailyNotifConfirmed(true);
+          }
+          setNotifBannerDismissedThisLoad(true);
           const updatedProfile: Profile = {
             ...activeProfile,
             notificationSettings: {
@@ -1936,6 +1946,7 @@ export default function App() {
             },
           };
           handleUpdateProfile(updatedProfile);
+          void syncDailyNotificationScheduleToSW(updatedProfile, trackerState.language || 'en');
           resumeNotificationsAfterInactivity(updatedProfile, trackerState.language || 'en');
           setMorningNotificationPayload(null);
         }}
@@ -2202,10 +2213,11 @@ export default function App() {
         </div>
       )}
 
-      {/* Permanent Top-Center Slide-Down "Turn On Daily Notification" Banner */}
+      {/* Auto-Dismissing Top-Center Slide-Down "Turn On Device Notifications" Banner (Reappears on Refresh Until Enabled) */}
       <DailyNotificationBanner
         visible={(() => {
           if (
+            notifBannerDismissedThisLoad ||
             entrancePhase !== 'ready' ||
             Boolean(transitionState?.isOpen) ||
             currentScreen === 'onboarding' ||
@@ -2216,10 +2228,11 @@ export default function App() {
           }
           const notifDisabledInProfile = activeProfile?.notificationSettings?.enabled === false;
           const perm = getNotificationPermission();
-          const browserAllows = !isNotificationSupported() || perm !== 'denied';
-          const alreadyFullyActive = isDailyNotifConfirmed && browserAllows && !notifDisabledInProfile;
+          const deviceGranted = isNotificationSupported() ? perm === 'granted' : isDailyNotifConfirmed;
+          const alreadyFullyActive = deviceGranted && !notifDisabledInProfile;
           return !alreadyFullyActive;
         })()}
+        onDismiss={() => setNotifBannerDismissedThisLoad(true)}
         onTurnOnNotification={async () => {
           dismissMorningNotificationPrompt();
           setShowSecondVisitPromptModal(false);
@@ -2245,8 +2258,10 @@ export default function App() {
               },
             };
             handleUpdateProfile(updatedProfile);
+            await syncDailyNotificationScheduleToSW(updatedProfile, trackerState.language || 'en');
             resumeNotificationsAfterInactivity(updatedProfile, trackerState.language || 'en');
           } else {
+            await syncDailyNotificationScheduleToSW(targetProf, trackerState.language || 'en');
             await sendMorningStudyReminder(targetProf, trackerState.language || 'en');
           }
         }}
@@ -2255,7 +2270,7 @@ export default function App() {
             activeProfile || GUEST_PREVIEW_PROFILE,
             trackerState.language || 'en',
             true,
-            'targets'
+            'screens'
           );
         }}
       />

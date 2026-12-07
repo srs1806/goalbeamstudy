@@ -16,12 +16,16 @@ import {
 import { ActiveScreen, ThemeMode } from '../types/tracker';
 import {
   GuideVoiceLanguage,
+  WebAudioPlaybackHandle,
+  warmUpGuideAudioContext,
   fetchGuideSpeechBlob,
+  decodeGuideWavBlob,
+  playDecodedGuideAudio,
   enqueueGuideAudioPrefetch,
   clearGuidePrefetchQueue,
-  warmUpGuideAudioElement,
   speakFallbackMaleBrowserVoice,
 } from '../utils/guideTtsClient';
+import { preloadScreenChunk } from '../utils/pagePreloader';
 import {
   WEBSITE_GUIDE_STEPS,
   resolveGuideViewerName,
@@ -45,6 +49,7 @@ type VoiceEngineStatus =
   | 'speaking'
   | 'paused'
   | 'muted'
+  | 'visual-live'
   | 'autoplay-blocked';
 
 interface LiveOnScreenGuideProps {
@@ -114,6 +119,7 @@ const UI_COPY: Record<
     statusFinaleDone: string;
     statusPaused: string;
     statusMuted: string;
+    statusVisualLive: string;
     statusTapAudio: string;
     playAiVoiceBtn: string;
     pauseBtn: string;
@@ -128,11 +134,12 @@ const UI_COPY: Record<
   en: {
     headerTitle: 'AI Website Guide',
     stepBadge: (cur, total) => `Step ${cur} of ${total}`,
-    statusGenerating: 'Generating AI Voice...',
-    statusSpeaking: 'AI Voice Explaining · Auto-moving...',
+    statusGenerating: 'Preparing AI Voice...',
+    statusSpeaking: 'AI Voice Explaining · Live Sync',
     statusFinaleDone: 'Tour Complete · Ready to Study',
     statusPaused: 'Paused',
     statusMuted: 'Muted · Highlighting Live',
+    statusVisualLive: 'Live Tour · Highlighting Feature',
     statusTapAudio: 'Tap to hear AI Voice',
     playAiVoiceBtn: 'Play AI Voice',
     pauseBtn: 'Pause',
@@ -147,10 +154,11 @@ const UI_COPY: Record<
     headerTitle: 'एआई वेबसाइट गाइड',
     stepBadge: (cur, total) => `चरण ${cur} / ${total}`,
     statusGenerating: 'एआई आवाज़ तैयार हो रही है...',
-    statusSpeaking: 'एआई आवाज़ समझा रही है · स्वतः चल रहा है...',
+    statusSpeaking: 'एआई आवाज़ समझा रही है · लाइव सिंक',
     statusFinaleDone: 'टूर पूरा हुआ · पढ़ाई शुरू करें',
     statusPaused: 'रुका हुआ है',
     statusMuted: 'म्यूट · लाइव हाइलाइट सक्रिय',
+    statusVisualLive: 'लाइव टूर · फीचर हाइलाइट',
     statusTapAudio: 'एआई आवाज़ सुनने के लिए टैप करें',
     playAiVoiceBtn: 'एआई आवाज़ चलाएं',
     pauseBtn: 'रोकें',
@@ -164,11 +172,12 @@ const UI_COPY: Record<
   hinglish: {
     headerTitle: 'AI Website Guide',
     stepBadge: (cur, total) => `Step ${cur} / ${total}`,
-    statusGenerating: 'Generating AI Voice...',
-    statusSpeaking: 'AI Voice Explaining · Auto-moving...',
+    statusGenerating: 'Preparing AI Voice...',
+    statusSpeaking: 'AI Voice Explaining · Live Sync',
     statusFinaleDone: 'Tour Complete · Ready to Study',
     statusPaused: 'Paused',
     statusMuted: 'Muted · Live Highlights Active',
+    statusVisualLive: 'Live Tour · Highlighting Feature',
     statusTapAudio: 'Tap to hear AI Voice',
     playAiVoiceBtn: 'Play AI Voice',
     pauseBtn: 'Pause',
@@ -216,6 +225,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const webAudioHandleRef = useRef<WebAudioPlaybackHandle | null>(null);
   const activeBlobUrlRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const fallbackCancelRef = useRef<(() => void) | null>(null);
@@ -224,22 +234,19 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const safetyTimerRef = useRef<number | null>(null);
   const runGenerationIdRef = useRef<number>(0);
 
-  // Sync flags for completion gating (Strict Sync Rule: wait for BOTH minStay & audio end)
-  const stepActivatedAtRef = useRef<number>(0);
   const audioFinishedRef = useRef<boolean>(false);
-  const effectiveStayMsRef = useRef<number>(6000);
   const isMutedRef = useRef<boolean>(isMuted);
   const isPausedRef = useRef<boolean>(isPaused);
   const prevIsOpenRef = useRef<boolean>(false);
   const stepRevealedForRunRef = useRef<number>(-1);
   const advancedForRunRef = useRef<number>(-1);
+  const currentScreenRef = useRef<ActiveScreen>(currentScreen);
 
   const viewerName = useMemo(() => resolveGuideViewerName(profile), [profile]);
   const totalSteps = WEBSITE_GUIDE_STEPS.length;
   const activeStep = WEBSITE_GUIDE_STEPS[stepIndex] || WEBSITE_GUIDE_STEPS[0];
   const copy = UI_COPY[language || 'en'];
 
-  // Ref-stabilized parent callbacks & mutable step readouts so effects never churn on parent re-renders
   const onNavigateScreenRef = useRef(onNavigateScreen);
   const onExpandExtrasRef = useRef(onExpandExtras);
   const onPreviewThemeRef = useRef(onPreviewTheme);
@@ -247,6 +254,10 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const onCloseRef = useRef(onClose);
   const viewerNameRef = useRef(viewerName);
   const stepIndexRef = useRef(stepIndex);
+
+  useEffect(() => {
+    currentScreenRef.current = currentScreen;
+  }, [currentScreen]);
 
   useEffect(() => {
     isMutedRef.current = isMuted;
@@ -293,7 +304,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     []
   );
 
-  // Create/retain persistent HTMLAudioElement
+  // Persistent fallback HTMLAudioElement (never mutated during WebAudio warm-up)
   useEffect(() => {
     if (typeof Audio === 'undefined') return;
     const el = new Audio();
@@ -335,6 +346,10 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    if (webAudioHandleRef.current) {
+      webAudioHandleRef.current.stop();
+      webAudioHandleRef.current = null;
+    }
     if (fallbackCancelRef.current) {
       fallbackCancelRef.current();
       fallbackCancelRef.current = null;
@@ -357,7 +372,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     }
   }, []);
 
-  // Initialize or clean up ONLY on actual isOpen transitions (never mid-tour on re-renders)
+  // Initialize or clean up ONLY on actual isOpen transitions
   useEffect(() => {
     const wasOpen = prevIsOpenRef.current;
     prevIsOpenRef.current = isOpen;
@@ -378,7 +393,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     }
 
     if (!wasOpen) {
-      // Transitioned false -> true (fresh open or refresh restore)
       const saved = readGuideSession();
       if (saved && saved.language) {
         setLanguage(saved.language);
@@ -398,7 +412,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     }
   }, [isOpen, clearAllTimers, stopAllAudio, stopDemoAndRestore]);
 
-  // Clean up runtime audio/timers on unmount without clearing persisted sessionStorage
   useEffect(() => {
     return () => {
       runGenerationIdRef.current += 1;
@@ -426,123 +439,138 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     });
   }, [isOpen, phase, language, stepIndex, minimized, isMuted]);
 
-  const measureAndUpdateSpotlight = useCallback(
-    (shouldScrollIntoView = false) => {
-      if (!isOpen || phase === 'language' || !isFunctionPresented) {
-        setSpotRect(null);
-        return;
-      }
+  const computeAndSetSpotRect = useCallback(() => {
+    if (!isOpen || phase === 'language' || !isFunctionPresented) {
+      setSpotRect(null);
+      return;
+    }
 
-      const target = document.querySelector(activeStep.targetSelector) as HTMLElement | null;
-      if (!target) {
-        setSpotRect(null);
-        return;
-      }
+    const el = document.querySelector(activeStep.targetSelector) as HTMLElement | null;
+    if (!el) {
+      setSpotRect(null);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 12 || rect.height < 12) {
+      setSpotRect(null);
+      return;
+    }
 
-      const headerEl = document.querySelector('header') as HTMLElement | null;
-      const bottomNavEl = document.querySelector('nav[aria-label="Primary Mobile Navigation"]') as HTMLElement | null;
-      const inStickyHeader = Boolean(headerEl && headerEl.contains(target));
+    const headerEl = document.querySelector('header') as HTMLElement | null;
+    const bottomNavEl = document.querySelector(
+      'nav[aria-label="Primary Mobile Navigation"]'
+    ) as HTMLElement | null;
+    const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64;
+    const bottomNavTop = bottomNavEl ? bottomNavEl.getBoundingClientRect().top : window.innerHeight;
+    const elInHeader = Boolean(headerEl && headerEl.contains(el));
 
-      if (shouldScrollIntoView && !inStickyHeader) {
-        const mainScroll = document.getElementById('app-main-scroll');
-        const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64;
-        const bottomTop = bottomNavEl ? bottomNavEl.getBoundingClientRect().top : window.innerHeight - 64;
-        const dockReserved = minimized ? 68 : window.innerWidth >= 768 ? 160 : 210;
-        const safeTop = headerBottom + 18;
-        const safeBottom = Math.min(bottomTop - 16, window.innerHeight - dockReserved);
-        const rect = target.getBoundingClientRect();
+    const pad = 6;
+    let top = Math.max(4, rect.top - pad);
+    let bottom = Math.min(window.innerHeight - 4, rect.bottom + pad);
 
-        if (mainScroll) {
-          const targetCenterY = rect.top + rect.height / 2;
-          const safeMidY = safeTop + Math.max(120, safeBottom - safeTop) * 0.42;
-          const delta = targetCenterY - safeMidY;
-          if (Math.abs(delta) > 24 || rect.top < safeTop || rect.bottom > safeBottom) {
-            mainScroll.scrollBy({
-              top: delta,
-              behavior: 'smooth',
-            });
-          }
-        } else {
-          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }
+    if (!elInHeader) {
+      top = Math.max(headerBottom + 6, top);
+      bottom = Math.min(bottomNavTop - 6, bottom);
+    }
 
-      const updateBox = () => {
-        const el = document.querySelector(activeStep.targetSelector) as HTMLElement | null;
-        if (!el) {
-          setSpotRect(null);
-          return;
-        }
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 12 || rect.height < 12) {
-          setSpotRect(null);
-          return;
-        }
+    const height = Math.max(32, bottom - top);
+    const left = Math.max(6, rect.left - pad);
+    const right = Math.min(window.innerWidth - 6, rect.right + pad);
+    const width = Math.max(40, right - left);
 
-        const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64;
-        const bottomNavTop = bottomNavEl
-          ? bottomNavEl.getBoundingClientRect().top
-          : window.innerHeight;
-        const elInHeader = Boolean(headerEl && headerEl.contains(el));
+    setSpotRect({
+      top,
+      left,
+      width,
+      height,
+      inStickyHeader: elInHeader,
+    });
+  }, [isOpen, phase, isFunctionPresented, activeStep.targetSelector]);
 
-        const pad = 6;
-        let top = Math.max(4, rect.top - pad);
-        let bottom = Math.min(window.innerHeight - 4, rect.bottom + pad);
+  const scrollTargetIntoSafeView = useCallback(() => {
+    const target = document.querySelector(activeStep.targetSelector) as HTMLElement | null;
+    if (!target) return;
 
-        // Strict Non-Overlap Guard: non-header targets must never overlap sticky header or bottom bar
-        if (!elInHeader) {
-          top = Math.max(headerBottom + 6, top);
-          bottom = Math.min(bottomNavTop - 6, bottom);
-        }
+    const headerEl = document.querySelector('header') as HTMLElement | null;
+    const bottomNavEl = document.querySelector(
+      'nav[aria-label="Primary Mobile Navigation"]'
+    ) as HTMLElement | null;
+    const inStickyHeader = Boolean(headerEl && headerEl.contains(target));
+    if (inStickyHeader) return;
 
-        const height = Math.max(32, bottom - top);
-        const left = Math.max(6, rect.left - pad);
-        const right = Math.min(window.innerWidth - 6, rect.right + pad);
-        const width = Math.max(40, right - left);
+    const mainScroll = document.getElementById('app-main-scroll');
+    const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64;
+    const bottomTop = bottomNavEl ? bottomNavEl.getBoundingClientRect().top : window.innerHeight - 64;
+    const dockReserved = minimized ? 68 : window.innerWidth >= 768 ? 160 : 210;
+    const safeTop = headerBottom + 18;
+    const safeBottom = Math.min(bottomTop - 16, window.innerHeight - dockReserved);
+    const rect = target.getBoundingClientRect();
 
-        setSpotRect({
-          top,
-          left,
-          width,
-          height,
-          inStickyHeader: elInHeader,
+    if (mainScroll) {
+      const targetCenterY = rect.top + rect.height / 2;
+      const safeMidY = safeTop + Math.max(120, safeBottom - safeTop) * 0.42;
+      const delta = targetCenterY - safeMidY;
+      if (Math.abs(delta) > 20 || rect.top < safeTop || rect.bottom > safeBottom) {
+        mainScroll.scrollBy({
+          top: delta,
+          behavior: 'smooth',
         });
-      };
+      }
+    } else {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeStep.targetSelector, minimized]);
 
-      updateBox();
-      const followTimer = window.setTimeout(updateBox, 380);
-      return () => window.clearTimeout(followTimer);
-    },
-    [isOpen, phase, isFunctionPresented, activeStep.targetSelector, minimized]
-  );
-
-  // Track viewport scroll & resize cleanly while spotlight is visible
+  // Track viewport scroll, resize & live target DOM mutations (e.g., expanding Extras drawer)
   useEffect(() => {
     if (!isOpen || phase === 'language' || !isFunctionPresented) {
       setSpotRect(null);
       return;
     }
 
-    const cancelInitialFollow = measureAndUpdateSpotlight(true);
-    let rafId = 0;
+    scrollTargetIntoSafeView();
+    computeAndSetSpotRect();
 
+    let rafId = 0;
     const scheduleUpdate = () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       rafId = window.requestAnimationFrame(() => {
-        measureAndUpdateSpotlight(false);
+        computeAndSetSpotRect();
       });
     };
+
+    const followTimer1 = window.setTimeout(computeAndSetSpotRect, 180);
+    const followTimer2 = window.setTimeout(computeAndSetSpotRect, 420);
+
+    let ro: ResizeObserver | null = null;
+    const target = document.querySelector(activeStep.targetSelector) as HTMLElement | null;
+    if (target && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(scheduleUpdate);
+      ro.observe(target);
+    }
 
     window.addEventListener('resize', scheduleUpdate, { passive: true });
     window.addEventListener('scroll', scheduleUpdate, { capture: true, passive: true });
 
     return () => {
-      if (typeof cancelInitialFollow === 'function') cancelInitialFollow();
+      window.clearTimeout(followTimer1);
+      window.clearTimeout(followTimer2);
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
       window.removeEventListener('resize', scheduleUpdate);
       window.removeEventListener('scroll', scheduleUpdate, true);
     };
-  }, [isOpen, phase, isFunctionPresented, stepIndex, currentScreen, minimized, measureAndUpdateSpotlight]);
+  }, [
+    isOpen,
+    phase,
+    isFunctionPresented,
+    stepIndex,
+    currentScreen,
+    minimized,
+    activeStep.targetSelector,
+    scrollTargetIntoSafeView,
+    computeAndSetSpotRect,
+  ]);
 
   const advanceToNextStep = useCallback(() => {
     runGenerationIdRef.current += 1;
@@ -562,53 +590,40 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     setStepIndex((prev) => Math.min(WEBSITE_GUIDE_STEPS.length - 1, prev + 1));
   }, [clearAllTimers, stopAllAudio, stopDemoAndRestore]);
 
-  const scheduleAdvanceIfReady = useCallback(
-    (expectedRunId?: number) => {
+  // Wait briefly for speech completion settle (520ms) — never cuts off voice and never sits idle!
+  const scheduleAdvanceAfterAudio = useCallback(
+    (expectedRunId: number) => {
       if (isPausedRef.current || !audioFinishedRef.current) return;
-      if (expectedRunId !== undefined) {
-        if (runGenerationIdRef.current !== expectedRunId) return;
-        if (advancedForRunRef.current === expectedRunId) return;
-      }
+      if (runGenerationIdRef.current !== expectedRunId) return;
+      if (advancedForRunRef.current === expectedRunId) return;
+
       if (advanceTimerRef.current) {
         window.clearTimeout(advanceTimerRef.current);
       }
 
-      const elapsed = Date.now() - stepActivatedAtRef.current;
-      const minWaitRemaining = Math.max(0, effectiveStayMsRef.current - elapsed);
-      // Add natural ~850ms breathing gap after narration stops before moving on
-      const delayMs = Math.max(850, minWaitRemaining);
-      const runIdSnapshot = expectedRunId ?? runGenerationIdRef.current;
-
       advanceTimerRef.current = window.setTimeout(() => {
-        if (runGenerationIdRef.current !== runIdSnapshot) return;
-        if (advancedForRunRef.current === runIdSnapshot) return;
-        advancedForRunRef.current = runIdSnapshot;
+        if (runGenerationIdRef.current !== expectedRunId) return;
+        if (advancedForRunRef.current === expectedRunId) return;
+        advancedForRunRef.current = expectedRunId;
         advanceToNextStep();
-      }, delayMs);
+      }, 520);
     },
     [advanceToNextStep]
   );
 
-  const activateStepFunctions = useCallback(
-    (durationMs?: number, expectedRunId?: number) => {
-      const targetRunId = expectedRunId ?? runGenerationIdRef.current;
-      if (runGenerationIdRef.current !== targetRunId) return;
+  // Ignite highlight, scroll, and proportional live demo actions synchronously at exact speech t=0
+  const igniteStepActionInSync = useCallback(
+    (durationMs: number, expectedRunId: number) => {
+      if (runGenerationIdRef.current !== expectedRunId) return;
+      if (stepRevealedForRunRef.current === expectedRunId) return;
+      stepRevealedForRunRef.current = expectedRunId;
 
       const stepObj = WEBSITE_GUIDE_STEPS[stepIndexRef.current] || WEBSITE_GUIDE_STEPS[0];
-      if (stepRevealedForRunRef.current !== targetRunId) {
-        stepRevealedForRunRef.current = targetRunId;
-        stepActivatedAtRef.current = Date.now();
-      }
-      const baseStay = stepObj.minStayMs;
-      effectiveStayMsRef.current =
-        durationMs && durationMs > 0 ? Math.max(baseStay, durationMs + 850) : baseStay;
-
       setIsFunctionPresented(true);
 
-      // Run step's live demo safely (restored cleanly on exit/pause/close)
       if (!demoCleanupRef.current && stepObj.runDemo && !isPausedRef.current) {
         try {
-          const cleanup = stepObj.runDemo(demoActions);
+          const cleanup = stepObj.runDemo(demoActions, durationMs || stepObj.minStayMs);
           if (typeof cleanup === 'function') {
             demoCleanupRef.current = cleanup;
           }
@@ -620,20 +635,42 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     [demoActions]
   );
 
-  // Navigate automatically to the target screen before running the step
-  useEffect(() => {
-    if (!isOpen || phase !== 'running' || !language) return;
-    const step = WEBSITE_GUIDE_STEPS[stepIndex] || WEBSITE_GUIDE_STEPS[0];
-    if (currentScreen !== step.screen) {
-      onNavigateScreenRef.current(step.screen);
-    }
-  }, [isOpen, phase, language, stepIndex, currentScreen]);
+  // Ensure target screen + lazy module + DOM selector exist BEFORE starting speech
+  const ensureScreenAndTargetReady = useCallback(
+    async (
+      targetScreen: ActiveScreen,
+      selector: string,
+      expectedRunId: number
+    ): Promise<boolean> => {
+      await preloadScreenChunk(targetScreen);
+      if (runGenerationIdRef.current !== expectedRunId) return false;
 
-  // Core step runner: Strict Sync Rule — generate audio FIRST, present functions ONLY once speaking starts
+      if (currentScreenRef.current !== targetScreen) {
+        onNavigateScreenRef.current(targetScreen);
+      }
+
+      const deadline = Date.now() + 1200;
+      while (Date.now() < deadline) {
+        if (runGenerationIdRef.current !== expectedRunId) return false;
+        if (currentScreenRef.current === targetScreen && document.querySelector(selector)) {
+          // One extra animation frame for layout measurement readiness
+          await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+          return runGenerationIdRef.current === expectedRunId;
+        }
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 40));
+      }
+      return runGenerationIdRef.current === expectedRunId;
+    },
+    []
+  );
+
+  // Core Synchronized Step Runner:
+  //   1. Prepare voice (fetch + decode) & target screen chunk in parallel
+  //   2. Navigate & confirm target DOM element exists
+  //   3. Speak + Spotlight + Proportional Live Demo ignite at exact same millisecond!
   useEffect(() => {
     if (!isOpen || phase !== 'running' || !language) return;
     const step = WEBSITE_GUIDE_STEPS[stepIndex] || WEBSITE_GUIDE_STEPS[0];
-    if (currentScreen !== step.screen) return;
 
     const myRunId = ++runGenerationIdRef.current;
     clearAllTimers();
@@ -646,37 +683,16 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     const nameForNarration = viewerNameRef.current;
     const spokenScript = step.getNarration(language, nameForNarration);
 
-    // Background prefetch next 2 steps cleanly via serialized queue
-    for (let offset = 1; offset <= 2; offset++) {
-      const nextStep = WEBSITE_GUIDE_STEPS[stepIndex + offset];
-      if (nextStep) {
-        enqueueGuideAudioPrefetch(
-          language,
-          nextStep.id,
-          nextStep.getNarration(language, nameForNarration),
-          offset
-        );
-      }
-    }
-
-    // If user muted audio manually: show highlights immediately and auto-advance cleanly
-    if (isMutedRef.current) {
-      setVoiceStatus('muted');
-      activateStepFunctions(undefined, myRunId);
-      audioFinishedRef.current = true;
-      if (!isPausedRef.current) {
-        advanceTimerRef.current = window.setTimeout(() => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          if (advancedForRunRef.current === myRunId) return;
-          advancedForRunRef.current = myRunId;
-          advanceToNextStep();
-        }, Math.max(4800, step.minStayMs - 1000));
-      }
-      return () => {
-        runGenerationIdRef.current += 1;
-        clearAllTimers();
-        stopDemoAndRestore();
-      };
+    // Preload next step's screen module & voice clip in background (gentle 1-step lookahead)
+    const nextStep = WEBSITE_GUIDE_STEPS[stepIndex + 1];
+    if (nextStep) {
+      void preloadScreenChunk(nextStep.screen);
+      enqueueGuideAudioPrefetch(
+        language,
+        nextStep.id,
+        nextStep.getNarration(language, nameForNarration),
+        1
+      );
     }
 
     if (isPausedRef.current) {
@@ -684,118 +700,163 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       return;
     }
 
+    // Muted flow: switch screen cleanly -> highlight + demo -> advance smoothly
+    if (isMutedRef.current) {
+      setVoiceStatus('muted');
+      void (async () => {
+        const ok = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
+        if (!ok) return;
+        const stayMs = Math.max(4600, step.minStayMs - 1000);
+        igniteStepActionInSync(stayMs, myRunId);
+        audioFinishedRef.current = true;
+        advanceTimerRef.current = window.setTimeout(() => {
+          if (runGenerationIdRef.current !== myRunId) return;
+          if (advancedForRunRef.current === myRunId) return;
+          advancedForRunRef.current = myRunId;
+          advanceToNextStep();
+        }, stayMs);
+      })();
+
+      return () => {
+        runGenerationIdRef.current += 1;
+        clearAllTimers();
+        stopDemoAndRestore();
+      };
+    }
+
     setVoiceStatus('generating');
     const abortCtrl = new AbortController();
     abortControllerRef.current = abortCtrl;
 
-    const startBrowserFallback = () => {
-      if (runGenerationIdRef.current !== myRunId) return;
-      if (isPausedRef.current || isMutedRef.current) return;
+    const runBrowserSpeechSynced = async () => {
+      const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
+      if (!ready || isPausedRef.current || isMutedRef.current) return;
 
       fallbackCancelRef.current = speakFallbackMaleBrowserVoice(spokenScript, language, {
-        onStart: () => {
+        onStart: (estimatedDurationMs) => {
           if (runGenerationIdRef.current !== myRunId) return;
           setVoiceStatus('speaking');
-          activateStepFunctions(Math.max(step.minStayMs, spokenScript.length * 64), myRunId);
+          igniteStepActionInSync(estimatedDurationMs, myRunId);
+        },
+        onUnavailable: (estimatedDurationMs) => {
+          if (runGenerationIdRef.current !== myRunId) return;
+          setVoiceStatus('visual-live');
+          igniteStepActionInSync(estimatedDurationMs, myRunId);
         },
         onEnd: () => {
           if (runGenerationIdRef.current !== myRunId) return;
           audioFinishedRef.current = true;
-          scheduleAdvanceIfReady(myRunId);
-        },
-        onError: () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          // If speech engine unavailable altogether, still present highlight and auto-advance cleanly
-          setVoiceStatus('muted');
-          activateStepFunctions(undefined, myRunId);
-          audioFinishedRef.current = true;
-          scheduleAdvanceIfReady(myRunId);
+          scheduleAdvanceAfterAudio(myRunId);
         },
       });
     };
 
+    const playViaHtmlAudioFallback = async (blob: Blob) => {
+      const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
+      if (!ready || isPausedRef.current || isMutedRef.current) return;
+
+      const audioEl = audioRef.current;
+      if (!audioEl) {
+        await runBrowserSpeechSynced();
+        return;
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      activeBlobUrlRef.current = blobUrl;
+      let metadataDurationMs = step.minStayMs;
+
+      audioEl.onloadedmetadata = () => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          metadataDurationMs = Math.round(audioEl.duration * 1000);
+        }
+      };
+
+      audioEl.onplaying = () => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        setVoiceStatus('speaking');
+        igniteStepActionInSync(metadataDurationMs, myRunId);
+        if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
+        safetyTimerRef.current = window.setTimeout(() => {
+          if (runGenerationIdRef.current !== myRunId) return;
+          audioFinishedRef.current = true;
+          scheduleAdvanceAfterAudio(myRunId);
+        }, Math.max(step.minStayMs, metadataDurationMs) + 3200);
+      };
+
+      audioEl.onended = () => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        if (safetyTimerRef.current) {
+          window.clearTimeout(safetyTimerRef.current);
+          safetyTimerRef.current = null;
+        }
+        audioFinishedRef.current = true;
+        scheduleAdvanceAfterAudio(myRunId);
+      };
+
+      audioEl.onerror = () => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        void runBrowserSpeechSynced();
+      };
+
+      audioEl.src = blobUrl;
+      audioEl.load();
+      try {
+        await audioEl.play();
+      } catch {
+        if (runGenerationIdRef.current !== myRunId) return;
+        setVoiceStatus('autoplay-blocked');
+      }
+    };
+
     void (async () => {
       try {
-        const blob = await fetchGuideSpeechBlob(
-          language,
-          step.id,
-          spokenScript,
-          abortCtrl.signal
-        );
+        // Preload target screen chunk concurrently while downloading Gemini voice
+        const [blob] = await Promise.all([
+          fetchGuideSpeechBlob(language, step.id, spokenScript, abortCtrl.signal),
+          preloadScreenChunk(step.screen),
+        ]);
         if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
 
-        const audioEl = audioRef.current;
-        if (!audioEl) {
-          startBrowserFallback();
+        // Decode WAV into persistent unlocked AudioContext first so autoplay stays unlocked across all steps
+        const decoded = await decodeGuideWavBlob(blob);
+        if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
+
+        if (!decoded) {
+          await playViaHtmlAudioFallback(blob);
           return;
         }
 
-        const blobUrl = URL.createObjectURL(blob);
-        activeBlobUrlRef.current = blobUrl;
+        // Guarantee target screen & DOM element exist BEFORE speaking a single word
+        const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
+        if (!ready || isPausedRef.current || isMutedRef.current) return;
 
-        let metadataDurationMs = 0;
-
-        const armSafetyCeiling = (durMs: number) => {
-          if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
-          const ceiling = Math.max(step.minStayMs, durMs) + 4500;
-          safetyTimerRef.current = window.setTimeout(() => {
+        const handle = playDecodedGuideAudio(decoded.buffer, {
+          onStart: (exactDurationMs) => {
+            if (runGenerationIdRef.current !== myRunId) return;
+            setVoiceStatus('speaking');
+            igniteStepActionInSync(exactDurationMs, myRunId);
+          },
+          onEnd: () => {
             if (runGenerationIdRef.current !== myRunId) return;
             audioFinishedRef.current = true;
-            scheduleAdvanceIfReady(myRunId);
-          }, ceiling);
-        };
+            scheduleAdvanceAfterAudio(myRunId);
+          },
+          onBlocked: () => {
+            if (runGenerationIdRef.current !== myRunId) return;
+            void playViaHtmlAudioFallback(blob);
+          },
+        });
 
-        // Attach onloadedmetadata BEFORE assigning src
-        audioEl.onloadedmetadata = () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-            metadataDurationMs = Math.round(audioEl.duration * 1000);
-            effectiveStayMsRef.current = Math.max(
-              step.minStayMs,
-              metadataDurationMs + 850
-            );
-            if (stepRevealedForRunRef.current === myRunId) {
-              armSafetyCeiling(metadataDurationMs);
-            }
-          }
-        };
-
-        audioEl.onplaying = () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          if (stepRevealedForRunRef.current === myRunId) return;
-          setVoiceStatus('speaking');
-          activateStepFunctions(metadataDurationMs || undefined, myRunId);
-          armSafetyCeiling(metadataDurationMs || step.minStayMs);
-        };
-
-        audioEl.onended = () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          if (safetyTimerRef.current) {
-            window.clearTimeout(safetyTimerRef.current);
-            safetyTimerRef.current = null;
-          }
-          audioFinishedRef.current = true;
-          scheduleAdvanceIfReady(myRunId);
-        };
-
-        audioEl.onerror = () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          startBrowserFallback();
-        };
-
-        audioEl.src = blobUrl;
-        audioEl.load();
-
-        try {
-          await audioEl.play();
-        } catch {
-          if (runGenerationIdRef.current !== myRunId) return;
-          // Autoplay blocked by browser: keep highlights hidden until user taps Play AI Voice
-          setVoiceStatus('autoplay-blocked');
+        if (!handle) {
+          await playViaHtmlAudioFallback(blob);
+          return;
         }
+        webAudioHandleRef.current = handle;
       } catch (err: any) {
         if (err?.name === 'AbortError' || runGenerationIdRef.current !== myRunId) return;
-        startBrowserFallback();
+        // Seamless male voice browser fallback when Gemini TTS hits quota or is offline
+        await runBrowserSpeechSynced();
       }
     })();
 
@@ -806,29 +867,34 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       stopAllAudio();
       stopDemoAndRestore();
     };
-    // Dependencies intentionally locked to step progression & user replay triggers only.
+    // Dependencies locked strictly to step progression & user replay triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, phase, language, stepIndex, currentScreen, replayNonce]);
+  }, [isOpen, phase, language, stepIndex, replayNonce]);
 
   const handleSelectLanguage = (picked: GuideVoiceLanguage) => {
-    warmUpGuideAudioElement(audioRef.current);
+    warmUpGuideAudioContext();
     setLanguage(picked);
     setStepIndex(0);
     setIsPaused(false);
     isPausedRef.current = false;
     setPhase('running');
-    // Prompt spec: auto-minimize immediately into corner pill right after language choice
     setMinimized(true);
 
-    // Prefetch first 2 audio clips immediately inside click flow
     const step0 = WEBSITE_GUIDE_STEPS[0];
     const step1 = WEBSITE_GUIDE_STEPS[1];
     const nameNow = viewerNameRef.current;
-    if (step0) enqueueGuideAudioPrefetch(picked, step0.id, step0.getNarration(picked, nameNow), 0);
-    if (step1) enqueueGuideAudioPrefetch(picked, step1.id, step1.getNarration(picked, nameNow), 1);
+    if (step0) {
+      void preloadScreenChunk(step0.screen);
+      enqueueGuideAudioPrefetch(picked, step0.id, step0.getNarration(picked, nameNow), 0);
+    }
+    if (step1) {
+      void preloadScreenChunk(step1.screen);
+      enqueueGuideAudioPrefetch(picked, step1.id, step1.getNarration(picked, nameNow), 1);
+    }
   };
 
   const handleTapAutoplayUnlock = () => {
+    warmUpGuideAudioContext();
     const audioEl = audioRef.current;
     if (!audioEl || !audioEl.src) {
       setReplayNonce((n) => n + 1);
@@ -842,19 +908,15 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         const durMs =
           Number.isFinite(audioEl.duration) && audioEl.duration > 0
             ? Math.round(audioEl.duration * 1000)
-            : undefined;
+            : activeStep.minStayMs;
         setVoiceStatus('speaking');
-        if (stepRevealedForRunRef.current !== currentRunId) {
-          activateStepFunctions(durMs, currentRunId);
-        }
-        if (durMs) {
-          if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
-          safetyTimerRef.current = window.setTimeout(() => {
-            if (runGenerationIdRef.current !== currentRunId) return;
-            audioFinishedRef.current = true;
-            scheduleAdvanceIfReady(currentRunId);
-          }, Math.max(activeStep.minStayMs, durMs) + 4500);
-        }
+        igniteStepActionInSync(durMs, currentRunId);
+        if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
+        safetyTimerRef.current = window.setTimeout(() => {
+          if (runGenerationIdRef.current !== currentRunId) return;
+          audioFinishedRef.current = true;
+          scheduleAdvanceAfterAudio(currentRunId);
+        }, Math.max(activeStep.minStayMs, durMs) + 3200);
       })
       .catch(() => {
         setReplayNonce((n) => n + 1);
@@ -864,20 +926,22 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const handleTogglePause = () => {
     if (phase === 'finale') return;
     if (isPaused) {
+      warmUpGuideAudioContext();
       isPausedRef.current = false;
       setIsPaused(false);
+      if (webAudioHandleRef.current && webAudioHandleRef.current.resume()) {
+        setVoiceStatus('speaking');
+        return;
+      }
       const audioEl = audioRef.current;
       if (audioEl && audioEl.src && audioEl.paused && !audioEl.ended && !isMuted) {
         audioEl
           .play()
-          .then(() => {
-            setVoiceStatus('speaking');
-            if (!isFunctionPresented) activateStepFunctions();
-          })
+          .then(() => setVoiceStatus('speaking'))
           .catch(() => setReplayNonce((n) => n + 1));
       } else if (isMuted) {
         setVoiceStatus('muted');
-        scheduleAdvanceIfReady(runGenerationIdRef.current);
+        scheduleAdvanceAfterAudio(runGenerationIdRef.current);
       } else {
         setReplayNonce((n) => n + 1);
       }
@@ -886,6 +950,9 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       setIsPaused(true);
       clearAllTimers();
       stopDemoAndRestore();
+      if (webAudioHandleRef.current) {
+        webAudioHandleRef.current.pause();
+      }
       const audioEl = audioRef.current;
       if (audioEl && !audioEl.paused) {
         try {
@@ -911,28 +978,34 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       stopDemoAndRestore();
       setVoiceStatus('muted');
       if (!isFunctionPresented && phase === 'running') {
-        activateStepFunctions();
+        igniteStepActionInSync(4600, runGenerationIdRef.current);
       }
       audioFinishedRef.current = true;
       if (!isPaused && phase === 'running') {
+        const snapRunId = runGenerationIdRef.current;
         advanceTimerRef.current = window.setTimeout(() => {
+          if (runGenerationIdRef.current !== snapRunId) return;
           advanceToNextStep();
         }, 4500);
       }
     } else if (phase === 'running' && !isPaused) {
+      warmUpGuideAudioContext();
       setReplayNonce((n) => n + 1);
     }
   };
 
   const handleReplayStep = () => {
+    warmUpGuideAudioContext();
     if (phase === 'finale') {
       setPhase('running');
       setStepIndex(0);
       setIsPaused(false);
+      isPausedRef.current = false;
       setReplayNonce((n) => n + 1);
       return;
     }
     setIsPaused(false);
+    isPausedRef.current = false;
     setReplayNonce((n) => n + 1);
   };
 
@@ -944,6 +1017,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     setIsFunctionPresented(false);
     setSpotRect(null);
     setIsPaused(false);
+    isPausedRef.current = false;
     setPhase('language');
     setMinimized(false);
     setVoiceStatus('idle');
@@ -969,7 +1043,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const pointerLabelText =
     activeStep.pointerLabel[language || 'en'] || activeStep.pointerLabel.en;
 
-  // Compute safe non-overlapping coordinates for 📍 <Section Name> pointer tag
   const getPointerCoords = () => {
     if (!spotRect) return null;
     const headerEl = document.querySelector('header') as HTMLElement | null;
@@ -995,6 +1068,8 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       ? copy.statusGenerating
       : voiceStatus === 'speaking'
       ? copy.statusSpeaking
+      : voiceStatus === 'visual-live'
+      ? copy.statusVisualLive
       : voiceStatus === 'autoplay-blocked'
       ? copy.statusTapAudio
       : voiceStatus === 'paused'
@@ -1012,7 +1087,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
 
   return createPortal(
     <>
-      {/* Live Spotlight & Pointer Tag (Shown ONLY when AI Voice is actually speaking / muted live) */}
       {phase === 'running' && isFunctionPresented && spotRect && (
         <>
           <div
@@ -1041,7 +1115,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         </>
       )}
 
-      {/* MINIMIZED CORNER PILL (Floating bottom-right above BottomNav) */}
       {phase !== 'language' && minimized && (
         <div
           role="region"
@@ -1107,7 +1180,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         </div>
       )}
 
-      {/* EXPANDED ON-PAGE FLOATING DOCK (Stage 0 Language Selection OR Voice-First Controls) */}
       {(phase === 'language' || !minimized) && (
         <div
           role="dialog"
@@ -1115,7 +1187,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           aria-label="GOALBEAM AI Website Guide"
           className="fixed left-3 right-3 sm:left-auto sm:right-5 bottom-[74px] sm:bottom-[78px] sm:w-[376px] z-[76] rounded-2xl bg-[var(--bg-card)]/96 backdrop-blur-md border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)] animate-in fade-in slide-in-from-bottom-3"
         >
-          {/* Progress Bar */}
           {phase !== 'language' && (
             <div className="w-full h-1 bg-[var(--bg-elevated)] overflow-hidden">
               <div
@@ -1126,7 +1197,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           )}
 
           {phase === 'language' ? (
-            /* STAGE 0: ONLY 3 LANGUAGE CHOICES (No transcript, auto-minimizes on pick) */
             <div className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1194,9 +1264,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
               </div>
             </div>
           ) : (
-            /* STAGE 1+: STRICT VOICE-FIRST DOCK (ZERO WRITTEN TRANSCRIPT / SUBTITLES) */
             <div className="p-3.5 space-y-3">
-              {/* Dock Header: Step Progress + Icon Controls */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-[11px] font-mono tabular-nums font-black text-[var(--accent-primary)] whitespace-nowrap">
@@ -1257,14 +1325,12 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                 </div>
               </div>
 
-              {/* Current Feature Heading (NO spoken narration text) */}
               <div className="min-w-0">
                 <h3 className="text-sm font-black text-[var(--text-primary)] leading-snug break-words">
                   {activeStep.title[language || 'en']}
                 </h3>
               </div>
 
-              {/* Compact Voice Status Bar with 5-Bar Live AI Waveform */}
               <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] px-3 py-2 flex items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className={`gb-voice-wave ${waveClass}`} aria-hidden="true">
@@ -1291,7 +1357,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                 )}
               </div>
 
-              {/* Playback Controls */}
               {phase === 'finale' ? (
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -1341,7 +1406,10 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
 
                   <button
                     type="button"
-                    onClick={advanceToNextStep}
+                    onClick={() => {
+                      warmUpGuideAudioContext();
+                      advanceToNextStep();
+                    }}
                     className="px-2.5 py-2 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     <span>{copy.nextBtn}</span>

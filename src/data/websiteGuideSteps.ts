@@ -16,7 +16,7 @@ export interface GuideStepDefinition {
   title: Record<GuideVoiceLanguage, string>;
   pointerLabel: Record<GuideVoiceLanguage, string>;
   getNarration: (lang: GuideVoiceLanguage, viewerName: string | null) => string;
-  runDemo?: (actions: GuideDemoActions) => (() => void) | void;
+  runDemo?: (actions: GuideDemoActions, durationMs: number) => (() => void) | void;
 }
 
 const GENERIC_PLACEHOLDER_NAMES = new Set([
@@ -123,12 +123,15 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
       }
       return 'Up in the top header, you can install Goalbeam as an offline app and switch smoothly between five visual themes including Pearl Light, Amber Gold, and Prism. Watch it preview live right now!';
     },
-    runDemo: (actions) => {
-      const t1 = window.setTimeout(() => actions.previewTheme('light'), 1400);
-      const t2 = window.setTimeout(() => actions.previewTheme('gold'), 3600);
+    runDemo: (actions, durationMs) => {
+      const dur = Math.max(4500, durationMs || 6800);
+      const t1 = window.setTimeout(() => actions.previewTheme('light'), Math.round(dur * 0.42));
+      const t2 = window.setTimeout(() => actions.previewTheme('gold'), Math.round(dur * 0.64));
+      const t3 = window.setTimeout(() => actions.previewTheme('cyberpunk'), Math.round(dur * 0.82));
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
+        window.clearTimeout(t3);
         actions.restoreTheme();
       };
     },
@@ -157,9 +160,14 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
       }
       return 'Next is the Extras and Achievements Vault. Expanding this drawer gives instant access to Master A I Studio, your shareable widescreen achievement certificate, and live student activity across India.';
     },
-    runDemo: (actions) => {
-      actions.setExtrasExpanded(true);
+    runDemo: (actions, durationMs) => {
+      const dur = Math.max(4500, durationMs || 6800);
+      const tExpand = window.setTimeout(
+        () => actions.setExtrasExpanded(true),
+        Math.round(dur * 0.26)
+      );
       return () => {
+        window.clearTimeout(tExpand);
         actions.setExtrasExpanded(false);
       };
     },

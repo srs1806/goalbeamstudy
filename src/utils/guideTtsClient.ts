@@ -13,6 +13,8 @@ const memoryBlobCache = new Map<string, Blob>();
 const inFlightSyntheses = new Map<string, Promise<Blob>>();
 let serverTtsCooldownUntil = 0;
 
+let sharedAudioCtx: AudioContext | null = null;
+
 interface PrefetchQueueItem {
   key: string;
   lang: GuideVoiceLanguage;
@@ -24,6 +26,212 @@ interface PrefetchQueueItem {
 const prefetchQueue: PrefetchQueueItem[] = [];
 const queuedKeys = new Set<string>();
 let isPrefetchRunning = false;
+
+/**
+ * Returns (and creates if needed) the persistent AudioContext used by the tour so
+ * gesture unlock persists across all steps and async TTS fetches.
+ */
+export function getSharedGuideAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    try {
+      sharedAudioCtx = new AudioCtx();
+    } catch {
+      return null;
+    }
+  }
+  return sharedAudioCtx;
+}
+
+/**
+ * Call synchronously inside user click gestures (language selection / replay / tap play)
+ * to unlock WebAudio permanently for the guided tour without muting HTMLAudioElement.
+ */
+export function warmUpGuideAudioContext(): void {
+  try {
+    const ctx = getSharedGuideAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    // ignore WebAudio warm-up restrictions
+  }
+}
+
+export function warmUpGuideAudioElement(_audioEl: HTMLAudioElement | null): void {
+  warmUpGuideAudioContext();
+}
+
+export interface DecodedGuideAudio {
+  buffer: AudioBuffer;
+  durationMs: number;
+}
+
+export async function decodeGuideWavBlob(blob: Blob): Promise<DecodedGuideAudio | null> {
+  const ctx = getSharedGuideAudioContext();
+  if (!ctx) return null;
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+    const arr = await blob.arrayBuffer();
+    // Copy buffer because some browsers detach transferred ArrayBuffers during decodeAudioData
+    const copy = arr.slice(0);
+    const decoded = await ctx.decodeAudioData(copy);
+    if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
+      return null;
+    }
+    return {
+      buffer: decoded,
+      durationMs: Math.round(decoded.duration * 1000),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface WebAudioPlaybackHandle {
+  pause: () => void;
+  resume: () => boolean;
+  stop: () => void;
+  isRunning: () => boolean;
+}
+
+export function playDecodedGuideAudio(
+  buffer: AudioBuffer,
+  options: {
+    onStart?: (durationMs: number) => void;
+    onEnd?: () => void;
+    onBlocked?: () => void;
+  }
+): WebAudioPlaybackHandle | null {
+  const ctx = getSharedGuideAudioContext();
+  if (!ctx) return null;
+
+  const durationMs = Math.round(buffer.duration * 1000);
+  let stopped = false;
+  let finished = false;
+  let paused = false;
+  let offsetSec = 0;
+  let startedAtCtxTime = 0;
+  let activeSource: AudioBufferSourceNode | null = null;
+  let safetyTimer: number | null = null;
+
+  const clearSafety = () => {
+    if (safetyTimer !== null) {
+      window.clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+  };
+
+  const cleanupSource = () => {
+    if (activeSource) {
+      try {
+        activeSource.onended = null;
+        activeSource.stop();
+        activeSource.disconnect();
+      } catch {
+        // ignore if already stopped
+      }
+      activeSource = null;
+    }
+  };
+
+  const finishOnce = () => {
+    if (stopped || finished) return;
+    finished = true;
+    clearSafety();
+    cleanupSource();
+    options.onEnd?.();
+  };
+
+  const launchFromOffset = (startOffsetSec: number, isInitialStart: boolean) => {
+    if (stopped || finished) return;
+    cleanupSource();
+    const remainingSec = Math.max(0.05, buffer.duration - startOffsetSec);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    activeSource = source;
+
+    source.onended = () => {
+      if (stopped || finished || paused) return;
+      finishOnce();
+    };
+
+    clearSafety();
+    safetyTimer = window.setTimeout(() => {
+      if (!stopped && !finished && !paused) {
+        finishOnce();
+      }
+    }, Math.round(remainingSec * 1000) + 1800);
+
+    startedAtCtxTime = ctx.currentTime;
+    try {
+      source.start(0, startOffsetSec);
+      if (isInitialStart) {
+        options.onStart?.(durationMs);
+      }
+    } catch {
+      cleanupSource();
+      clearSafety();
+      if (!stopped && !finished) {
+        options.onBlocked?.();
+      }
+    }
+  };
+
+  const startPlayback = async () => {
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+    if (stopped || finished) return;
+    if (ctx.state !== 'running') {
+      options.onBlocked?.();
+      return;
+    }
+    launchFromOffset(0, true);
+  };
+
+  void startPlayback();
+
+  return {
+    pause: () => {
+      if (stopped || finished || paused) return;
+      paused = true;
+      clearSafety();
+      const elapsedSec = Math.max(0, ctx.currentTime - startedAtCtxTime);
+      offsetSec = Math.min(buffer.duration - 0.05, offsetSec + elapsedSec);
+      cleanupSource();
+    },
+    resume: () => {
+      if (stopped || finished || !paused) return false;
+      paused = false;
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      launchFromOffset(offsetSec, false);
+      return true;
+    },
+    stop: () => {
+      stopped = true;
+      paused = false;
+      clearSafety();
+      cleanupSource();
+    },
+    isRunning: () => !stopped && !finished && !paused,
+  };
+}
 
 /**
  * Strip emojis, markdown formatting, URLs, and rewrite symbols/acronyms so the AI voice
@@ -52,8 +260,8 @@ export function sanitizeGuideSpeechText(
     .replace(/\bDigraj\b/gi, 'Digraj')
     .replace(/\bDSR\b/g, 'Digraj Sir')
     .replace(/\bSST\b/g, 'Social Science')
-    .replace(/\bNCERT\b/g, 'N C E R T')
-    .replace(/\bCBSE\b/g, 'C B S E')
+    .replace(/\bNCERT\b/gi, 'N C E R T')
+    .replace(/\bCBSE\b/gi, 'C B S E')
     .replace(/\bPYQs?\b/gi, (m) => (m.endsWith('s') ? 'previous year papers' : 'previous year paper'))
     .replace(/\bSQPs?\b/gi, (m) => (m.endsWith('s') ? 'sample papers' : 'sample paper'))
     .replace(/\bMCQs?\b/gi, (m) => (m.endsWith('s') ? 'multiple choice quizzes' : 'multiple choice quiz'))
@@ -66,7 +274,7 @@ export function sanitizeGuideSpeechText(
     .replace(/\bScholarCast\b/gi, 'Scholar Cast')
     .replace(/\bSonicFlow\b/gi, 'Sonic Flow')
     .replace(/\bAI\b/g, 'A I')
-    .replace(/\b3D\b/gi, 'three D')
+    .replace(/\b3D\b/g, 'three D')
     .replace(/\b16:9\b/g, 'widescreen')
     .replace(/\b5:00 AM\b/gi, 'five A M')
     .replace(/\b95\+/g, 'ninety five plus')
@@ -178,42 +386,49 @@ export async function fetchGuideSpeechBlob(
   let pending = inFlightSyntheses.get(key);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch('/api/guide/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          lang,
-          stepId,
-          text: spokenText,
-        }),
-      });
+      const controller = new AbortController();
+      const fetchTimeout = window.setTimeout(() => controller.abort(), 9500);
+      try {
+        const res = await fetch('/api/guide/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            lang,
+            stepId,
+            text: spokenText,
+          }),
+          signal: controller.signal,
+        });
 
-      const contentType = (res.headers.get('content-type') || '').toLowerCase();
-      if (contentType.includes('application/json')) {
-        const info = await res.json().catch(() => ({}));
-        const retrySecs = Number(info?.retryAfterSec || 600);
-        const cooldownMs = Math.max(120_000, Math.min(3600_000, retrySecs * 1000));
-        serverTtsCooldownUntil = Date.now() + cooldownMs;
-        clearGuidePrefetchQueue();
-        throw new Error(info?.reason || 'Guide voice fallback triggered');
-      }
-
-      if (!res.ok) {
-        if (res.status === 429) {
-          serverTtsCooldownUntil = Date.now() + 600_000;
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (contentType.includes('application/json')) {
+          const info = await res.json().catch(() => ({}));
+          const retrySecs = Number(info?.retryAfterSec || 600);
+          const cooldownMs = Math.max(120_000, Math.min(3600_000, retrySecs * 1000));
+          serverTtsCooldownUntil = Date.now() + cooldownMs;
           clearGuidePrefetchQueue();
+          throw new Error(info?.reason || 'Guide voice fallback triggered');
         }
-        throw new Error(`TTS HTTP ${res.status}`);
-      }
 
-      const blob = await res.blob();
-      if (!blob || blob.size < 44) {
-        throw new Error('Empty WAV blob received');
-      }
+        if (!res.ok) {
+          if (res.status === 429) {
+            serverTtsCooldownUntil = Date.now() + 600_000;
+            clearGuidePrefetchQueue();
+          }
+          throw new Error(`TTS HTTP ${res.status}`);
+        }
 
-      saveToMemoryCache(key, blob);
-      void writeToBrowserCacheStorage(key, blob);
-      return blob;
+        const blob = await res.blob();
+        if (!blob || blob.size < 44) {
+          throw new Error('Empty WAV blob received');
+        }
+
+        saveToMemoryCache(key, blob);
+        void writeToBrowserCacheStorage(key, blob);
+        return blob;
+      } finally {
+        window.clearTimeout(fetchTimeout);
+      }
     })().finally(() => {
       inFlightSyntheses.delete(key);
     });
@@ -266,8 +481,7 @@ async function pumpPrefetchQueue(): Promise<void> {
         // Ignore background prefetch errors silently
       }
 
-      // Gentle spacing between background prefetches to respect quota
-      await new Promise((resolve) => setTimeout(resolve, 260));
+      await new Promise((resolve) => setTimeout(resolve, 300));
     }
   } finally {
     isPrefetchRunning = false;
@@ -297,189 +511,202 @@ export function clearGuidePrefetchQueue(): void {
   queuedKeys.clear();
 }
 
-/**
- * Call synchronously inside user language-selection click gesture so browser audio
- * context / HTMLAudioElement playback permissions are unlocked for the guided tour.
- */
-export function warmUpGuideAudioElement(audioEl: HTMLAudioElement | null): void {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (AudioCtx) {
-      const ctx = new AudioCtx();
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {});
-      }
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      gain.gain.value = 0.00001;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(0);
-      osc.stop(ctx.currentTime + 0.02);
-      window.setTimeout(() => {
-        void ctx.close().catch(() => {});
-      }, 150);
-    }
-  } catch {
-    // ignore WebAudio warm-up issues
-  }
+function pickMaleBrowserVoice(
+  voices: SpeechSynthesisVoice[],
+  targetLang: 'hi' | 'en'
+): SpeechSynthesisVoice | undefined {
+  if (!voices || voices.length === 0) return undefined;
+  const maleKeywords =
+    /daniel|rishi|hemant|ravi|prabhat|madhur|david|mark|alex|george|aaron|arthur|male|guy|ryan|liam|christopher|google हिन्दी|google uk english male/i;
+  const avoidFemale =
+    /female|kore|swara|heera|kalpana|samantha|victoria|karen|zira|hazel|susan|aria|jenny|neerja/i;
 
-  if (audioEl) {
-    try {
-      // Minimal valid silent 8kHz mono WAV data URI
-      const silentWarmUri =
-        'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-      audioEl.muted = true;
-      audioEl.src = silentWarmUri;
-      const p = audioEl.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          // Only pause/clear if Step 0 hasn't already loaded real blob narration onto this element
-          if (audioEl.src === silentWarmUri) {
-            audioEl.pause();
-            audioEl.removeAttribute('src');
-          }
-          audioEl.muted = false;
-        }).catch(() => {
-          audioEl.muted = false;
-        });
-      } else {
-        audioEl.muted = false;
-      }
-    } catch {
-      audioEl.muted = false;
-    }
-  }
+  const langVoices = voices.filter((v) =>
+    targetLang === 'hi'
+      ? v.lang.toLowerCase().startsWith('hi')
+      : v.lang.toLowerCase().startsWith('en')
+  );
+  const pool = langVoices.length > 0 ? langVoices : voices;
+  return (
+    pool.find((v) => maleKeywords.test(v.name)) ||
+    pool.find((v) => !avoidFemale.test(v.name)) ||
+    pool[0]
+  );
 }
 
 /**
- * Male-voice browser speechSynthesis fallback used ONLY when Gemini TTS server
- * is unavailable or temporarily throttled. Strictly picks male-timbre voices.
+ * Resilient male-voice browser speechSynthesis fallback used ONLY when Gemini TTS server
+ * is unavailable or temporarily throttled. Handles Chrome cancel/speak races, missing
+ * Hindi voices, and ensures synchronized start/end callbacks without halting mid-tour.
  */
 export function speakFallbackMaleBrowserVoice(
   rawText: string,
   lang: GuideVoiceLanguage,
   options: {
-    onStart?: () => void;
+    onStart?: (estimatedDurationMs: number) => void;
     onEnd?: () => void;
-    onError?: () => void;
+    onUnavailable?: (estimatedDurationMs: number) => void;
   }
 ): () => void {
+  const spokenText = sanitizeGuideSpeechText(rawText, lang);
+  const estimatedDurationMs = Math.max(4600, Math.min(20000, spokenText.length * 64));
+
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    options.onError?.();
-    return () => {};
+    options.onUnavailable?.(estimatedDurationMs);
+    const t = globalThis.setTimeout(() => options.onEnd?.(), estimatedDurationMs);
+    return () => globalThis.clearTimeout(t);
   }
 
   let cancelled = false;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {}
-
-  const spokenText = sanitizeGuideSpeechText(rawText, lang);
-  const utterance = new SpeechSynthesisUtterance(spokenText);
-  utterance.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-  utterance.rate = lang === 'hi' ? 0.96 : 0.98;
-  utterance.pitch = 0.88; // Warm, lower male host register
-  utterance.volume = 1;
-
-  try {
-    const voices = window.speechSynthesis.getVoices();
-    if (voices && voices.length > 0) {
-      const maleKeywords =
-        /daniel|rishi|hemant|ravi|prabhat|madhur|david|mark|alex|george|aaron|arthur|male|guy|ryan|liam|christopher/i;
-      const avoidFemale =
-        /female|kore|swara|heera|kalpana|samantha|victoria|karen|zira|hazel|susan|aria|jenny|neerja/i;
-
-      const langVoices = voices.filter((v) =>
-        lang === 'hi'
-          ? v.lang.toLowerCase().startsWith('hi')
-          : v.lang.toLowerCase().startsWith('en')
-      );
-      const pool = langVoices.length > 0 ? langVoices : voices;
-      const picked =
-        pool.find((v) => maleKeywords.test(v.name)) ||
-        pool.find((v) => !avoidFemale.test(v.name)) ||
-        pool[0];
-      if (picked) {
-        utterance.voice = picked;
-      }
-    }
-  } catch {
-    // ignore voice selection fallback
-  }
-
   let started = false;
   let finished = false;
-  const approxDurationMs = Math.max(4500, Math.min(22000, spokenText.length * 68));
+  let retriedDefaultVoice = false;
+
+  try {
+    window.speechSynthesis.cancel();
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
+  } catch {}
+
+  let startWatchdog: number | null = null;
+  let safetyTimer: number | null = null;
+  let speakDelayTimer: number | null = null;
+  let keepAliveTimer: number | null = null;
+
+  const clearTimers = () => {
+    if (startWatchdog !== null) {
+      window.clearTimeout(startWatchdog);
+      startWatchdog = null;
+    }
+    if (safetyTimer !== null) {
+      window.clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    if (speakDelayTimer !== null) {
+      window.clearTimeout(speakDelayTimer);
+      speakDelayTimer = null;
+    }
+    if (keepAliveTimer !== null) {
+      window.clearInterval(keepAliveTimer);
+      keepAliveTimer = null;
+    }
+  };
 
   const triggerStartOnce = () => {
     if (cancelled || finished || started) return;
     started = true;
-    options.onStart?.();
+    options.onStart?.(estimatedDurationMs);
   };
 
   const triggerEndOnce = () => {
     if (cancelled || finished) return;
     finished = true;
-    window.clearTimeout(safetyTimer);
-    window.clearTimeout(startWatchdog);
-    window.clearTimeout(speakDelayTimer);
+    clearTimers();
     if (!started) {
       triggerStartOnce();
     }
     options.onEnd?.();
   };
 
-  const startWatchdog = window.setTimeout(() => {
-    triggerStartOnce();
-  }, 1100);
-
-  const safetyTimer = window.setTimeout(() => {
-    triggerEndOnce();
-  }, approxDurationMs + 2500);
-
-  utterance.onstart = () => {
-    window.clearTimeout(startWatchdog);
-    triggerStartOnce();
-  };
-
-  utterance.onend = () => {
-    triggerEndOnce();
-  };
-
-  utterance.onerror = () => {
+  const speakAttempt = (useDefaultFallbackLang: boolean) => {
     if (cancelled || finished) return;
-    finished = true;
-    window.clearTimeout(safetyTimer);
-    window.clearTimeout(startWatchdog);
-    window.clearTimeout(speakDelayTimer);
-    if (!started) options.onError?.();
-    else options.onEnd?.();
-  };
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+    utterance.lang = useDefaultFallbackLang ? 'en-US' : lang === 'hi' ? 'hi-IN' : 'en-IN';
+    utterance.rate = lang === 'hi' ? 0.96 : 0.98;
+    utterance.pitch = 0.88;
+    utterance.volume = 1;
 
-  // Defer speak slightly after cancel() so Chrome doesn't abort the newly queued utterance
-  const speakDelayTimer = window.setTimeout(() => {
-    if (cancelled || finished) return;
     try {
+      const voices = window.speechSynthesis.getVoices();
+      const picked = pickMaleBrowserVoice(
+        voices,
+        useDefaultFallbackLang || lang !== 'hi' ? 'en' : 'hi'
+      );
+      if (picked) {
+        utterance.voice = picked;
+      }
+    } catch {
+      // ignore voice lookup issues
+    }
+
+    utterance.onstart = () => {
+      if (cancelled || finished) return;
+      if (startWatchdog !== null) {
+        window.clearTimeout(startWatchdog);
+        startWatchdog = null;
+      }
+      triggerStartOnce();
+    };
+
+    utterance.onend = () => {
+      triggerEndOnce();
+    };
+
+    utterance.onerror = () => {
+      if (cancelled || finished) return;
+      if (!started && !retriedDefaultVoice) {
+        retriedDefaultVoice = true;
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+        speakDelayTimer = window.setTimeout(() => {
+          speakAttempt(true);
+        }, 120);
+        return;
+      }
+      // Do NOT stop mid-tour on browser synthesis error: advance smoothly along visual timeline
+      if (!started) {
+        options.onUnavailable?.(estimatedDurationMs);
+      }
+      if (safetyTimer !== null) window.clearTimeout(safetyTimer);
+      safetyTimer = window.setTimeout(() => {
+        triggerEndOnce();
+      }, started ? 1200 : estimatedDurationMs);
+    };
+
+    try {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       window.speechSynthesis.speak(utterance);
     } catch {
       if (!cancelled && !finished) {
-        finished = true;
-        window.clearTimeout(safetyTimer);
-        window.clearTimeout(startWatchdog);
-        options.onError?.();
+        if (!started) options.onUnavailable?.(estimatedDurationMs);
+        safetyTimer = window.setTimeout(() => triggerEndOnce(), estimatedDurationMs);
       }
     }
-  }, 40);
+  };
+
+  // Delay ~130ms after cancel() so Chromium does not instantly drop the queued utterance
+  speakDelayTimer = window.setTimeout(() => {
+    if (cancelled || finished) return;
+    speakAttempt(false);
+
+    // If onstart hasn't fired within 900ms, still begin visual timeline cleanly
+    startWatchdog = window.setTimeout(() => {
+      triggerStartOnce();
+    }, 900);
+
+    // Keep-alive prevents Chromium from stalling long utterances mid-sentence
+    keepAliveTimer = window.setInterval(() => {
+      if (cancelled || finished) return;
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+      } catch {}
+    }, 3500);
+
+    safetyTimer = window.setTimeout(() => {
+      triggerEndOnce();
+    }, estimatedDurationMs + 2800);
+  }, 130);
 
   return () => {
     cancelled = true;
     finished = true;
-    window.clearTimeout(safetyTimer);
-    window.clearTimeout(startWatchdog);
-    window.clearTimeout(speakDelayTimer);
+    clearTimers();
     try {
       window.speechSynthesis.cancel();
     } catch {}

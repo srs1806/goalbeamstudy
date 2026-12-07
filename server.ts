@@ -1424,7 +1424,7 @@ const GUIDE_TTS_VOICE_MAP: Record<GuideTtsLang, { voiceName: 'Puck'; style: stri
 const GUIDE_TTS_CACHE_MAX = 200;
 const GUIDE_TTS_DISK_DIR = path.resolve(__dirname, '.tts-cache');
 const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 260;
-const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
+const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts'] as const;
 type GuideTtsModelName = (typeof GUIDE_TTS_MODELS)[number];
 
 const guideTtsWavCache = new Map<string, Buffer>();
@@ -1735,9 +1735,13 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
   );
 
   if (!checkGuideTtsRateLimit(clientIp)) {
-    return res.status(429).json({
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Guide-TTS-Fallback', 'rate-limit');
+    return res.status(200).json({
       success: false,
-      error: 'Too many voice guide requests. Please wait a moment and try again.',
+      fallback: true,
+      reason: 'rate_limit',
+      retryAfterSec: 60,
     });
   }
 
