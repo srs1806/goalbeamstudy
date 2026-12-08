@@ -62,12 +62,14 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
       role="dialog"
       aria-modal="false"
       aria-labelledby="account-sync-banner-title"
-      className="fixed bottom-[76px] sm:bottom-6 right-3 left-3 sm:left-auto sm:right-5 z-[95] sm:w-[410px] rounded-2xl bg-[var(--bg-card)] border border-emerald-500/50 shadow-2xl overflow-hidden text-[var(--text-primary)] animate-in slide-in-from-bottom-5 fade-in duration-300"
+      className="fixed bottom-[78px] sm:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-[95] sm:w-[400px] rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-emerald-500/50 shadow-2xl overflow-hidden text-[var(--text-primary)] toaster-grade-enter"
     >
       <div
         aria-hidden="true"
-        className="h-1 w-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-500"
-      />
+        className="relative h-1 w-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-500 overflow-hidden"
+      >
+        <div className="toaster-accent-shimmer absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent" />
+      </div>
       <div className="p-3.5 sm:p-4 space-y-3">
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">

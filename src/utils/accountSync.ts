@@ -1,4 +1,5 @@
 import { Profile } from '../types/tracker';
+import { getAppAssetUrl } from './seoMetadata';
 
 let inMemoryAuthToken: string | null = null;
 let inMemoryAuthUsername: string | null = null;
@@ -40,6 +41,170 @@ export interface AccountAuthResult {
   profile?: Profile;
   lastSyncedAt?: string;
   error?: string;
+  statusCode?: number;
+}
+
+interface ParsedApiResponse {
+  ok: boolean;
+  status: number;
+  data: any;
+  errorMessage?: string;
+  isOffline?: boolean;
+  isTransientFailure?: boolean;
+}
+
+const REQUEST_TIMEOUT_MS = 15000;
+const TRANSIENT_STATUS_CODES = new Set([408, 502, 503, 504]);
+
+function buildApiUrlCandidates(endpointPath: string): string[] {
+  const cleanPath = endpointPath.replace(/^\/+/, '');
+  const primary = getAppAssetUrl(cleanPath);
+  const rootRelative = `/${cleanPath}`;
+  return primary === rootRelative ? [rootRelative] : [primary, rootRelative];
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function tryParseJsonText(rawText: string): { parsed: any; isJson: boolean } {
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) return { parsed: null, isJson: false };
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      return { parsed: JSON.parse(trimmed), isJson: true };
+    } catch {
+      return { parsed: null, isJson: false };
+    }
+  }
+  return { parsed: null, isJson: false };
+}
+
+async function fetchOnceWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<{ res: Response; rawText: string }> {
+  const useTimeout = !init.keepalive && typeof AbortController !== 'undefined';
+  const controller = useTimeout ? new AbortController() : null;
+  const timerId =
+    controller !== null
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+  try {
+    const res = await fetch(url, {
+      ...init,
+      credentials: 'include',
+      cache: 'no-store',
+      signal: controller ? controller.signal : init.signal,
+    });
+    const rawText = await res.text().catch(() => '');
+    return { res, rawText };
+  } finally {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+    }
+  }
+}
+
+async function requestAccountApi(
+  endpointPath: string,
+  init: RequestInit,
+  options?: { allowRetry?: boolean; maxAttempts?: number }
+): Promise<ParsedApiResponse> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      isOffline: true,
+      errorMessage: 'You appear to be offline. Reconnect to the internet and try again.',
+    };
+  }
+
+  const urls = buildApiUrlCandidates(endpointPath);
+  const canRetry = options?.allowRetry !== false && !init.keepalive;
+  const maxAttempts = canRetry ? (options?.maxAttempts ?? 3) : 1;
+
+  let lastResult: ParsedApiResponse = {
+    ok: false,
+    status: 0,
+    data: null,
+    isTransientFailure: true,
+    errorMessage: 'Sync server did not respond. Please try again in a moment.',
+  };
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (attempt > 0) {
+      await waitMs(attempt === 1 ? 350 : 850);
+    }
+
+    for (const url of urls) {
+      try {
+        const { res, rawText } = await fetchOnceWithTimeout(url, init, REQUEST_TIMEOUT_MS);
+        const { parsed, isJson } = tryParseJsonText(rawText);
+
+        // If a prefixed URL returned an SPA HTML fallback (404/200 text/html), try next URL candidate
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        const looksLikeHtmlFallback =
+          !isJson &&
+          (contentType.includes('text/html') ||
+            rawText.trim().toLowerCase().startsWith('<!doctype') ||
+            rawText.trim().toLowerCase().startsWith('<html'));
+
+        if (looksLikeHtmlFallback && url !== urls[urls.length - 1]) {
+          continue;
+        }
+
+        if (isJson) {
+          if (res.ok) {
+            return { ok: true, status: res.status, data: parsed };
+          }
+          // Server explicitly rejected request with structured JSON (400/401/409/413/429 etc.)
+          return {
+            ok: false,
+            status: res.status,
+            data: parsed,
+            errorMessage:
+              typeof parsed?.error === 'string' && parsed.error.trim()
+                ? parsed.error
+                : `Server error (${res.status}). Please check your details and try again.`,
+          };
+        }
+
+        // Non-JSON response from proxy/server (e.g., 502/503/504 cold start or unexpected error)
+        lastResult = {
+          ok: false,
+          status: res.status,
+          data: null,
+          isTransientFailure: TRANSIENT_STATUS_CODES.has(res.status) || res.status >= 500 || looksLikeHtmlFallback,
+          errorMessage:
+            TRANSIENT_STATUS_CODES.has(res.status) || looksLikeHtmlFallback
+              ? 'Sync server is warming up. Please tap again in a second.'
+              : `Server returned status ${res.status}. Please try again.`,
+        };
+      } catch (err: any) {
+        const isAbort = err?.name === 'AbortError';
+        lastResult = {
+          ok: false,
+          status: 0,
+          data: null,
+          isTransientFailure: true,
+          errorMessage: isAbort
+            ? 'Sync server took too long to respond. Please try again.'
+            : 'Could not reach the sync server right now. Please try again.',
+        };
+      }
+    }
+
+    // Stop retrying immediately on non-transient client errors
+    if (!lastResult.isTransientFailure) {
+      break;
+    }
+  }
+
+  return lastResult;
 }
 
 export async function connectOrCheckAccountStep1(
@@ -52,36 +217,37 @@ export async function connectOrCheckAccountStep1(
     return { ok: false, error: formatErr };
   }
 
-  try {
-    const res = await fetch('/api/auth/connect', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cleanUsername, password, checkOnly: true }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data?.ok) {
-      return { ok: false, error: data?.error || 'Could not verify username and password.' };
-    }
-    if (data.action === 'restored' && data.token && data.profile) {
-      setInMemoryAuthSession(data.token, data.username || cleanUsername);
-      return {
-        ok: true,
-        action: 'restored',
-        token: data.token,
-        username: data.username || cleanUsername,
-        profile: data.profile as Profile,
-        lastSyncedAt: data.lastSyncedAt,
-      };
-    }
+  const result = await requestAccountApi('/api/auth/connect', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: cleanUsername, password, checkOnly: true }),
+  });
+
+  if (!result.ok || !result.data?.ok) {
+    return {
+      ok: false,
+      statusCode: result.status,
+      error: result.errorMessage || result.data?.error || 'Could not verify username and password.',
+    };
+  }
+
+  if (result.data.action === 'restored' && result.data.token && result.data.profile) {
+    setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
     return {
       ok: true,
-      action: 'available',
-      username: data.username || cleanUsername,
+      action: 'restored',
+      token: result.data.token,
+      username: result.data.username || cleanUsername,
+      profile: result.data.profile as Profile,
+      lastSyncedAt: result.data.lastSyncedAt,
     };
-  } catch {
-    return { ok: false, error: 'Unable to reach sync server right now. Check connection.' };
   }
+
+  return {
+    ok: true,
+    action: 'available',
+    username: result.data.username || cleanUsername,
+  };
 }
 
 export async function connectOrCreateAccount(
@@ -95,29 +261,29 @@ export async function connectOrCreateAccount(
     return { ok: false, error: formatErr };
   }
 
-  try {
-    const res = await fetch('/api/auth/connect', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cleanUsername, password, profile, checkOnly: false }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data?.ok || !data?.token || !data?.profile) {
-      return { ok: false, error: data?.error || 'Could not connect synced account.' };
-    }
-    setInMemoryAuthSession(data.token, data.username || cleanUsername);
+  const result = await requestAccountApi('/api/auth/connect', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: cleanUsername, password, profile, checkOnly: false }),
+  });
+
+  if (!result.ok || !result.data?.ok || !result.data?.token || !result.data?.profile) {
     return {
-      ok: true,
-      action: data.action === 'restored' ? 'restored' : 'created',
-      token: data.token,
-      username: data.username || cleanUsername,
-      profile: data.profile as Profile,
-      lastSyncedAt: data.lastSyncedAt,
+      ok: false,
+      statusCode: result.status,
+      error: result.errorMessage || result.data?.error || 'Could not connect synced account.',
     };
-  } catch {
-    return { ok: false, error: 'Network error while connecting account. Please try again.' };
   }
+
+  setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
+  return {
+    ok: true,
+    action: result.data.action === 'restored' ? 'restored' : 'created',
+    token: result.data.token,
+    username: result.data.username || cleanUsername,
+    profile: result.data.profile as Profile,
+    lastSyncedAt: result.data.lastSyncedAt,
+  };
 }
 
 export async function registerAccount(
@@ -131,29 +297,29 @@ export async function registerAccount(
     return { ok: false, error: formatErr };
   }
 
-  try {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cleanUsername, password, profile }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data?.ok || !data?.token || !data?.profile) {
-      return { ok: false, error: data?.error || 'Could not create account.' };
-    }
-    setInMemoryAuthSession(data.token, data.username || cleanUsername);
+  const result = await requestAccountApi('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: cleanUsername, password, profile }),
+  });
+
+  if (!result.ok || !result.data?.ok || !result.data?.token || !result.data?.profile) {
     return {
-      ok: true,
-      action: 'created',
-      token: data.token,
-      username: data.username || cleanUsername,
-      profile: data.profile as Profile,
-      lastSyncedAt: data.lastSyncedAt,
+      ok: false,
+      statusCode: result.status,
+      error: result.errorMessage || result.data?.error || 'Could not create account.',
     };
-  } catch {
-    return { ok: false, error: 'Network error while creating account. Please try again.' };
   }
+
+  setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
+  return {
+    ok: true,
+    action: 'created',
+    token: result.data.token,
+    username: result.data.username || cleanUsername,
+    profile: result.data.profile as Profile,
+    lastSyncedAt: result.data.lastSyncedAt,
+  };
 }
 
 export async function loginAccount(
@@ -166,36 +332,36 @@ export async function loginAccount(
     return { ok: false, error: formatErr };
   }
 
-  try {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cleanUsername, password }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data?.ok || !data?.token || !data?.profile) {
-      return { ok: false, error: data?.error || 'Invalid username or password.' };
-    }
-    setInMemoryAuthSession(data.token, data.username || cleanUsername);
+  const result = await requestAccountApi('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: cleanUsername, password }),
+  });
+
+  if (!result.ok || !result.data?.ok || !result.data?.token || !result.data?.profile) {
     return {
-      ok: true,
-      action: 'restored',
-      token: data.token,
-      username: data.username || cleanUsername,
-      profile: data.profile as Profile,
-      lastSyncedAt: data.lastSyncedAt,
+      ok: false,
+      statusCode: result.status,
+      error: result.errorMessage || result.data?.error || 'Invalid username or password.',
     };
-  } catch {
-    return { ok: false, error: 'Unable to sign in right now. Check connection.' };
   }
+
+  setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
+  return {
+    ok: true,
+    action: 'restored',
+    token: result.data.token,
+    username: result.data.username || cleanUsername,
+    profile: result.data.profile as Profile,
+    lastSyncedAt: result.data.lastSyncedAt,
+  };
 }
 
 export async function saveAccountProfile(
   profile: Profile,
   tokenOverride?: string | null,
   options?: { keepalive?: boolean }
-): Promise<{ ok: boolean; lastSyncedAt?: string; error?: string }> {
+): Promise<{ ok: boolean; lastSyncedAt?: string; error?: string; statusCode?: number }> {
   const token = tokenOverride ?? inMemoryAuthToken;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -203,22 +369,27 @@ export async function saveAccountProfile(
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  try {
-    const res = await fetch('/api/account/profile', {
+
+  const result = await requestAccountApi(
+    '/api/account/profile',
+    {
       method: 'PUT',
-      credentials: 'include',
       keepalive: Boolean(options?.keepalive),
       headers,
       body: JSON.stringify({ profile }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data?.ok) {
-      return { ok: false, error: data?.error || 'Failed to sync profile.' };
-    }
-    return { ok: true, lastSyncedAt: data.lastSyncedAt };
-  } catch {
-    return { ok: false, error: 'Sync offline — will retry later.' };
+    },
+    { allowRetry: !options?.keepalive, maxAttempts: 2 }
+  );
+
+  if (!result.ok || !result.data?.ok) {
+    return {
+      ok: false,
+      statusCode: result.status,
+      error: result.errorMessage || result.data?.error || 'Failed to sync profile.',
+    };
   }
+
+  return { ok: true, lastSyncedAt: result.data.lastSyncedAt };
 }
 
 export async function fetchAccountProfile(
@@ -229,32 +400,35 @@ export async function fetchAccountProfile(
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  try {
-    const res = await fetch('/api/account/profile', {
-      credentials: 'include',
-      cache: 'no-store',
+
+  const result = await requestAccountApi(
+    '/api/account/profile',
+    {
+      method: 'GET',
       headers,
-    });
-    const data = await res.json();
-    if (res.status === 401) {
-      clearInMemoryAuthSession();
-      return { ok: false, error: data?.error || 'Session expired.' };
-    }
-    if (!res.ok || !data?.ok || !data?.profile) {
-      return { ok: false, error: data?.error || 'Session expired.' };
-    }
-    if (token && data.username && !inMemoryAuthUsername) {
-      setInMemoryAuthSession(token, data.username);
-    }
-    return {
-      ok: true,
-      profile: data.profile as Profile,
-      username: data.username,
-      lastSyncedAt: data.lastSyncedAt,
-    };
-  } catch {
-    return { ok: false, error: 'Unable to fetch cloud profile.' };
+    },
+    { allowRetry: true, maxAttempts: 2 }
+  );
+
+  if (result.status === 401) {
+    clearInMemoryAuthSession();
+    return { ok: false, error: result.errorMessage || result.data?.error || 'Session expired.' };
   }
+
+  if (!result.ok || !result.data?.ok || !result.data?.profile) {
+    return { ok: false, error: result.errorMessage || result.data?.error || 'Unable to fetch cloud profile.' };
+  }
+
+  if (token && result.data.username && !inMemoryAuthUsername) {
+    setInMemoryAuthSession(token, result.data.username);
+  }
+
+  return {
+    ok: true,
+    profile: result.data.profile as Profile,
+    username: result.data.username,
+    lastSyncedAt: result.data.lastSyncedAt,
+  };
 }
 
 export async function logoutAccount(tokenOverride?: string | null): Promise<void> {
@@ -264,13 +438,12 @@ export async function logoutAccount(tokenOverride?: string | null): Promise<void
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  try {
-    await fetch('/api/auth/logout', {
+  await requestAccountApi(
+    '/api/auth/logout',
+    {
       method: 'POST',
-      credentials: 'include',
       headers,
-    });
-  } catch {
-    // Ignore network failures during logout
-  }
+    },
+    { allowRetry: false, maxAttempts: 1 }
+  ).catch(() => {});
 }

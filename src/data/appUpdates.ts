@@ -53,7 +53,7 @@ export const NOTIFIED_APP_VERSION_KEY = 'zenith_notified_app_version';
  *    - Mark home/main-screen tweaks as scope: 'main-screen-only' (automatically excluded from banner/notification)
  *    - Mark existing-section tweaks as scope: 'accessible-without-reset' (automatically excluded from banner/notification)
  */
-export const CURRENT_APP_VERSION = '2026.12.06.1';
+export const CURRENT_APP_VERSION = '2026.12.08.1';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
   {
@@ -116,6 +116,33 @@ export const APP_RELEASES: AppReleaseEntry[] = [
         description: 'Today completion, exact improvement topics, and zone filter dropdown.',
         actionScreen: 'insights',
         actionLabel: 'Open Insights',
+      },
+    ],
+  },
+  {
+    version: '2026.12.08.1',
+    releasedAt: '2026-12-08T04:15:00.000Z',
+    headline: 'Instant Cloud Sync & Corner Toasters Ready!',
+    summary: 'Upgraded cross-device username/password sync and non-blocking corner feature toasters.',
+    changes: [
+      {
+        id: 'reliable-cloud-sync-v2',
+        scope: 'new-feature',
+        emoji: '🔐',
+        title: 'Upgraded Username & Password Sync',
+        description: 'Faster sign-in, password preview, and reliable auto-sync across devices.',
+        actionScreen: 'settings',
+        actionLabel: 'Open Sync',
+        customAction: 'open-cloud-sync',
+      },
+      {
+        id: 'corner-feature-toaster',
+        scope: 'new-feature',
+        emoji: '✨',
+        title: 'Bottom-Corner Feature Toaster',
+        description: 'New updates pop up gently from the bottom corner without blocking your screen.',
+        actionScreen: 'dashboard',
+        actionLabel: 'Home',
       },
     ],
   },

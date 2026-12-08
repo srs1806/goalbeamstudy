@@ -289,12 +289,38 @@ export default function App() {
     setGuideExpandExtras(expanded);
   }, []);
 
-  const handleGuidePreviewTheme = useCallback((theme: ThemeMode) => {
-    setGuidePreviewTheme(theme);
+  const getThemeSwitcherOrigin = useCallback((): { x: number; y: number } => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return { x: 300, y: 28 };
+    }
+    const switcher = document.querySelector<HTMLElement>('[data-guide-target="theme-switcher"]');
+    if (switcher) {
+      const rect = switcher.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+    }
+    return { x: window.innerWidth - 72, y: 28 };
   }, []);
 
+  const handleGuidePreviewTheme = useCallback(
+    (theme: ThemeMode) => {
+      runOpticalThemeTransition(theme, {
+        origin: getThemeSwitcherOrigin(),
+        persist: false,
+        silent: true,
+        isGuidePreview: true,
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [getThemeSwitcherOrigin]
+  );
+
   const handleGuideRestoreTheme = useCallback(() => {
-    setGuidePreviewTheme(null);
+    setGuidePreviewTheme((prev) => {
+      if (prev === null) return null;
+      return null;
+    });
   }, []);
 
   const handleGuideClose = useCallback(() => {
@@ -599,12 +625,27 @@ export default function App() {
 
     const timer = window.setTimeout(async () => {
       hasPendingLocalSyncRef.current = false;
-      const res = await saveAccountProfile(activeProfile, token);
+      const latestToken = getInMemoryAuthToken();
+      if (!latestToken && !hasVerifiedCookieSessionRef.current) return;
+      const res = await saveAccountProfile(activeProfile, latestToken);
       if (res.ok) {
         lastSyncedSignatureRef.current = sig;
         if (res.lastSyncedAt) {
           lastKnownServerSyncAtRef.current = res.lastSyncedAt;
         }
+      } else {
+        window.setTimeout(async () => {
+          if (hasPendingLocalSyncRef.current) return;
+          const retryToken = getInMemoryAuthToken();
+          if (!retryToken && !hasVerifiedCookieSessionRef.current) return;
+          const retryRes = await saveAccountProfile(activeProfile, retryToken);
+          if (retryRes.ok) {
+            lastSyncedSignatureRef.current = sig;
+            if (retryRes.lastSyncedAt) {
+              lastKnownServerSyncAtRef.current = retryRes.lastSyncedAt;
+            }
+          }
+        }, 3500);
       }
     }, 400);
 
@@ -904,12 +945,29 @@ export default function App() {
     };
   }, [entrancePhase, transitionState?.isOpen, currentScreen]);
 
-  // Silky 5-Mode Optical Morph & Ambient Veil Transition handler
-  const handleThemeChange = (newTheme: ThemeMode, origin?: { x: number; y: number }) => {
-    if (newTheme === trackerState.theme) return;
+  // 5-World Spatial Optical Wavefront & View Transition Orchestrator
+  const runOpticalThemeTransition = (
+    newTheme: ThemeMode,
+    options?: {
+      origin?: { x: number; y: number };
+      persist?: boolean;
+      silent?: boolean;
+      isGuidePreview?: boolean;
+    }
+  ) => {
+    const persist = options?.persist ?? true;
+    const silent = options?.silent ?? false;
+    const isGuidePreview = options?.isGuidePreview ?? false;
 
-    const x = origin?.x ?? (typeof window !== 'undefined' ? window.innerWidth - 72 : 300);
-    const y = origin?.y ?? 28;
+    const currentEffective = isGuidePreview
+      ? guidePreviewTheme ?? trackerState.theme
+      : trackerState.theme;
+    if (newTheme === currentEffective && persist) return;
+
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const x = options?.origin?.x ?? vw - 72;
+    const y = options?.origin?.y ?? 28;
     const prefersReduced =
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -919,28 +977,57 @@ export default function App() {
       modeTransitionTimerRef.current = null;
     }
 
+    const applyStateUpdate = () => {
+      if (isGuidePreview) {
+        applyThemeToDOM(newTheme);
+        setGuidePreviewTheme(newTheme);
+      } else {
+        setGuidePreviewTheme(null);
+        if (persist) saveTheme(newTheme);
+        else applyThemeToDOM(newTheme);
+        setTrackerState((prev) => ({ ...prev, theme: newTheme }));
+      }
+    };
+
     if (prefersReduced || typeof document === 'undefined') {
-      saveTheme(newTheme);
-      setTrackerState((prev) => ({ ...prev, theme: newTheme }));
+      applyStateUpdate();
       return;
     }
 
-    playModeSwitchHarmonic(newTheme);
+    if (!silent) {
+      playModeSwitchHarmonic(newTheme);
+    }
 
     const root = document.documentElement;
-    const maxRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
-    );
-    root.style.setProperty('--vt-x', `${x}px`);
-    root.style.setProperty('--vt-y', `${y}px`);
-    root.style.setProperty('--vt-r', `${Math.ceil(maxRadius)}px`);
+    const maxDx = Math.max(x, vw - x);
+    const maxDy = Math.max(y, vh - y);
+    const maxRadius = Math.ceil(Math.hypot(maxDx, maxDy)) + 24;
+    const maxManhattan = Math.ceil(maxDx + maxDy) + 40;
+    const octRadius = Math.ceil(maxRadius * 1.12);
+    const baseRadius = Math.max(110, Math.min(vw, vh) * 0.42);
+    const cx = vw * 0.5;
+    const cy = vh * 0.5;
+
+    root.style.setProperty('--vt-x', `${x.toFixed(1)}px`);
+    root.style.setProperty('--vt-y', `${y.toFixed(1)}px`);
+    root.style.setProperty('--vt-r', `${maxRadius}px`);
+    root.style.setProperty('--vt-oct', `${octRadius}px`);
+    root.style.setProperty('--vt-d', `${maxManhattan}px`);
+    root.style.setProperty('--vt-dx', `${(x - cx).toFixed(2)}px`);
+    root.style.setProperty('--vt-dy', `${(y - cy).toFixed(2)}px`);
+    root.style.setProperty('--vt-scale-r', Math.max(1.2, maxRadius / baseRadius).toFixed(4));
+    root.style.setProperty('--vt-scale-oct', Math.max(1.3, octRadius / baseRadius).toFixed(4));
+    root.style.setProperty('--vt-scale-d', Math.max(1.4, maxManhattan / baseRadius).toFixed(4));
 
     const transitionPayload: ActiveModeTransition = {
       key: Date.now(),
       targetTheme: newTheme,
       x,
       y,
+      radius: maxRadius,
+      manhattan: maxManhattan,
+      vw,
+      vh,
       usesFallback: false,
     };
 
@@ -959,8 +1046,7 @@ export default function App() {
       try {
         const vt = (document as any).startViewTransition(() => {
           flushSync(() => {
-            saveTheme(newTheme);
-            setTrackerState((prev) => ({ ...prev, theme: newTheme }));
+            applyStateUpdate();
             setModeTransition(transitionPayload);
           });
         });
@@ -979,13 +1065,16 @@ export default function App() {
     }
 
     // Fallback for browsers without native View Transitions API
-    saveTheme(newTheme);
-    setTrackerState((prev) => ({ ...prev, theme: newTheme }));
+    applyStateUpdate();
     setModeTransition({ ...transitionPayload, usesFallback: true });
     root.classList.remove(...vtClasses);
     modeTransitionTimerRef.current = window.setTimeout(() => {
       setModeTransition(null);
-    }, 620);
+    }, 880);
+  };
+
+  const handleThemeChange = (newTheme: ThemeMode, origin?: { x: number; y: number }) => {
+    runOpticalThemeTransition(newTheme, { origin, persist: true, silent: false });
   };
 
   // Font change handler

@@ -61,12 +61,20 @@ export const playSoftStartupChime = () => {
   }
 };
 
-const MODE_HARMONIC_FREQS: Record<string, [number, number]> = {
-  dark: [293.66, 440.0], // D4 -> A4 deep obsidian fifth
-  light: [587.33, 880.0], // D5 -> A5 crystal daylight fifth
-  gold: [440.0, 554.37], // A4 -> C#5 warm solar major third
-  matrix: [392.0, 587.33], // G4 -> D5 bioluminescent harmonic
-  cyberpunk: [523.25, 783.99], // C5 -> G5 bright prism fifth
+const MODE_HARMONIC_PROFILES: Record<
+  string,
+  { notes: [number, number, number]; type: OscillatorType; peak: number; duration: number }
+> = {
+  // Dusk: deep twilight velvet fifth
+  dark: { notes: [220.0, 329.63, 493.88], type: 'triangle', peak: 0.026, duration: 0.56 },
+  // Pearl: luminous porcelain daylight bell
+  light: { notes: [659.25, 987.77, 1318.51], type: 'sine', peak: 0.024, duration: 0.52 },
+  // Amber: warm solar astrolabe major harmonic
+  gold: { notes: [440.0, 554.37, 880.0], type: 'sine', peak: 0.026, duration: 0.58 },
+  // Jade: resonant emerald botanical chime
+  matrix: { notes: [392.0, 493.88, 783.99], type: 'triangle', peak: 0.024, duration: 0.55 },
+  // Prism: crystalline ascending spectral triad
+  cyberpunk: { notes: [523.25, 783.99, 1174.66], type: 'sine', peak: 0.025, duration: 0.62 },
 };
 
 let sharedModeAudioCtx: AudioContext | null = null;
@@ -82,21 +90,36 @@ export const playModeSwitchHarmonic = (mode: string) => {
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
-    const [f1, f2] = MODE_HARMONIC_FREQS[mode] || [440, 659.25];
+    const profile = MODE_HARMONIC_PROFILES[mode] || MODE_HARMONIC_PROFILES.dark;
+    const [f1, f2, f3] = profile.notes;
     const now = ctx.currentTime;
 
+    // Fundamental glide voice
     const oscA = ctx.createOscillator();
     const gainA = ctx.createGain();
-    oscA.type = 'sine';
+    oscA.type = profile.type;
     oscA.frequency.setValueAtTime(f1, now);
-    oscA.frequency.exponentialRampToValueAtTime(f2, now + 0.22);
-    gainA.gain.setValueAtTime(0.001, now);
-    gainA.gain.linearRampToValueAtTime(0.032, now + 0.05);
-    gainA.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    oscA.frequency.exponentialRampToValueAtTime(f2, now + 0.24);
+    gainA.gain.setValueAtTime(0.0008, now);
+    gainA.gain.linearRampToValueAtTime(profile.peak, now + 0.045);
+    gainA.gain.exponentialRampToValueAtTime(0.0001, now + profile.duration);
     oscA.connect(gainA);
     gainA.connect(ctx.destination);
     oscA.start(now);
-    oscA.stop(now + 0.5);
+    oscA.stop(now + profile.duration + 0.03);
+
+    // Subtle crystalline overtone bloom
+    const oscB = ctx.createOscillator();
+    const gainB = ctx.createGain();
+    oscB.type = 'sine';
+    oscB.frequency.setValueAtTime(f3, now + 0.06);
+    gainB.gain.setValueAtTime(0.0005, now + 0.06);
+    gainB.gain.linearRampToValueAtTime(profile.peak * 0.45, now + 0.11);
+    gainB.gain.exponentialRampToValueAtTime(0.0001, now + profile.duration + 0.04);
+    oscB.connect(gainB);
+    gainB.connect(ctx.destination);
+    oscB.start(now + 0.06);
+    oscB.stop(now + profile.duration + 0.06);
   } catch {
     // Ignore blocked audio context
   }

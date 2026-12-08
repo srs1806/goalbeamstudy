@@ -48,6 +48,8 @@ import {
   Loader2,
   ShieldCheck,
   AlertCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   getInMemoryAuthToken,
@@ -180,14 +182,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [cloudUsername, setCloudUsername] = useState<string>(profile.username || '');
   const [cloudPassword, setCloudPassword] = useState<string>('');
+  const [showCloudPassword, setShowCloudPassword] = useState<boolean>(false);
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [cloudConflictOfferLogin, setCloudConflictOfferLogin] = useState<boolean>(false);
 
   const activeCloudToken = getInMemoryAuthToken();
   const activeCloudUsername = getInMemoryAuthUsername() || profile.username || '';
   const isCloudSessionActive = Boolean(activeCloudToken || isCloudSessionVerified);
 
   useEffect(() => {
+    setCloudError(null);
+    setCloudConflictOfferLogin(false);
     if (profile.username && !cloudUsername) {
       setCloudUsername(profile.username);
       setCloudMode('login');
@@ -198,6 +204,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     if (isGuestLocked || cloudBusy) return;
     setCloudError(null);
+    setCloudConflictOfferLogin(false);
     setCloudBusy(true);
 
     try {
@@ -207,6 +214,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           : await loginAccount(cloudUsername, cloudPassword);
 
       if (!res.ok || !res.profile || !res.token || !res.username) {
+        if (res.statusCode === 409 && cloudMode === 'register') {
+          setCloudConflictOfferLogin(true);
+        }
         setCloudError(res.error || 'Authentication failed. Please check credentials.');
         return;
       }
@@ -1208,7 +1218,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <input
                         type="text"
                         value={cloudUsername}
-                        onChange={(e) => setCloudUsername(e.target.value)}
+                        onChange={(e) => {
+                          setCloudUsername(e.target.value);
+                          if (cloudError) setCloudError(null);
+                          if (cloudConflictOfferLogin) setCloudConflictOfferLogin(false);
+                        }}
                         placeholder="e.g. aarav_10cbse"
                         autoComplete="username"
                         className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
@@ -1218,21 +1232,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
                         Password (min 4 chars)
                       </label>
-                      <input
-                        type="password"
-                        value={cloudPassword}
-                        onChange={(e) => setCloudPassword(e.target.value)}
-                        placeholder="Enter password..."
-                        autoComplete={cloudMode === 'register' ? 'new-password' : 'current-password'}
-                        className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
-                      />
+                      <div className="relative">
+                        <input
+                          type={showCloudPassword ? 'text' : 'password'}
+                          value={cloudPassword}
+                          onChange={(e) => {
+                            setCloudPassword(e.target.value);
+                            if (cloudError) setCloudError(null);
+                          }}
+                          placeholder="Enter password..."
+                          autoComplete={cloudMode === 'register' ? 'new-password' : 'current-password'}
+                          className="w-full pl-3 pr-9 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCloudPassword((v) => !v)}
+                          aria-label={showCloudPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {showCloudPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                   {cloudError && (
-                    <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{cloudError}</span>
+                    <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{cloudError}</span>
+                      </span>
+                      {cloudConflictOfferLogin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCloudMode('login');
+                            setCloudError(null);
+                            setCloudConflictOfferLogin(false);
+                          }}
+                          className="px-2.5 py-1 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-bold hover:bg-cyan-500/30 cursor-pointer shrink-0"
+                        >
+                          Switch to Sign In
+                        </button>
+                      )}
                     </div>
                   )}
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useId } from 'react';
 import logoImg256 from '../assets/logo-256.png';
 import { playSoftStartupChime } from '../utils/audio';
+import { getAppAssetUrl } from '../utils/seoMetadata';
 
 export type LaunchTransitionMode = 'welcome-launch' | 'onboarding-complete' | 'tour-complete';
 export type BrandLogoTargetKind = 'hero' | 'header';
@@ -18,21 +19,9 @@ interface LaunchPortalTransitionProps {
   autoDurationMs?: number;
 }
 
-type EntranceStage = 'story' | 'transforming' | 'gliding';
+type EntranceStage = 'video' | 'transforming' | 'gliding';
 
-const CIRCUIT_NODES: ReadonlyArray<{
-  cx: number;
-  cy: number;
-  r: number;
-  color: string;
-  delay: string;
-}> = [
-  { cx: 74, cy: 62, r: 4.3, color: '#fde047', delay: '6020ms' },
-  { cx: 72, cy: 99, r: 4.1, color: '#38bdf8', delay: '6180ms' },
-  { cx: 168, cy: 73, r: 4.5, color: '#fde047', delay: '6340ms' },
-  { cx: 196, cy: 92, r: 4.0, color: '#38bdf8', delay: '6500ms' },
-  { cx: 176, cy: 148, r: 4.2, color: '#fbbf24', delay: '6660ms' },
-];
+const ENTRANCE_SQUARE_VIDEO_URL = getAppAssetUrl('assets/goalbeam-entrance-square.mp4?v=2');
 
 export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   mode,
@@ -43,16 +32,19 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   onComplete,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [stage, setStage] = useState<EntranceStage>('story');
+  const [stage, setStage] = useState<EntranceStage>('video');
   const [activeBeat, setActiveBeat] = useState<number>(1);
   const [isPainted, setIsPainted] = useState<boolean>(false);
+  const [videoReady, setVideoReady] = useState<boolean>(false);
+  const [videoFailed, setVideoFailed] = useState<boolean>(false);
   const [isLogoReady, setIsLogoReady] = useState<boolean>(false);
   const [useLogoFallback, setUseLogoFallback] = useState<boolean>(false);
   const [glideTransform, setGlideTransform] = useState<string>('translate3d(0px, 0px, 0) scale(1)');
-  const [loadingProgress, setLoadingProgress] = useState<number>(4);
-  const [statusText, setStatusText] = useState<string>('Focusing your intent');
+  const [loadingProgress, setLoadingProgress] = useState<number>(2);
+  const [statusText, setStatusText] = useState<string>('Drafting micro-code & blueprint lines');
 
   const emblemRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const logoImgRef = useRef<HTMLImageElement>(null);
   const isLogoReadyRef = useRef<boolean>(false);
   const onBeforeMeasureRef = useRef(onBeforeMeasure);
@@ -69,7 +61,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
   useEffect(() => {
     let active = true;
-
     const logoEl = logoImgRef.current;
     if (logoEl && logoEl.complete && logoEl.naturalWidth > 0) {
       if (typeof logoEl.decode === 'function') {
@@ -79,20 +70,12 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       }
     }
 
-    const safetyTimeout = window.setTimeout(() => {
+    const rafId = window.requestAnimationFrame(() => {
       if (active) setIsPainted(true);
-    }, 350);
-
-    window.requestAnimationFrame(() => {
-      if (active) {
-        window.clearTimeout(safetyTimeout);
-        setIsPainted(true);
-      }
     });
-
     return () => {
       active = false;
-      window.clearTimeout(safetyTimeout);
+      window.cancelAnimationFrame(rafId);
     };
   }, []);
 
@@ -110,26 +93,16 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
     let cancelled = false;
     let glideStarted = false;
+    let finishingStarted = false;
     let rafId = 0;
     let doneTimerId = 0;
-    let lastTick = 0;
-    let elapsedMs = 0;
-    let transformStartedAtMs: number | null = null;
-    let lastBeat = 1;
+    let transformTimerId = 0;
+    let fallbackTimerId = 0;
+    let stallCheckTimerId = 0;
+    let lastObservedVideoTime = -1;
 
-    // 10-Second Architectural Optical Beam Choreography:
-    //   0    – 1300ms : 01. Optical aperture reticle & focal spark ignite at center
-    //   1300 – 2850ms : 02. Three scattered energy beams converge cleanly into central Goal Beam axis
-    //   2850 – 4500ms : 03. Left knowledge frame & right aerodynamic crest draw smoothly stroke-by-stroke
-    //   4500 – 6000ms : 04. Interlocking dual-tone Gold & Cyan core S-prism weaves the halves together
-    //   6000 – 7450ms : 05. Circuit milestone traces extend & lock onto 5 glowing nodes + resonance ring
-    //   7450 – 8350ms : 06. Specular optical prism sheen sweeps diagonally across the forged emblem
-    //   8350 – 9150ms : 07. Zero-jump crystallization into official GOALBEAM medallion
-    //   9150 – 10000ms: Seamless glide directly into Hero / Header brand slot
-    const STORY_TOTAL_MS = 8350;
-    const TRANSFORM_HOLD_MS = 800;
-    const MAX_NETWORK_WAIT_MS = 9100;
-    const GLIDE_DURATION_MS = 850;
+    const TRANSFORM_HOLD_MS = 480;
+    const GLIDE_DURATION_MS = 820;
 
     const safeChime = () => {
       try {
@@ -223,84 +196,126 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       });
     };
 
-    const updateBeat = (nextBeat: number) => {
-      if (nextBeat !== lastBeat) {
-        lastBeat = nextBeat;
-        setActiveBeat(nextBeat);
+    const beginFinishingSequence = () => {
+      if (cancelled || finishingStarted) return;
+      finishingStarted = true;
+      window.clearTimeout(stallCheckTimerId);
+
+      if (!isLogoReadyRef.current) {
+        setUseLogoFallback(true);
+        markLogoReady();
+      }
+
+      setStage('transforming');
+      setActiveBeat(7);
+      setLoadingProgress(96);
+      setStatusText(`Calibrated for your ${targetPercentage}% board goal`);
+
+      transformTimerId = window.setTimeout(() => {
+        startGlideToTarget();
+      }, TRANSFORM_HOLD_MS);
+    };
+
+    const startVideoPlayback = async () => {
+      const v = videoRef.current;
+      if (!v || cancelled) return;
+
+      // Keep muted on initial welcome launch so every browser autoplays reliably;
+      // try unmuted cleanly after interactive transitions (onboarding/tour complete) with muted fallback.
+      const allowSoundAttempt = mode !== 'welcome-launch';
+      v.muted = !allowSoundAttempt;
+      v.currentTime = 0;
+
+      try {
+        await v.play();
+      } catch {
+        if (cancelled) return;
+        v.muted = true;
+        try {
+          await v.play();
+        } catch {
+          if (!cancelled) {
+            setVideoFailed(true);
+            setActiveBeat(6);
+            setLoadingProgress(86);
+            fallbackTimerId = window.setTimeout(beginFinishingSequence, 1100);
+          }
+        }
       }
     };
 
-    const tick = (now: number) => {
-      if (cancelled || glideStarted) return;
-      if (lastTick === 0) {
-        lastTick = now;
-      } else {
-        const dt = Math.min(Math.max(0, now - lastTick), 56);
-        elapsedMs += dt;
-        lastTick = now;
-      }
+    const syncTimelineFromVideo = () => {
+      if (cancelled || finishingStarted) return;
+      const v = videoRef.current;
+      if (v && !videoFailed) {
+        const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
+        const cur = Math.max(0, v.currentTime || 0);
+        if (cur > lastObservedVideoTime) {
+          lastObservedVideoTime = cur;
+        }
+        const ratio = Math.min(1, cur / dur);
+        const pct = Math.max(2, Math.min(95, Math.round(2 + ratio * 93)));
+        setLoadingProgress(pct);
 
-      if (elapsedMs < STORY_TOTAL_MS) {
-        setStage('story');
-        const p = Math.round(4 + (elapsedMs / STORY_TOTAL_MS) * 80);
-        setLoadingProgress(p);
-
-        if (elapsedMs < 1300) {
-          updateBeat(1);
-          setStatusText('Focusing your intent');
-        } else if (elapsedMs < 2850) {
-          updateBeat(2);
-          setStatusText('Converging effort into one beam');
-        } else if (elapsedMs < 4500) {
-          updateBeat(3);
-          setStatusText('Structuring your syllabus arcs');
-        } else if (elapsedMs < 6000) {
-          updateBeat(4);
-          setStatusText('Forging the central focus prism');
-        } else if (elapsedMs < 7450) {
-          updateBeat(5);
-          setStatusText('Connecting milestone circuit nodes');
+        if (cur < 1.8) {
+          setActiveBeat(1);
+          setStatusText('Drafting micro-code & blueprint lines');
+        } else if (cur < 3.4) {
+          setActiveBeat(2);
+          setStatusText('Sketching knowledge book & growth leaf');
+        } else if (cur < 5.0) {
+          setActiveBeat(3);
+          setStatusText('Pulsing AI circuits & central S-bridge');
+        } else if (cur < 6.7) {
+          setActiveBeat(4);
+          setStatusText('Activating holographic light-brush');
+        } else if (cur < 8.4) {
+          setActiveBeat(5);
+          setStatusText('Painting metallic gold & electric cyan');
         } else {
-          updateBeat(6);
-          setStatusText('Polishing optical emblem');
+          setActiveBeat(6);
+          setStatusText('Polishing final GOALBEAM emblem');
         }
-      } else if (!isLogoReadyRef.current && elapsedMs < MAX_NETWORK_WAIT_MS) {
-        setStage('story');
-        updateBeat(6);
-        setLoadingProgress(85);
-        setStatusText('Crystallizing GOALBEAM emblem');
-      } else {
-        if (!isLogoReadyRef.current) {
-          setUseLogoFallback(true);
-          markLogoReady();
-        }
-        if (transformStartedAtMs === null) {
-          transformStartedAtMs = elapsedMs;
-          setStage('transforming');
-          updateBeat(7);
-        }
-        const transformElapsed = elapsedMs - transformStartedAtMs;
-        const p = Math.round(85 + Math.min(1, transformElapsed / TRANSFORM_HOLD_MS) * 15);
-        setLoadingProgress(p);
-        setStatusText(`Calibrated for your ${targetPercentage}% board goal`);
 
-        if (transformElapsed >= TRANSFORM_HOLD_MS) {
-          startGlideToTarget();
+        if (v.ended || cur >= dur - 0.14) {
+          beginFinishingSequence();
           return;
         }
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      rafId = window.requestAnimationFrame(syncTimelineFromVideo);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    // Guard against sluggish video buffering so the app never stalls indefinitely
+    stallCheckTimerId = window.setTimeout(() => {
+      if (cancelled || finishingStarted) return;
+      const v = videoRef.current;
+      if (!v || v.currentTime < 0.2) {
+        setVideoFailed(true);
+        setActiveBeat(6);
+        setLoadingProgress(86);
+        fallbackTimerId = window.setTimeout(beginFinishingSequence, 1000);
+      }
+    }, 3800);
+
+    // Hard 11.2s safety ceiling
+    const maxCeilingTimer = window.setTimeout(() => {
+      beginFinishingSequence();
+    }, 11200);
+
+    void startVideoPlayback();
+    rafId = window.requestAnimationFrame(syncTimelineFromVideo);
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(doneTimerId);
+      window.clearTimeout(transformTimerId);
+      window.clearTimeout(fallbackTimerId);
+      window.clearTimeout(stallCheckTimerId);
+      window.clearTimeout(maxCeilingTimer);
     };
-  }, [isPainted, targetPercentage]);
+  }, [isPainted, mode, targetPercentage, videoFailed]);
 
   const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -318,7 +333,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
   const isTransforming = stage === 'transforming';
   const isGliding = stage === 'gliding';
-  const showFinishedEmblem = isTransforming || isGliding;
+  const showSettledLogo = isTransforming || isGliding || videoFailed;
 
   const formattedStudentName = studentName.trim() || 'Scholar';
   const subtitleCopy =
@@ -326,7 +341,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       ? `Personalized Workspace Ready for ${formattedStudentName}`
       : mode === 'tour-complete'
       ? `Guided Tour Complete · Keep Shining, ${formattedStudentName}`
-      : 'Scattered Effort to Focused Mastery';
+      : 'CBSE Class 10 · Course & Board Exam Mastery';
 
   return (
     <div
@@ -335,14 +350,14 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       aria-label="GOALBEAM Welcome Entrance"
       className="fixed inset-0 z-[99999] flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-hidden pointer-events-none"
     >
-      {/* Theme-Matched Backdrop */}
+      {/* Theme-Matched Full-Screen Backdrop */}
       <div
         aria-hidden="true"
         className="absolute inset-0"
         style={{
           backgroundColor: 'var(--bg-main)',
           opacity: isGliding ? 0 : 1,
-          transition: 'opacity 680ms cubic-bezier(0.16, 1, 0.3, 1)',
+          transition: 'opacity 660ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
         <div
@@ -373,59 +388,39 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         />
       </div>
 
-      {/* Center Showcase Medallion */}
+      {/* Centered 1:1 Square Animated Logo Stage */}
       <div className="relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible">
         <div
           ref={emblemRef}
-          className="relative flex items-center justify-center rounded-full overflow-visible"
+          className="relative flex items-center justify-center overflow-visible"
           style={{
-            width: 'clamp(10.5rem, 37vmin, 15.25rem)',
-            height: 'clamp(10.5rem, 37vmin, 15.25rem)',
+            width: 'clamp(12rem, 42vmin, 18.5rem)',
+            height: 'clamp(12rem, 42vmin, 18.5rem)',
+            borderRadius: isGliding ? '9999px' : '1.5rem',
             transform: glideTransform,
             transformOrigin: 'center center',
             transition: isGliding
-              ? 'transform 850ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : undefined,
+              ? 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 520ms ease-out'
+              : 'border-radius 400ms ease-out',
             willChange: 'transform',
           }}
         >
-          {/* Outer Dual-Axis Optical Compass Ring */}
+          {/* Subtle Architectural Corner Frame While Square Animation Plays */}
           <div
             aria-hidden="true"
-            className={`absolute -inset-6 pointer-events-none ${
-              isPainted ? 'logo-geo-grid-fade' : 'opacity-0'
-            }`}
+            className="absolute -inset-2 pointer-events-none"
             style={{
-              opacity: isGliding ? 0 : undefined,
+              borderRadius: isGliding ? '9999px' : '1.75rem',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              opacity: isGliding ? 0 : 1,
               transition: 'opacity 320ms ease-out',
             }}
-          >
-            <svg viewBox="0 0 256 256" fill="none" className="w-full h-full portal-orbit-cw">
-              <circle
-                cx="128"
-                cy="128"
-                r="122"
-                stroke="#38bdf8"
-                strokeOpacity="0.34"
-                strokeWidth="1"
-                strokeDasharray="6 10"
-              />
-              <circle
-                cx="128"
-                cy="128"
-                r="114"
-                stroke="#fbbf24"
-                strokeOpacity="0.24"
-                strokeWidth="0.9"
-                strokeDasharray="2 14"
-              />
-            </svg>
-          </div>
+          />
 
           {isTransforming && (
             <div
               aria-hidden="true"
-              className="absolute -inset-2 rounded-full pointer-events-none logo-fusion-ring"
+              className="absolute -inset-1.5 rounded-3xl pointer-events-none logo-fusion-ring"
               style={{
                 border: '1.5px solid rgba(56, 189, 248, 0.78)',
                 boxShadow: '0 0 24px rgba(56, 189, 248, 0.45)',
@@ -433,302 +428,46 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
             />
           )}
 
-          {/* Deep Obsidian Optical Lens Stage */}
+          {/* Square Obsidian Frame Matching Cropped 1:1 Video */}
           <div
-            className="keep-dark-surface relative w-full h-full rounded-full overflow-hidden"
+            className="keep-dark-surface relative w-full h-full aspect-square overflow-hidden"
             style={{
               backgroundColor: '#050811',
+              borderRadius: isGliding ? '9999px' : '1.5rem',
               border: isGliding
                 ? '1px solid rgba(56, 189, 248, 0.25)'
                 : isTransforming
-                ? '2px solid rgba(103, 232, 249, 0.88)'
-                : '1.5px solid rgba(56, 189, 248, 0.38)',
+                ? '2px solid rgba(103, 232, 249, 0.85)'
+                : '1.5px solid rgba(56, 189, 248, 0.42)',
               boxShadow: isGliding
-                ? '0 0 10px rgba(6, 182, 212, 0.14)'
+                ? '0 0 12px rgba(6, 182, 212, 0.16)'
                 : isTransforming
-                ? '0 0 44px rgba(56, 189, 248, 0.48), 0 0 24px rgba(251, 191, 36, 0.28)'
-                : '0 18px 48px rgba(2, 6, 23, 0.62), 0 0 28px rgba(56, 189, 248, 0.16), inset 0 0 28px rgba(15, 23, 42, 0.82)',
-              transition: 'box-shadow 520ms ease-out, border-color 520ms ease-out',
+                ? '0 0 42px rgba(56, 189, 248, 0.46), 0 0 24px rgba(251, 191, 36, 0.28)'
+                : '0 22px 52px rgba(2, 6, 23, 0.68), 0 0 30px rgba(56, 189, 248, 0.16)',
+              transition:
+                'box-shadow 480ms ease-out, border-color 480ms ease-out, border-radius 520ms ease-out',
             }}
           >
-            {/* STEPS 1–6: Pure Architectural Optical Construction Matching GOALBEAM Geometry */}
-            <div
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              style={{
-                opacity: showFinishedEmblem ? 0 : 1,
-                transform: showFinishedEmblem ? 'scale(1)' : 'scale(1)',
-                transition: 'opacity 720ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            >
-              {isPainted && (
-                <svg
-                  viewBox="0 0 256 256"
-                  fill="none"
-                  aria-hidden="true"
-                  className="w-full h-full"
-                >
-                  <defs>
-                    <radialGradient id={`${uid}-coreGlow`} cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.95" />
-                      <stop offset="32%" stopColor="#fbbf24" stopOpacity="0.45" />
-                      <stop offset="68%" stopColor="#38bdf8" stopOpacity="0.28" />
-                      <stop offset="100%" stopColor="#050811" stopOpacity="0" />
-                    </radialGradient>
-                    <linearGradient id={`${uid}-goldStroke`} x1="12%" y1="8%" x2="88%" y2="92%">
-                      <stop offset="0%" stopColor="#fef08a" />
-                      <stop offset="48%" stopColor="#fbbf24" />
-                      <stop offset="100%" stopColor="#d97706" />
-                    </linearGradient>
-                    <linearGradient id={`${uid}-cyanStroke`} x1="15%" y1="10%" x2="90%" y2="90%">
-                      <stop offset="0%" stopColor="#bae6fd" />
-                      <stop offset="45%" stopColor="#38bdf8" />
-                      <stop offset="100%" stopColor="#0284c7" />
-                    </linearGradient>
-                  </defs>
+            {/* 1:1 Cropped 10-Second Square AI Reveal Video */}
+            {!videoFailed && (
+              <video
+                ref={videoRef}
+                src={ENTRANCE_SQUARE_VIDEO_URL}
+                playsInline
+                autoPlay
+                muted
+                preload="auto"
+                onCanPlay={() => setVideoReady(true)}
+                onError={() => setVideoFailed(true)}
+                className="relative z-10 w-full h-full object-cover object-center block pointer-events-none select-none"
+                style={{
+                  opacity: showSettledLogo ? 0 : videoReady ? 1 : 0.92,
+                  transition: 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
+            )}
 
-                  {/* Beat 1 (0-1300ms): Subtle Golden-Ratio Compass Lines & Core Singularity */}
-                  <g className="beam-aperture-grid">
-                    <circle
-                      cx="128"
-                      cy="128"
-                      r="86"
-                      stroke="#38bdf8"
-                      strokeOpacity="0.16"
-                      strokeWidth="0.9"
-                      strokeDasharray="3 7"
-                    />
-                    <circle
-                      cx="128"
-                      cy="128"
-                      r="54"
-                      stroke="#fbbf24"
-                      strokeOpacity="0.18"
-                      strokeWidth="0.8"
-                    />
-                    <line
-                      x1="28"
-                      y1="128"
-                      x2="228"
-                      y2="128"
-                      stroke="#94a3b8"
-                      strokeOpacity="0.14"
-                      strokeWidth="0.75"
-                    />
-                    <line
-                      x1="128"
-                      y1="28"
-                      x2="128"
-                      y2="228"
-                      stroke="#94a3b8"
-                      strokeOpacity="0.14"
-                      strokeWidth="0.75"
-                    />
-                  </g>
-
-                  <circle
-                    cx="128"
-                    cy="128"
-                    r="44"
-                    fill={`url(#${uid}-coreGlow)`}
-                    className="beam-spark-core"
-                  />
-
-                  {/* Beat 2 (1300-2850ms): Three Converging Goal Beams Sweep From Outer Rim to Center */}
-                  <g strokeLinecap="round" strokeLinejoin="round">
-                    <path
-                      pathLength={100}
-                      d="M 30 58 Q 78 96 128 128"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="2.4"
-                      className="beam-converge-ray"
-                      style={{ '--beam-delay': '1320ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 224 44 Q 178 88 128 128"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="2.6"
-                      className="beam-converge-ray"
-                      style={{ '--beam-delay': '1560ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 128 228 Q 128 178 128 128"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="2.2"
-                      className="beam-converge-ray"
-                      style={{ '--beam-delay': '1800ms' } as React.CSSProperties}
-                    />
-                  </g>
-
-                  {/* Beat 3 (2850-4500ms): Left Structural Arc & Right Radiant Trajectory Wing Draw Cleanly */}
-                  <g strokeLinecap="round" strokeLinejoin="round">
-                    {/* Left Outer Cyan Shield Rail */}
-                    <path
-                      pathLength={100}
-                      d="M 44 70 L 44 174 C 72 178 97 188 122 206"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="4.2"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '2880ms', '--draw-dur': '1350ms' } as React.CSSProperties}
-                    />
-                    {/* Left Primary Golden Knowledge Frame */}
-                    <path
-                      pathLength={100}
-                      d="M 55 82 L 55 48 C 82 51 104 63 119 80"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="5.8"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '3060ms', '--draw-dur': '1180ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 55 84 L 55 162 C 80 169 104 181 124 202"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="6.0"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '3200ms', '--draw-dur': '1250ms' } as React.CSSProperties}
-                    />
-
-                    {/* Right Aerodynamic Cyan Wing */}
-                    <path
-                      pathLength={100}
-                      d="M 110 106 C 124 82 160 56 216 48 C 216 112 198 162 162 188 C 146 198 134 205 126 211"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="6.0"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '3140ms', '--draw-dur': '1380ms' } as React.CSSProperties}
-                    />
-                    {/* Right Golden Horizon Edge */}
-                    <path
-                      pathLength={100}
-                      d="M 128 214 C 144 204 164 192 184 174 C 206 150 214 114 214 68"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="4.4"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '3420ms', '--draw-dur': '1150ms' } as React.CSSProperties}
-                    />
-                  </g>
-
-                  {/* Beat 4 (4500-6000ms): Interlocking Gold & Cyan Core Beam Prism ('S' Nexus) */}
-                  <g strokeLinecap="round" strokeLinejoin="round">
-                    <path
-                      pathLength={100}
-                      d="M 146 104 C 132 90 105 94 104 114 C 103 132 149 138 149 156 C 149 172 122 176 108 162"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="6.4"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '4520ms', '--draw-dur': '1200ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 140 106 C 126 98 115 104 115 116 C 115 123 122 127 128 131"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="4.2"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '4820ms', '--draw-dur': '950ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 131 138 C 138 143 141 151 138 159 C 133 168 118 168 111 159"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="4.2"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '4980ms', '--draw-dur': '950ms' } as React.CSSProperties}
-                    />
-                  </g>
-
-                  {/* Beat 5 (6000-7450ms): Milestone Circuit Traces & Illuminated Node Terminals */}
-                  <g strokeLinecap="round" strokeLinejoin="round">
-                    <path
-                      pathLength={100}
-                      d="M 106 76 L 78 64"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="2.8"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '5980ms', '--draw-dur': '720ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 110 150 L 72 128 L 72 103"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="2.6"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '6080ms', '--draw-dur': '800ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 142 135 L 210 53 M 176 95 L 176 74 M 164 109 L 192 94"
-                      stroke={`url(#${uid}-cyanStroke)`}
-                      strokeWidth="3.4"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '6180ms', '--draw-dur': '950ms' } as React.CSSProperties}
-                    />
-                    <path
-                      pathLength={100}
-                      d="M 148 162 L 172 150"
-                      stroke={`url(#${uid}-goldStroke)`}
-                      strokeWidth="2.6"
-                      className="beam-emblem-stroke"
-                      style={{ '--draw-delay': '6380ms', '--draw-dur': '700ms' } as React.CSSProperties}
-                    />
-                  </g>
-
-                  {CIRCUIT_NODES.map((node, idx) => (
-                    <circle
-                      key={idx}
-                      cx={node.cx}
-                      cy={node.cy}
-                      r={node.r}
-                      fill="#050811"
-                      stroke={node.color}
-                      strokeWidth="2.5"
-                      className="beam-node-lock"
-                      style={
-                        {
-                          transformOrigin: `${node.cx}px ${node.cy}px`,
-                          '--node-delay': node.delay,
-                        } as React.CSSProperties
-                      }
-                    />
-                  ))}
-                </svg>
-              )}
-
-              {/* Beat 5 Concentric Optical Resonance Wave */}
-              {isPainted && (
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                >
-                  <div
-                    className="w-[66%] h-[66%] rounded-full beam-resonance-wave"
-                    style={{
-                      border: '1.5px solid rgba(56, 189, 248, 0.72)',
-                      boxShadow: '0 0 18px rgba(56, 189, 248, 0.35)',
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* Beat 6 (7450-8350ms): Specular Prism Sweep */}
-              {isPainted && (
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none rounded-full overflow-hidden z-20"
-                >
-                  <div
-                    className="w-1/2 h-[145%] -top-[22%] relative story-subtle-shine"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.54) 48%, rgba(186,230,253,0.38) 66%, transparent 100%)',
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Beat 7 (8350-10000ms): Official GOALBEAM Medallion Crossfades on Exact Alignment & Glides */}
+            {/* Official Logo Lock Layer (Seamless Crossfade at End / Fallback) */}
             {!useLogoFallback ? (
               <img
                 ref={logoImgRef}
@@ -739,12 +478,12 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 fetchPriority="high"
                 onLoad={handleImgLoad}
                 onError={handleImgError}
-                className="relative z-10 w-full h-full object-contain rounded-full block pointer-events-none select-none"
+                className="absolute inset-0 z-20 w-full h-full object-contain block pointer-events-none select-none"
                 style={{
-                  opacity: showFinishedEmblem && isLogoReady ? 1 : 0,
-                  transform: showFinishedEmblem && isLogoReady ? 'scale(1)' : 'scale(0.95)',
+                  opacity: showSettledLogo && isLogoReady ? 1 : 0,
+                  transform: showSettledLogo && isLogoReady ? 'scale(1)' : 'scale(0.96)',
                   transition:
-                    'opacity 740ms cubic-bezier(0.22, 1, 0.36, 1), transform 740ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 460ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
             ) : (
@@ -752,10 +491,10 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 viewBox="0 0 256 256"
                 fill="none"
                 aria-label="GOALBEAM Official Emblem"
-                className="relative z-10 w-full h-full rounded-full block pointer-events-none select-none"
+                className="absolute inset-0 z-20 w-full h-full block pointer-events-none select-none"
                 style={{
-                  opacity: showFinishedEmblem ? 1 : 0,
-                  transition: 'opacity 720ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  opacity: showSettledLogo ? 1 : 0,
+                  transition: 'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 <defs>
@@ -768,7 +507,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                     <stop offset="100%" stopColor="#d97706" />
                   </linearGradient>
                 </defs>
-                <circle cx="128" cy="128" r="126" fill="#050811" />
+                <rect width="256" height="256" fill="#050811" />
                 <g strokeLinecap="round" strokeLinejoin="round">
                   <path d="M 44 70 L 44 174 C 72 178 97 188 122 206" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
                   <path d="M 55 80 L 55 48 C 82 51 104 63 119 80 M 56 84 L 56 162 C 80 169 104 181 124 202" stroke={`url(#${uid}-fbGold)`} strokeWidth="6.4" />
@@ -785,7 +524,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
         {/* Clean Title, 7-Beat Architectural Progress Ticks & Tabular Counter */}
         <div
-          className="mt-8 sm:mt-9 w-full max-w-[290px] sm:max-w-[350px] space-y-2.5"
+          className="mt-7 sm:mt-8 w-full max-w-[290px] sm:max-w-[350px] space-y-2.5"
           style={{
             opacity: isGliding ? 0 : isPainted ? 1 : 0,
             transform: isGliding
@@ -795,7 +534,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
               : 'translate3d(0, 14px, 0)',
             transition: isGliding
               ? 'opacity 340ms ease-out, transform 340ms ease-out'
-              : 'opacity 680ms cubic-bezier(0.16, 1, 0.3, 1) 140ms, transform 720ms cubic-bezier(0.16, 1, 0.3, 1) 140ms',
+              : 'opacity 640ms cubic-bezier(0.16, 1, 0.3, 1) 120ms, transform 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms',
           }}
         >
           <div className="flex items-center justify-center text-2xl sm:text-[1.75rem] font-extrabold tracking-tight leading-none">

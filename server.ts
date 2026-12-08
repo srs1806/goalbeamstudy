@@ -13,6 +13,7 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import { generateCuratedFallbackQuiz } from './src/data/mcqFallbackBank.ts';
 import { APP_RELEASES, CURRENT_APP_VERSION } from './src/data/appUpdates.ts';
@@ -23,6 +24,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set('trust proxy', true);
 
 function resolveServerPort(): number {
   const args = process.argv.slice(2);
@@ -2881,7 +2883,30 @@ interface StoredUserAccount {
   updatedAt: string;
 }
 
-const ACCOUNTS_DATA_DIR = path.resolve(__dirname, '.data');
+function resolveAccountsDataDir(): string {
+  const candidates = [
+    process.env.GOALBEAM_DATA_DIR ? path.resolve(process.env.GOALBEAM_DATA_DIR) : '',
+    path.resolve(__dirname, '.data'),
+    path.resolve(os.tmpdir(), 'goalbeam-data'),
+  ].filter(Boolean);
+
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const probeFile = path.resolve(dir, `.write-test-${process.pid}`);
+      fs.writeFileSync(probeFile, 'ok', { encoding: 'utf-8', mode: 0o600 });
+      fs.unlinkSync(probeFile);
+      return dir;
+    } catch {
+      // Try next writable fallback directory
+    }
+  }
+  return path.resolve(os.tmpdir(), 'goalbeam-data');
+}
+
+const ACCOUNTS_DATA_DIR = resolveAccountsDataDir();
 const ACCOUNTS_DATA_FILE = path.resolve(ACCOUNTS_DATA_DIR, 'accounts.json');
 const SESSION_SECRET_FILE = path.resolve(ACCOUNTS_DATA_DIR, '.session-secret');
 
@@ -2913,15 +2938,29 @@ const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const revokedTokenIds = new Map<string, number>();
 const authRateMap = new Map<string, { count: number; resetAt: number }>();
 
-function checkAuthRateLimit(req: Request): boolean {
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+function getClientIpKey(req: Request): string {
+  const xff = req.get('x-forwarded-for');
+  if (xff) {
+    const firstIp = xff.split(',')[0]?.trim();
+    if (firstIp) return firstIp;
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function checkAuthRateLimit(req: Request, maxAttempts = 120): boolean {
+  const ip = getClientIpKey(req);
   const now = Date.now();
+  if (authRateMap.size > 500) {
+    for (const [k, v] of authRateMap.entries()) {
+      if (v.resetAt <= now) authRateMap.delete(k);
+    }
+  }
   const current = authRateMap.get(ip);
   if (!current || current.resetAt <= now) {
     authRateMap.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
     return true;
   }
-  if (current.count >= 30) {
+  if (current.count >= maxAttempts) {
     return false;
   }
   current.count += 1;
@@ -2932,6 +2971,7 @@ function loadAccountsFromDisk(): Record<string, StoredUserAccount> {
   try {
     if (!fs.existsSync(ACCOUNTS_DATA_FILE)) return {};
     const raw = fs.readFileSync(ACCOUNTS_DATA_FILE, 'utf-8');
+    if (!raw.trim()) return {};
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     return parsed as Record<string, StoredUserAccount>;
@@ -2944,7 +2984,7 @@ function loadAccountsFromDisk(): Record<string, StoredUserAccount> {
 function saveAccountsToDisk(accounts: Record<string, StoredUserAccount>): void {
   try {
     ensureAccountsDataDir();
-    const tmpFile = `${ACCOUNTS_DATA_FILE}.tmp`;
+    const tmpFile = `${ACCOUNTS_DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(accounts, null, 2), { encoding: 'utf-8', mode: 0o600 });
     fs.renameSync(tmpFile, ACCOUNTS_DATA_FILE);
   } catch (err) {
@@ -3119,7 +3159,7 @@ function extractBearerToken(req: Request): string | undefined {
 function sanitizeStoredProfile(rawProfile: any, username: string, syncedAtIso: string): Record<string, any> | null {
   if (!rawProfile || typeof rawProfile !== 'object' || Array.isArray(rawProfile)) return null;
   const serialized = JSON.stringify(rawProfile);
-  if (serialized.length > 2_000_000) return null;
+  if (serialized.length > 5_000_000) return null;
   const copy = JSON.parse(serialized);
   delete copy.password;
   delete copy.passwordHash;
@@ -3346,6 +3386,28 @@ app.put('/api/account/profile', (req: Request, res: Response) => {
     username: account.username,
     profile: account.profile,
     lastSyncedAt: nowIso,
+  });
+});
+
+// Ensure any unknown /api/* route or JSON body/middleware error always returns JSON (never HTML)
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ ok: false, error: 'API endpoint not found.' });
+});
+
+app.use((err: any, req: Request, res: Response, next: (err?: any) => void) => {
+  if (!req.path.startsWith('/api')) {
+    return next(err);
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ ok: false, error: 'Profile data is too large to sync.' });
+  }
+  if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    return res.status(400).json({ ok: false, error: 'Invalid JSON request payload.' });
+  }
+  console.error('API route error:', err);
+  return res.status(err?.status || 500).json({
+    ok: false,
+    error: err?.message || 'Unexpected server error. Please try again.',
   });
 });
 

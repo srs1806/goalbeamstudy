@@ -137,6 +137,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const [step1SyncBusy, setStep1SyncBusy] = useState<boolean>(false);
   const [step1SyncError, setStep1SyncError] = useState<string | null>(null);
   const [showStep1Password, setShowStep1Password] = useState<boolean>(false);
+  const [showFinishSyncPassword, setShowFinishSyncPassword] = useState<boolean>(false);
   const [showRestorePassword, setShowRestorePassword] = useState<boolean>(false);
 
   React.useEffect(() => {
@@ -228,6 +229,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
   // Sync / reset form state when profile changes (e.g. after reset tracker)
   React.useEffect(() => {
+    setStep1SyncError(null);
+    setFinishSyncError(null);
+    setRestoreError(null);
+    setFinishSyncPassword('');
+    setEnableFinishSync(false);
     if (!existingProfile) {
       setPhase('details');
       setStudentName('');
@@ -238,6 +244,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       setSelectedStages(DEFAULT_STAGES_CONFIG);
       setSyllabusSubjectIndex(0);
       setFinishedChapters({});
+      setFinishSyncUsername('');
     } else {
       setStudentName(existingProfile.name || '');
       setTargetPercentage(existingProfile.targetPercentage || 95);
@@ -247,6 +254,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         setSelectedSubjectIds(existingProfile.selectedSubjectIds);
       }
       setSelectedStages(getProfileStages(existingProfile));
+      setFinishSyncUsername(existingProfile.username || '');
     }
   }, [existingProfile?.id]);
 
@@ -465,12 +473,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       }
     });
 
-    if (enableFinishSync || finishSyncUsername.trim().length > 0 || finishSyncPassword.length > 0) {
+    const isAlreadySyncedProfileUpdate = Boolean(preserveProgress && existingProfile?.username);
+    if (
+      !isAlreadySyncedProfileUpdate &&
+      (enableFinishSync || finishSyncUsername.trim().length > 0 || finishSyncPassword.length > 0)
+    ) {
       setFinishSyncBusy(true);
       setFinishSyncError(null);
       try {
         const regRes = await connectOrCreateAccount(finishSyncUsername, finishSyncPassword, profile);
         if (!regRes.ok || !regRes.profile) {
+          setEnableFinishSync(true);
           setFinishSyncError(regRes.error || 'Could not create sync account.');
           return;
         }
@@ -495,7 +508,58 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     onComplete(profile);
   };
 
+  const handleFinishSkipSync = async () => {
+    setEnableFinishSync(false);
+    setFinishSyncUsername('');
+    setFinishSyncPassword('');
+    setFinishSyncError(null);
+    await requestNotificationPermission().catch(() => {});
+    recordUserVisit();
+    if (studentName && studentName.trim()) {
+      try {
+        localStorage.setItem('zenith_student_name', studentName.trim());
+      } catch {}
+    }
+    const profile = createInitialProfile(
+      studentName,
+      firstPaperDate,
+      targetPercentage,
+      dailyHourGoal,
+      'Board Exam (Finals)',
+      existingProfile?.pomodoroMinutes || 25,
+      selectedSubjectIds,
+      selectedBoard
+    );
+    profile.board = selectedBoard;
+    profile.examSyllabus = syllabusSelection;
+    profile.selectedStages = selectedStages;
+    profile.notificationSettings = {
+      enabled: true,
+      morningReminderTime: '05:00',
+      soundType: 'zenith-symphony',
+    };
+    Object.keys(finishedChapters).forEach((key) => {
+      if (finishedChapters[key]) {
+        const [subId, chId] = key.split(':');
+        if (profile.progress[subId] && profile.progress[subId][chId]) {
+          profile.progress[subId][chId].completed = true;
+          selectedStages.forEach((st) => {
+            profile.progress[subId][chId].stages[st.key] = 'done';
+          });
+        }
+      }
+    });
+    sendMorningStudyReminder(profile, currentLanguage).catch(() => {});
+    onComplete(profile);
+  };
+
   const handleStep1Next = async () => {
+    if (preserveProgress && existingProfile?.username) {
+      setStep1SyncError(null);
+      setPhase('date');
+      return;
+    }
+
     const u = finishSyncUsername.trim();
     const p = finishSyncPassword;
 
@@ -688,7 +752,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       <input
                         type="text"
                         value={restoreUsername}
-                        onChange={(e) => setRestoreUsername(e.target.value)}
+                        onChange={(e) => {
+                          setRestoreUsername(e.target.value);
+                          if (restoreError) setRestoreError(null);
+                        }}
                         placeholder="e.g. aarav_10cbse"
                         autoComplete="username"
                         className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
@@ -703,7 +770,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                         <input
                           type={showRestorePassword ? 'text' : 'password'}
                           value={restorePassword}
-                          onChange={(e) => setRestorePassword(e.target.value)}
+                          onChange={(e) => {
+                            setRestorePassword(e.target.value);
+                            if (restoreError) setRestoreError(null);
+                          }}
                           placeholder="Enter your password"
                           autoComplete="current-password"
                           className="w-full pl-3.5 pr-10 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
@@ -793,6 +863,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   />
                 </div>
 
+                {preserveProgress && existingProfile?.username ? (
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Cloud Sync Active: @{existingProfile.username}</span>
+                    </div>
+                    <span className="text-[10px] font-medium text-[var(--text-secondary)]">
+                      Changes auto-save to your account
+                    </span>
+                  </div>
+                ) : (
                 <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
@@ -844,6 +925,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     </div>
                   )}
                 </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:gap-3 shrink-0">
@@ -2222,24 +2304,49 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       <input
                         type="text"
                         value={finishSyncUsername}
-                        onChange={(e) => setFinishSyncUsername(e.target.value)}
+                        onChange={(e) => {
+                          setFinishSyncUsername(e.target.value);
+                          if (finishSyncError) setFinishSyncError(null);
+                        }}
                         placeholder="Username (e.g. aarav_10)"
                         autoComplete="username"
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
                       />
-                      <input
-                        type="password"
-                        value={finishSyncPassword}
-                        onChange={(e) => setFinishSyncPassword(e.target.value)}
-                        placeholder="Password (min 4 chars)"
-                        autoComplete="new-password"
-                        className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
-                      />
+                      <div className="relative">
+                        <input
+                          type={showFinishSyncPassword ? 'text' : 'password'}
+                          value={finishSyncPassword}
+                          onChange={(e) => {
+                            setFinishSyncPassword(e.target.value);
+                            if (finishSyncError) setFinishSyncError(null);
+                          }}
+                          placeholder="Password (min 4 chars)"
+                          autoComplete="new-password"
+                          className="w-full pl-3 pr-9 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowFinishSyncPassword((v) => !v)}
+                          aria-label={showFinishSyncPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {showFinishSyncPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
                     </div>
                     {finishSyncError && (
-                      <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{finishSyncError}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-300 font-semibold">
+                        <span className="flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{finishSyncError}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleFinishSkipSync}
+                          className="underline text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                        >
+                          Skip sync &amp; launch
+                        </button>
                       </div>
                     )}
                   </div>
