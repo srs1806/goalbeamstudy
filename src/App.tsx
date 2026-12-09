@@ -61,10 +61,13 @@ import {
   loadSettingsView,
   loadAuraAIStudio,
 } from './utils/pagePreloader';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from './firebase';
 import {
   getInMemoryAuthToken,
+  getInMemoryAuthUsername,
   saveAccountProfile,
-  fetchAccountProfile,
+  subscribeCloudProfile,
   logoutAccount,
   setInMemoryAuthSession,
 } from './utils/accountSync';
@@ -119,7 +122,10 @@ import {
   NOTIFIED_APP_VERSION_KEY,
   PendingAppUpdateSummary,
   SEEN_APP_VERSION_KEY,
+  SYNC_BANNER_DISMISSED_KEY,
   collectPendingQualifyingUpdate,
+  loadResolvedUpdateFeatureIds,
+  markUpdateFeatureResolved,
 } from './data/appUpdates';
 import { playSoftStartupChime, playModeSwitchHarmonic } from './utils/audio';
 
@@ -180,10 +186,14 @@ export default function App() {
   const [practicePresetStamp, setPracticePresetStamp] = useState<number>(0);
   const [cloudAuthSessionTick, setCloudAuthSessionTick] = useState<number>(0);
   const [onboardingInitialSignIn, setOnboardingInitialSignIn] = useState<boolean>(false);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState<boolean>(false);
+  const [firebaseUid, setFirebaseUid] = useState<string | null>(() => auth.currentUser?.uid || null);
   const hasNormalizedInitialPathRef = useRef<boolean>(false);
-  const hasVerifiedCookieSessionRef = useRef<boolean>(Boolean(getInMemoryAuthToken()));
+  const hasVerifiedCookieSessionRef = useRef<boolean>(Boolean(auth.currentUser?.uid || getInMemoryAuthToken()));
   const lastSyncedSignatureRef = useRef<string>('');
+  const lastCloudAckSignatureRef = useRef<string>('');
   const lastKnownServerSyncAtRef = useRef<string>('');
+  const hydratedUidRef = useRef<string | null>(null);
   const hasPendingLocalSyncRef = useRef<boolean>(false);
   const latestProfileToSyncRef = useRef<Profile | null>(null);
 
@@ -273,6 +283,9 @@ export default function App() {
       if (entranceRevealTimerRef.current) {
         window.clearTimeout(entranceRevealTimerRef.current);
       }
+      if (updateToastNextTimerRef.current) {
+        window.clearTimeout(updateToastNextTimerRef.current);
+      }
     };
   }, []);
 
@@ -335,9 +348,20 @@ export default function App() {
   const [showSecondVisitPromptModal, setShowSecondVisitPromptModal] = useState<boolean>(false);
   const [activeLegalModal, setActiveLegalModal] = useState<'about' | 'privacy' | 'disclaimer' | null>(null);
   const [pendingAppUpdate, setPendingAppUpdate] = useState<PendingAppUpdateSummary | null>(null);
+  const [updateSnoozedThisSession, setUpdateSnoozedThisSession] = useState<boolean>(false);
+  const [updateToastStepping, setUpdateToastStepping] = useState<boolean>(false);
+  const updateToastNextTimerRef = useRef<number | null>(null);
   const [updateBannerDelayPassed, setUpdateBannerDelayPassed] = useState<boolean>(false);
   const [syncBannerDelayPassed, setSyncBannerDelayPassed] = useState<boolean>(false);
   const [syncPromptDismissedSession, setSyncPromptDismissedSession] = useState<boolean>(false);
+  const [syncPromptDismissedForever, setSyncPromptDismissedForever] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem(SYNC_BANNER_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [dailyNotifDelayPassed, setDailyNotifDelayPassed] = useState<boolean>(false);
   const [notifBannerDismissedThisLoad, setNotifBannerDismissedThisLoad] = useState<boolean>(false);
   const [isDailyNotifConfirmed, setIsDailyNotifConfirmed] = useState<boolean>(() =>
@@ -530,93 +554,84 @@ export default function App() {
     };
   }, [activeProfile?.id]);
 
-  // Startup + Focus + Periodic Two-Way Cloud Pull (syncs updates done on another device)
+  // Auth Readiness Gate: Subscribe to Firebase Auth state changes
   useEffect(() => {
-    let cancelled = false;
-    let initialCookieChecked = false;
-
-    const pullLatestFromCloud = async (isInitialMountCheck = false) => {
-      const token = getInMemoryAuthToken();
-      if (!token && !hasVerifiedCookieSessionRef.current) {
-        if (!isInitialMountCheck || initialCookieChecked) return;
-        initialCookieChecked = true;
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setFirebaseUid(user ? user.uid : null);
+      hasVerifiedCookieSessionRef.current = Boolean(user);
+      if (!user) {
+        hydratedUidRef.current = null;
       }
-      if (hasPendingLocalSyncRef.current) return;
+      setFirebaseAuthReady(true);
+    });
+    return () => unsubscribeAuth();
+  }, []);
 
-      const res = await fetchAccountProfile(token);
-      if (cancelled) return;
+  // Real-time Two-Way Cloud Sync via Firestore onSnapshot (no interval polling)
+  useEffect(() => {
+    if (!firebaseAuthReady || !firebaseUid) return;
 
-      if (!res.ok || !res.profile) {
-        if (!token) hasVerifiedCookieSessionRef.current = false;
-        return;
-      }
+    const unsubscribe = subscribeCloudProfile(
+      firebaseUid,
+      ({ profile: incoming, lastSyncedAt: serverUpdatedAt }) => {
+        const wasFirstHydration = hydratedUidRef.current !== firebaseUid;
+        hydratedUidRef.current = firebaseUid;
 
-      hasVerifiedCookieSessionRef.current = true;
-      const incoming = res.profile;
-      const incomingSig = getProfileSyncSignature(incoming);
-      const serverUpdatedAt = res.lastSyncedAt || incoming.lastCloudSyncedAt || '';
+        if (hasPendingLocalSyncRef.current && !wasFirstHydration) return;
 
-      const isDifferentContent = incomingSig !== lastSyncedSignatureRef.current;
-      const isNewerOrMissingLocal =
-        !lastKnownServerSyncAtRef.current ||
-        !activeProfile ||
-        activeProfile.id !== incoming.id ||
-        (serverUpdatedAt && serverUpdatedAt > lastKnownServerSyncAtRef.current);
+        const incomingSig = getProfileSyncSignature(incoming);
+        const isDifferentFromLocal =
+          incomingSig !== lastSyncedSignatureRef.current &&
+          incomingSig !== lastCloudAckSignatureRef.current;
 
-      if (isDifferentContent && isNewerOrMissingLocal) {
-        lastKnownServerSyncAtRef.current = serverUpdatedAt;
-        lastSyncedSignatureRef.current = incomingSig;
-        setTrackerState((prev) => {
-          const exists = prev.profiles.some((p) => p.id === incoming.id);
-          const nextProfiles = exists
-            ? prev.profiles.map((p) => (p.id === incoming.id ? incoming : p))
-            : [...prev.profiles, incoming];
-          return {
-            ...prev,
-            activeProfileId: incoming.id,
-            profiles: nextProfiles,
-          };
-        });
+        if (incomingSig && (wasFirstHydration || isDifferentFromLocal)) {
+          lastKnownServerSyncAtRef.current = serverUpdatedAt;
+          lastSyncedSignatureRef.current = incomingSig;
+          lastCloudAckSignatureRef.current = incomingSig;
+          setTrackerState((prev) => {
+            const exists = prev.profiles.some((p) => p.id === incoming.id);
+            const nextProfiles = exists
+              ? prev.profiles.map((p) => (p.id === incoming.id ? incoming : p))
+              : [...prev.profiles, incoming];
+            return {
+              ...prev,
+              activeProfileId: incoming.id,
+              profiles: nextProfiles,
+            };
+          });
+          setCloudAuthSessionTick((t) => t + 1);
+        } else if (serverUpdatedAt) {
+          lastKnownServerSyncAtRef.current = serverUpdatedAt;
+        }
+      },
+      (error) => {
+        console.warn('Firestore live sync listener error:', error);
+      },
+      () => {
+        hydratedUidRef.current = firebaseUid;
         setCloudAuthSessionTick((t) => t + 1);
-      } else if (serverUpdatedAt) {
-        lastKnownServerSyncAtRef.current = serverUpdatedAt;
       }
-    };
-
-    void pullLatestFromCloud(true);
-
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void pullLatestFromCloud(false);
-      }
-    }, 10000);
-
-    const handleFocusOrVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void pullLatestFromCloud(false);
-      }
-    };
-
-    window.addEventListener('focus', handleFocusOrVisible);
-    document.addEventListener('visibilitychange', handleFocusOrVisible);
+    );
 
     return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-      window.removeEventListener('focus', handleFocusOrVisible);
-      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+      unsubscribe();
     };
-  }, [activeProfile?.id, cloudAuthSessionTick]);
+  }, [firebaseAuthReady, firebaseUid]);
 
-  // Fast Auto-Push active profile updates to cloud whenever local state changes
+  // Debounced Auto-Push active profile updates to Firestore whenever local state changes
   useEffect(() => {
-    const token = getInMemoryAuthToken();
-    if ((!token && !hasVerifiedCookieSessionRef.current) || !activeProfile || activeProfile.id === 'guest-preview') {
+    if (
+      !firebaseAuthReady ||
+      !firebaseUid ||
+      hydratedUidRef.current !== firebaseUid ||
+      !activeProfile ||
+      activeProfile.id === 'guest-preview'
+    ) {
       return;
     }
 
     const sig = getProfileSyncSignature(activeProfile);
-    if (!sig || sig === lastSyncedSignatureRef.current) {
+    if (!sig || sig === lastSyncedSignatureRef.current || sig === lastCloudAckSignatureRef.current) {
       return;
     }
 
@@ -624,44 +639,37 @@ export default function App() {
     latestProfileToSyncRef.current = activeProfile;
 
     const timer = window.setTimeout(async () => {
-      hasPendingLocalSyncRef.current = false;
-      const latestToken = getInMemoryAuthToken();
-      if (!latestToken && !hasVerifiedCookieSessionRef.current) return;
-      const res = await saveAccountProfile(activeProfile, latestToken);
+      if (!auth.currentUser) {
+        hasPendingLocalSyncRef.current = false;
+        return;
+      }
+      const res = await saveAccountProfile(activeProfile, auth.currentUser.uid);
       if (res.ok) {
         lastSyncedSignatureRef.current = sig;
+        if (res.profile) {
+          lastCloudAckSignatureRef.current = getProfileSyncSignature(res.profile);
+        }
         if (res.lastSyncedAt) {
           lastKnownServerSyncAtRef.current = res.lastSyncedAt;
         }
-      } else {
-        window.setTimeout(async () => {
-          if (hasPendingLocalSyncRef.current) return;
-          const retryToken = getInMemoryAuthToken();
-          if (!retryToken && !hasVerifiedCookieSessionRef.current) return;
-          const retryRes = await saveAccountProfile(activeProfile, retryToken);
-          if (retryRes.ok) {
-            lastSyncedSignatureRef.current = sig;
-            if (retryRes.lastSyncedAt) {
-              lastKnownServerSyncAtRef.current = retryRes.lastSyncedAt;
-            }
-          }
-        }, 3500);
       }
-    }, 400);
+      if (getProfileSyncSignature(latestProfileToSyncRef.current) === sig) {
+        hasPendingLocalSyncRef.current = false;
+      }
+    }, 900);
 
     return () => window.clearTimeout(timer);
-  }, [activeProfile, cloudAuthSessionTick]);
+  }, [firebaseAuthReady, firebaseUid, activeProfile, cloudAuthSessionTick]);
 
-  // Flush pending cloud sync immediately with keepalive if user switches apps or closes tab
+  // Flush pending cloud sync immediately if user switches apps or closes tab
   useEffect(() => {
     const flushPendingSync = () => {
       if (!hasPendingLocalSyncRef.current || !latestProfileToSyncRef.current) return;
-      const token = getInMemoryAuthToken();
-      if (!token && !hasVerifiedCookieSessionRef.current) return;
+      if (!auth.currentUser) return;
       const prof = latestProfileToSyncRef.current;
       hasPendingLocalSyncRef.current = false;
       lastSyncedSignatureRef.current = getProfileSyncSignature(prof);
-      void saveAccountProfile(prof, token, { keepalive: true });
+      void saveAccountProfile(prof, auth.currentUser.uid, { keepalive: true });
     };
 
     const handleVisibilityHide = () => {
@@ -870,7 +878,12 @@ export default function App() {
         return;
       }
 
-      const { pending, shouldAdvanceSeenTo } = collectPendingQualifyingUpdate(storedSeen, releases);
+      const resolvedIds = loadResolvedUpdateFeatureIds();
+      const { pending, shouldAdvanceSeenTo } = collectPendingQualifyingUpdate(
+        storedSeen,
+        releases,
+        resolvedIds
+      );
 
       if (shouldAdvanceSeenTo) {
         try {
@@ -1091,24 +1104,43 @@ export default function App() {
 
   // Onboarding completion
   const handleOnboardingComplete = (newProfile: Profile) => {
-    if (newProfile.username && getInMemoryAuthToken()) {
+    const signedInUid = auth.currentUser?.uid || getInMemoryAuthToken();
+    const resolvedUsername = newProfile.username || getInMemoryAuthUsername() || undefined;
+    const finalProfile: Profile =
+      signedInUid && resolvedUsername
+        ? {
+            ...newProfile,
+            username: resolvedUsername,
+            lastCloudSyncedAt: newProfile.lastCloudSyncedAt || new Date().toISOString(),
+          }
+        : newProfile;
+
+    if (signedInUid) {
       hasVerifiedCookieSessionRef.current = true;
-      lastSyncedSignatureRef.current = getProfileSyncSignature(newProfile);
-      lastKnownServerSyncAtRef.current = newProfile.lastCloudSyncedAt || new Date().toISOString();
+      hydratedUidRef.current = signedInUid;
+      const sig = getProfileSyncSignature(finalProfile);
+      lastSyncedSignatureRef.current = sig;
+      lastCloudAckSignatureRef.current = sig;
+      lastKnownServerSyncAtRef.current = finalProfile.lastCloudSyncedAt || new Date().toISOString();
       hasPendingLocalSyncRef.current = false;
-      latestProfileToSyncRef.current = newProfile;
+      latestProfileToSyncRef.current = finalProfile;
+      void saveAccountProfile(finalProfile, signedInUid).then((res) => {
+        if (res.ok && res.profile) {
+          lastCloudAckSignatureRef.current = getProfileSyncSignature(res.profile);
+        }
+      });
     }
     setTrackerState((prev) => {
-      const existingIndex = prev.profiles.findIndex((p) => p.id === newProfile.id);
+      const existingIndex = prev.profiles.findIndex((p) => p.id === finalProfile.id);
       let updatedProfiles = [...prev.profiles];
       if (existingIndex >= 0) {
-        updatedProfiles[existingIndex] = newProfile;
+        updatedProfiles[existingIndex] = finalProfile;
       } else {
-        updatedProfiles.push(newProfile);
+        updatedProfiles.push(finalProfile);
       }
       return {
         ...prev,
-        activeProfileId: newProfile.id,
+        activeProfileId: finalProfile.id,
         profiles: updatedProfiles,
       };
     });
@@ -1117,11 +1149,11 @@ export default function App() {
     setCurrentScreen('dashboard');
     startEntranceTransition({
       mode: 'onboarding-complete',
-      studentName: newProfile.name,
-      targetPercentage: newProfile.targetPercentage,
-      firstPaperDate: newProfile.firstPaperDate,
-      streakDays: newProfile.streak?.count ?? 0,
-      selectedSubjectsCount: (newProfile.selectedSubjectIds || []).length || 5,
+      studentName: finalProfile.name,
+      targetPercentage: finalProfile.targetPercentage,
+      firstPaperDate: finalProfile.firstPaperDate,
+      streakDays: finalProfile.streak?.count ?? 0,
+      selectedSubjectsCount: (finalProfile.selectedSubjectIds || []).length || 5,
     });
   };
 
@@ -1144,6 +1176,9 @@ export default function App() {
   ) => {
     if (authInfo?.token) {
       setInMemoryAuthSession(authInfo.token, authInfo.username);
+      hydratedUidRef.current = authInfo.token;
+    } else if (auth.currentUser?.uid) {
+      hydratedUidRef.current = auth.currentUser.uid;
     }
     hasVerifiedCookieSessionRef.current = true;
     const syncedAt = cloudProfile.lastCloudSyncedAt || new Date().toISOString();
@@ -1152,8 +1187,10 @@ export default function App() {
       username: authInfo?.username || cloudProfile.username,
       lastCloudSyncedAt: syncedAt,
     };
+    const mergedSig = getProfileSyncSignature(mergedProfile);
     lastKnownServerSyncAtRef.current = syncedAt;
-    lastSyncedSignatureRef.current = getProfileSyncSignature(mergedProfile);
+    lastSyncedSignatureRef.current = mergedSig;
+    lastCloudAckSignatureRef.current = mergedSig;
     hasPendingLocalSyncRef.current = false;
     latestProfileToSyncRef.current = mergedProfile;
 
@@ -1178,8 +1215,10 @@ export default function App() {
 
   const handleCloudAccountLogout = async () => {
     hasVerifiedCookieSessionRef.current = false;
+    hydratedUidRef.current = null;
     hasPendingLocalSyncRef.current = false;
     lastSyncedSignatureRef.current = '';
+    lastCloudAckSignatureRef.current = '';
     lastKnownServerSyncAtRef.current = '';
     latestProfileToSyncRef.current = null;
     await logoutAccount();
@@ -1189,8 +1228,10 @@ export default function App() {
   // Reset profile completely back to Step 1 (writing name & choosing all steps)
   const handleResetTracker = () => {
     hasVerifiedCookieSessionRef.current = false;
+    hydratedUidRef.current = null;
     hasPendingLocalSyncRef.current = false;
     lastSyncedSignatureRef.current = '';
+    lastCloudAckSignatureRef.current = '';
     lastKnownServerSyncAtRef.current = '';
     latestProfileToSyncRef.current = null;
     void logoutAccount();
@@ -1212,8 +1253,10 @@ export default function App() {
   const handleLogoutThisDeviceOnly = () => {
     const loggedOutUser = activeProfile?.username;
     hasVerifiedCookieSessionRef.current = false;
+    hydratedUidRef.current = null;
     hasPendingLocalSyncRef.current = false;
     lastSyncedSignatureRef.current = '';
+    lastCloudAckSignatureRef.current = '';
     lastKnownServerSyncAtRef.current = '';
     latestProfileToSyncRef.current = null;
     void logoutAccount();
@@ -1231,7 +1274,7 @@ export default function App() {
     setGuideExpandExtras(false);
     if (loggedOutUser) {
       setAutoResetNotification(
-        `Logged out from this device only. Your cloud data (@${loggedOutUser}) is safe — sign in anytime on any device.`
+        `Logged out from this device only. Your Google-synced data (${loggedOutUser}) is safe — sign in with Google anytime on any device.`
       );
     } else {
       setAutoResetNotification(
@@ -2281,7 +2324,7 @@ export default function App() {
             {activeLegalModal === 'privacy' && (
               <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
-                  <strong className="text-[var(--text-primary)]">Local-First &amp; Optional Cloud Sync:</strong> Your study profiles, chapter progress, notes, and timetable stay saved locally inside your browser storage unless you export a JSON backup or sign in with a username &amp; password to sync across devices.
+                  <strong className="text-[var(--text-primary)]">Local-First &amp; Optional Google Cloud Sync:</strong> Your study profiles, chapter progress, notes, and timetable stay saved locally inside your browser storage unless you export a JSON backup or connect your Google account to automatically sync live across devices.
                 </p>
                 <p>
                   <strong className="text-[var(--text-primary)]">No Hidden Tracking:</strong> We do not sell personal student data. Notifications require your explicit browser permission and can be paused or reset anytime in Settings.
@@ -2364,7 +2407,7 @@ export default function App() {
         }}
       />
 
-      {/* Separate Feature Banner for Already-Enrolled Users Without Username & Password */}
+      {/* Separate Feature Banner for Already-Enrolled Users Not Yet Connected to Google Sync */}
       {activeProfile && (
         <AccountSyncFeatureBanner
           profile={activeProfile}
@@ -2373,45 +2416,94 @@ export default function App() {
             !transitionState?.isOpen &&
             currentScreen !== 'onboarding' &&
             syncBannerDelayPassed &&
-            !pendingAppUpdate &&
+            (!pendingAppUpdate || updateSnoozedThisSession) &&
             !syncPromptDismissedSession &&
+            !syncPromptDismissedForever &&
             !activeProfile.username &&
             !hasVerifiedCookieSessionRef.current &&
             !isLiveGuideOpen
           }
           onConnected={(cloudProfile, authInfo) => {
             setSyncPromptDismissedSession(true);
+            setSyncPromptDismissedForever(true);
+            try {
+              localStorage.setItem(SYNC_BANNER_DISMISSED_KEY, '1');
+            } catch {}
             handleCloudAccountConnected(cloudProfile, authInfo, { navigateToDashboard: false });
           }}
           onDismiss={() => setSyncPromptDismissedSession(true)}
+          onDismissForever={() => {
+            setSyncPromptDismissedSession(true);
+            setSyncPromptDismissedForever(true);
+            try {
+              localStorage.setItem(SYNC_BANNER_DISMISSED_KEY, '1');
+            } catch {}
+          }}
         />
       )}
 
-      {/* Qualifying Website Update Screen (Shown after website opens cleanly for enrolled users) */}
+      {/* Sequential One-Feature-at-a-Time Bottom-Corner Toaster */}
       <AppUpdateModal
         update={
           entrancePhase === 'ready' &&
           !transitionState?.isOpen &&
           updateBannerDelayPassed &&
+          !updateSnoozedThisSession &&
+          !updateToastStepping &&
           currentScreen !== 'onboarding'
             ? pendingAppUpdate
             : null
         }
-        onDismiss={() => {
-          if (pendingAppUpdate?.latestVersion) {
-            try {
-              localStorage.setItem(SEEN_APP_VERSION_KEY, pendingAppUpdate.latestVersion);
-            } catch {}
+        onCrossDismiss={(item: AppUpdateChangeItem) => {
+          markUpdateFeatureResolved(item.id);
+          const currentPending = pendingAppUpdate;
+          if (!currentPending) return;
+          const remaining = currentPending.changes.filter((c) => c.id !== item.id);
+          if (remaining.length === 0) {
+            if (currentPending.latestVersion) {
+              try {
+                localStorage.setItem(SEEN_APP_VERSION_KEY, currentPending.latestVersion);
+              } catch {}
+            }
+            setPendingAppUpdate(null);
+            return;
           }
-          setPendingAppUpdate(null);
+          if (updateToastNextTimerRef.current) {
+            window.clearTimeout(updateToastNextTimerRef.current);
+          }
+          setUpdateToastStepping(true);
+          setPendingAppUpdate({ ...currentPending, changes: remaining });
+          updateToastNextTimerRef.current = window.setTimeout(() => {
+            setUpdateToastStepping(false);
+          }, 180);
+        }}
+        onLater={() => {
+          setUpdateSnoozedThisSession(true);
         }}
         onOpenChangeTarget={(item: AppUpdateChangeItem) => {
-          if (pendingAppUpdate?.latestVersion) {
-            try {
-              localStorage.setItem(SEEN_APP_VERSION_KEY, pendingAppUpdate.latestVersion);
-            } catch {}
+          markUpdateFeatureResolved(item.id);
+          const currentPending = pendingAppUpdate;
+          if (currentPending) {
+            const remaining = currentPending.changes.filter((c) => c.id !== item.id);
+            if (remaining.length === 0) {
+              if (currentPending.latestVersion) {
+                try {
+                  localStorage.setItem(SEEN_APP_VERSION_KEY, currentPending.latestVersion);
+                } catch {}
+              }
+              setPendingAppUpdate(null);
+            } else {
+              if (updateToastNextTimerRef.current) {
+                window.clearTimeout(updateToastNextTimerRef.current);
+              }
+              setUpdateToastStepping(true);
+              setPendingAppUpdate({ ...currentPending, changes: remaining });
+              updateToastNextTimerRef.current = window.setTimeout(() => {
+                setUpdateToastStepping(false);
+              }, 420);
+            }
           }
-          setPendingAppUpdate(null);
+
           if (item.customAction === 'open-guide') {
             setCurrentScreen('dashboard');
             resetScrollToTop();
@@ -2436,11 +2528,6 @@ export default function App() {
           }
         }}
         onReloadToLatest={() => {
-          if (pendingAppUpdate?.latestVersion) {
-            try {
-              localStorage.setItem(SEEN_APP_VERSION_KEY, pendingAppUpdate.latestVersion);
-            } catch {}
-          }
           window.location.reload();
         }}
       />

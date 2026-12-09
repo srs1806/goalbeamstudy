@@ -1,15 +1,50 @@
-import { Profile } from '../types/tracker';
-import { getAppAssetUrl } from './seoMetadata';
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  type User,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  onSnapshot,
+  serverTimestamp,
+  Timestamp,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  waitForAuthReady,
+} from '../firebase';
+import { ChapterProgress, Profile, StageStatus } from '../types/tracker';
+import { createInitialProfile } from './storage';
 
-let inMemoryAuthToken: string | null = null;
+let inMemoryAuthToken: string | null = auth.currentUser?.uid || null;
 let inMemoryAuthUsername: string | null = null;
 
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    inMemoryAuthToken = user.uid;
+    inMemoryAuthUsername = deriveUsernameFromAuthUser(user);
+  } else {
+    inMemoryAuthToken = null;
+    inMemoryAuthUsername = null;
+  }
+});
+
 export function getInMemoryAuthToken(): string | null {
-  return inMemoryAuthToken;
+  return auth.currentUser?.uid || inMemoryAuthToken;
 }
 
 export function getInMemoryAuthUsername(): string | null {
-  return inMemoryAuthUsername;
+  if (inMemoryAuthUsername) return inMemoryAuthUsername;
+  return auth.currentUser ? deriveUsernameFromAuthUser(auth.currentUser) : null;
 }
 
 export function setInMemoryAuthSession(token: string | null, username?: string | null): void {
@@ -22,15 +57,18 @@ export function clearInMemoryAuthSession(): void {
   inMemoryAuthUsername = null;
 }
 
-export function validateCredentialsFormat(usernameRaw: string, passwordRaw: string): string | null {
-  const cleanUser = (usernameRaw || '').trim().toLowerCase();
-  if (!/^[a-z0-9_.-]{3,32}$/.test(cleanUser)) {
-    return 'Username must be 3–32 characters (letters, numbers, _, ., -).';
+export function deriveUsernameFromAuthUser(user: User): string {
+  const email = (user.email || '').trim().toLowerCase().replace(/[^a-z0-9_.@+-]/g, '_');
+  if (email.length >= 3) {
+    return email.slice(0, 128);
   }
-  if (!passwordRaw || passwordRaw.length < 4 || passwordRaw.length > 72) {
-    return 'Password must be between 4 and 72 characters.';
-  }
-  return null;
+  const cleanDisplay = (user.displayName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  return cleanDisplay.length >= 3 ? cleanDisplay : `scholar_${user.uid.slice(0, 8)}`;
 }
 
 export interface AccountAuthResult {
@@ -38,412 +76,532 @@ export interface AccountAuthResult {
   action?: 'restored' | 'created' | 'available';
   token?: string;
   username?: string;
+  displayName?: string;
   profile?: Profile;
   lastSyncedAt?: string;
   error?: string;
   statusCode?: number;
 }
 
-interface ParsedApiResponse {
-  ok: boolean;
-  status: number;
-  data: any;
-  errorMessage?: string;
-  isOffline?: boolean;
-  isTransientFailure?: boolean;
-}
+const ALLOWED_PROFILE_KEYS = new Set([
+  'id',
+  'name',
+  'username',
+  'lastCloudSyncedAt',
+  'grade',
+  'board',
+  'targetPercentage',
+  'firstPaperDate',
+  'targetExamName',
+  'pomodoroMinutes',
+  'dailyHourGoal',
+  'selectedSubjectIds',
+  'selectedStages',
+  'examSyllabus',
+  'progress',
+  'streak',
+  'xp',
+  'focusPoints',
+  'totalFocusMinutes',
+  'treesGrown',
+  'examDateSheet',
+  'dailyTimetable',
+  'flashcardProgress',
+  'customFlashcards',
+  'quizHistory',
+  'mistakeBank',
+  'subjectiveAttempts',
+  'mockPaperAttempts',
+  'activeMockDraft',
+  'notificationSettings',
+  'createdAt',
+]);
 
-const REQUEST_TIMEOUT_MS = 15000;
-const TRANSIENT_STATUS_CODES = new Set([408, 502, 503, 504]);
-
-function buildApiUrlCandidates(endpointPath: string): string[] {
-  const cleanPath = endpointPath.replace(/^\/+/, '');
-  const primary = getAppAssetUrl(cleanPath);
-  const rootRelative = `/${cleanPath}`;
-  return primary === rootRelative ? [rootRelative] : [primary, rootRelative];
-}
-
-function waitMs(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function tryParseJsonText(rawText: string): { parsed: any; isJson: boolean } {
-  const trimmed = (rawText || '').trim();
-  if (!trimmed) return { parsed: null, isJson: false };
-  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    try {
-      return { parsed: JSON.parse(trimmed), isJson: true };
-    } catch {
-      return { parsed: null, isJson: false };
+function stripUndefinedDeep(value: unknown): any {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => stripUndefinedDeep(item))
+      .filter((item) => item !== undefined);
+  }
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (v === undefined) continue;
+    const cleaned = stripUndefinedDeep(v);
+    if (cleaned !== undefined) {
+      out[k] = cleaned;
     }
   }
-  return { parsed: null, isJson: false };
+  return out;
 }
 
-async function fetchOnceWithTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number
-): Promise<{ res: Response; rawText: string }> {
-  const useTimeout = !init.keepalive && typeof AbortController !== 'undefined';
-  const controller = useTimeout ? new AbortController() : null;
-  const timerId =
-    controller !== null
-      ? window.setTimeout(() => controller.abort(), timeoutMs)
-      : null;
+function compactProgressForCloud(
+  rawProgress: Profile['progress'] | undefined
+): Record<string, Record<string, ChapterProgress>> {
+  const compacted: Record<string, Record<string, ChapterProgress>> = {};
+  if (!rawProgress || typeof rawProgress !== 'object') return compacted;
 
-  try {
-    const res = await fetch(url, {
-      ...init,
-      credentials: 'include',
-      cache: 'no-store',
-      signal: controller ? controller.signal : init.signal,
-    });
-    const rawText = await res.text().catch(() => '');
-    return { res, rawText };
-  } finally {
-    if (timerId !== null) {
-      window.clearTimeout(timerId);
-    }
-  }
-}
-
-async function requestAccountApi(
-  endpointPath: string,
-  init: RequestInit,
-  options?: { allowRetry?: boolean; maxAttempts?: number }
-): Promise<ParsedApiResponse> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return {
-      ok: false,
-      status: 0,
-      data: null,
-      isOffline: true,
-      errorMessage: 'You appear to be offline. Reconnect to the internet and try again.',
-    };
-  }
-
-  const urls = buildApiUrlCandidates(endpointPath);
-  const canRetry = options?.allowRetry !== false && !init.keepalive;
-  const maxAttempts = canRetry ? (options?.maxAttempts ?? 3) : 1;
-
-  let lastResult: ParsedApiResponse = {
-    ok: false,
-    status: 0,
-    data: null,
-    isTransientFailure: true,
-    errorMessage: 'Sync server did not respond. Please try again in a moment.',
-  };
-
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    if (attempt > 0) {
-      await waitMs(attempt === 1 ? 350 : 850);
-    }
-
-    for (const url of urls) {
-      try {
-        const { res, rawText } = await fetchOnceWithTimeout(url, init, REQUEST_TIMEOUT_MS);
-        const { parsed, isJson } = tryParseJsonText(rawText);
-
-        // If a prefixed URL returned an SPA HTML fallback (404/200 text/html), try next URL candidate
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        const looksLikeHtmlFallback =
-          !isJson &&
-          (contentType.includes('text/html') ||
-            rawText.trim().toLowerCase().startsWith('<!doctype') ||
-            rawText.trim().toLowerCase().startsWith('<html'));
-
-        if (looksLikeHtmlFallback && url !== urls[urls.length - 1]) {
-          continue;
-        }
-
-        if (isJson) {
-          if (res.ok) {
-            return { ok: true, status: res.status, data: parsed };
-          }
-          // Server explicitly rejected request with structured JSON (400/401/409/413/429 etc.)
-          return {
-            ok: false,
-            status: res.status,
-            data: parsed,
-            errorMessage:
-              typeof parsed?.error === 'string' && parsed.error.trim()
-                ? parsed.error
-                : `Server error (${res.status}). Please check your details and try again.`,
-          };
-        }
-
-        // Non-JSON response from proxy/server (e.g., 502/503/504 cold start or unexpected error)
-        lastResult = {
-          ok: false,
-          status: res.status,
-          data: null,
-          isTransientFailure: TRANSIENT_STATUS_CODES.has(res.status) || res.status >= 500 || looksLikeHtmlFallback,
-          errorMessage:
-            TRANSIENT_STATUS_CODES.has(res.status) || looksLikeHtmlFallback
-              ? 'Sync server is warming up. Please tap again in a second.'
-              : `Server returned status ${res.status}. Please try again.`,
-        };
-      } catch (err: any) {
-        const isAbort = err?.name === 'AbortError';
-        lastResult = {
-          ok: false,
-          status: 0,
-          data: null,
-          isTransientFailure: true,
-          errorMessage: isAbort
-            ? 'Sync server took too long to respond. Please try again.'
-            : 'Could not reach the sync server right now. Please try again.',
+  for (const [subjectId, subjectChapters] of Object.entries(rawProgress)) {
+    if (Object.keys(compacted).length >= 80) break;
+    if (!subjectChapters || typeof subjectChapters !== 'object') continue;
+    const keptChapters: Record<string, ChapterProgress> = {};
+    for (const [chapterId, chapterProg] of Object.entries(subjectChapters)) {
+      if (!chapterProg || typeof chapterProg !== 'object') continue;
+      const stages = chapterProg.stages || {};
+      const activeStages: Record<string, StageStatus> = {};
+      for (const [k, v] of Object.entries(stages)) {
+        if (v && v !== 'none') activeStages[k] = v;
+      }
+      const hasNotes =
+        typeof chapterProg.notes === 'string' && chapterProg.notes.trim().length > 0;
+      const isCompleted = Boolean(chapterProg.completed);
+      if (isCompleted || hasNotes || Object.keys(activeStages).length > 0) {
+        keptChapters[chapterId] = {
+          completed: isCompleted,
+          stages: activeStages as ChapterProgress['stages'],
+          ...(hasNotes ? { notes: String(chapterProg.notes).slice(0, 8000) } : {}),
+          ...(chapterProg.lastUpdated
+            ? { lastUpdated: String(chapterProg.lastUpdated).slice(0, 64) }
+            : {}),
         };
       }
     }
+    if (Object.keys(keptChapters).length > 0) {
+      compacted[subjectId] = keptChapters;
+    }
+  }
+  return compacted;
+}
 
-    // Stop retrying immediately on non-transient client errors
-    if (!lastResult.isTransientFailure) {
-      break;
+function sanitizeProfileForFirestore(
+  rawProfile: Profile,
+  username: string,
+  uid: string,
+  syncedAtIso: string
+): Profile {
+  const cleanProgress = compactProgressForCloud(rawProfile.progress);
+  const rawSyllabus =
+    rawProfile.examSyllabus && typeof rawProfile.examSyllabus === 'object'
+      ? rawProfile.examSyllabus
+      : {};
+  const cleanSyllabus: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(rawSyllabus).slice(0, 80)) {
+    if (Array.isArray(v)) {
+      cleanSyllabus[k] = v.map((item) => String(item)).slice(0, 120);
     }
   }
 
-  return lastResult;
+  const rawId = String(rawProfile.id || '').trim();
+  const safeId =
+    !rawId || rawId === 'guest-preview' ? `cloud_${uid.slice(0, 20)}` : rawId.slice(0, 128);
+
+  const sanitizedBase: Record<string, any> = {
+    id: safeId,
+    name: String(rawProfile.name || 'Class 10 Scholar').trim().slice(0, 120) || 'Class 10 Scholar',
+    username: username.slice(0, 128),
+    lastCloudSyncedAt: syncedAtIso.slice(0, 64),
+    grade: 10,
+    board: String(rawProfile.board || 'CBSE').slice(0, 32),
+    targetPercentage: Math.min(100, Math.max(0, Number(rawProfile.targetPercentage) || 95)),
+    firstPaperDate: String(rawProfile.firstPaperDate || '15/02/2027').slice(0, 32),
+    dailyHourGoal: Math.min(24, Math.max(0, Number(rawProfile.dailyHourGoal) || 4)),
+    examSyllabus: cleanSyllabus,
+    progress: cleanProgress,
+    streak: {
+      count: Math.max(0, Number(rawProfile.streak?.count) || 0),
+      lastActiveDate: String(rawProfile.streak?.lastActiveDate || '').slice(0, 32),
+    },
+    createdAt: String(rawProfile.createdAt || syncedAtIso).slice(0, 64),
+  };
+
+  if (rawProfile.targetExamName) {
+    sanitizedBase.targetExamName = String(rawProfile.targetExamName).slice(0, 64);
+  }
+  if (typeof rawProfile.pomodoroMinutes === 'number' && Number.isFinite(rawProfile.pomodoroMinutes)) {
+    sanitizedBase.pomodoroMinutes = rawProfile.pomodoroMinutes;
+  }
+  if (Array.isArray(rawProfile.selectedSubjectIds)) {
+    sanitizedBase.selectedSubjectIds = rawProfile.selectedSubjectIds
+      .map((s) => String(s))
+      .slice(0, 80);
+  }
+  if (Array.isArray(rawProfile.selectedStages)) {
+    sanitizedBase.selectedStages = stripUndefinedDeep(rawProfile.selectedStages).slice(0, 30);
+  }
+  if (typeof rawProfile.xp === 'number' && Number.isFinite(rawProfile.xp)) {
+    sanitizedBase.xp = rawProfile.xp;
+  }
+  if (typeof rawProfile.focusPoints === 'number' && Number.isFinite(rawProfile.focusPoints)) {
+    sanitizedBase.focusPoints = rawProfile.focusPoints;
+  }
+  if (typeof rawProfile.totalFocusMinutes === 'number' && Number.isFinite(rawProfile.totalFocusMinutes)) {
+    sanitizedBase.totalFocusMinutes = rawProfile.totalFocusMinutes;
+  }
+  if (typeof rawProfile.treesGrown === 'number' && Number.isFinite(rawProfile.treesGrown)) {
+    sanitizedBase.treesGrown = rawProfile.treesGrown;
+  }
+  if (rawProfile.examDateSheet && typeof rawProfile.examDateSheet === 'object') {
+    const trimmedDateSheet: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawProfile.examDateSheet).slice(0, 80)) {
+      if (typeof v === 'string') trimmedDateSheet[k] = v.slice(0, 32);
+    }
+    sanitizedBase.examDateSheet = trimmedDateSheet;
+  }
+  if (Array.isArray(rawProfile.dailyTimetable)) {
+    sanitizedBase.dailyTimetable = stripUndefinedDeep(rawProfile.dailyTimetable).slice(0, 100);
+  }
+  if (rawProfile.flashcardProgress && typeof rawProfile.flashcardProgress === 'object') {
+    const limitedFlashcards: Record<string, any> = {};
+    for (const [k, v] of Object.entries(rawProfile.flashcardProgress).slice(0, 500)) {
+      limitedFlashcards[k] = stripUndefinedDeep(v);
+    }
+    sanitizedBase.flashcardProgress = limitedFlashcards;
+  }
+  if (Array.isArray(rawProfile.customFlashcards)) {
+    sanitizedBase.customFlashcards = stripUndefinedDeep(rawProfile.customFlashcards).slice(-500);
+  }
+  if (Array.isArray(rawProfile.quizHistory)) {
+    sanitizedBase.quizHistory = stripUndefinedDeep(rawProfile.quizHistory).slice(-500);
+  }
+  if (Array.isArray(rawProfile.mistakeBank)) {
+    sanitizedBase.mistakeBank = stripUndefinedDeep(rawProfile.mistakeBank).slice(-500);
+  }
+  if (Array.isArray(rawProfile.subjectiveAttempts)) {
+    sanitizedBase.subjectiveAttempts = stripUndefinedDeep(rawProfile.subjectiveAttempts).slice(-300);
+  }
+  if (Array.isArray(rawProfile.mockPaperAttempts)) {
+    sanitizedBase.mockPaperAttempts = stripUndefinedDeep(rawProfile.mockPaperAttempts).slice(-200);
+  }
+  if (rawProfile.activeMockDraft !== undefined) {
+    sanitizedBase.activeMockDraft =
+      rawProfile.activeMockDraft === null ? null : stripUndefinedDeep(rawProfile.activeMockDraft);
+  }
+  if (rawProfile.notificationSettings && typeof rawProfile.notificationSettings === 'object') {
+    sanitizedBase.notificationSettings = stripUndefinedDeep(rawProfile.notificationSettings);
+  }
+
+  const finalProfile: Record<string, any> = {};
+  for (const [k, v] of Object.entries(sanitizedBase)) {
+    if (ALLOWED_PROFILE_KEYS.has(k) && v !== undefined) {
+      finalProfile[k] = v;
+    }
+  }
+  return finalProfile as Profile;
 }
 
-export async function connectOrCheckAccountStep1(
-  username: string,
-  password: string
-): Promise<AccountAuthResult> {
-  const cleanUsername = (username || '').trim().toLowerCase();
-  const formatErr = validateCredentialsFormat(cleanUsername, password);
-  if (formatErr) {
-    return { ok: false, error: formatErr };
-  }
+function isPermissionDeniedError(err: any): boolean {
+  const code = String(err?.code || '').toLowerCase();
+  const msg = String(err?.message || '').toLowerCase();
+  return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+}
 
-  const result = await requestAccountApi('/api/auth/connect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: cleanUsername, password, checkOnly: true }),
-  });
+function formatFirebaseAuthError(err: any, fallbackMessage: string): {
+  message: string;
+  statusCode?: number;
+} {
+  const code = String(err?.code || '').toLowerCase();
+  const msg = String(err?.message || '').toLowerCase();
 
-  if (!result.ok || !result.data?.ok) {
+  if (code === 'auth/too-many-requests') {
     return {
-      ok: false,
-      statusCode: result.status,
-      error: result.errorMessage || result.data?.error || 'Could not verify username and password.',
+      statusCode: 429,
+      message: 'Too many sign-in attempts right now. Please wait a minute and try again.',
     };
   }
+  if (code === 'auth/network-request-failed' || msg.includes('network')) {
+    return {
+      statusCode: 0,
+      message: 'Could not reach Google sync service. Check your internet connection and try again.',
+    };
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return {
+      statusCode: 400,
+      message: 'Google sign-in popup was closed before finishing. Please try again.',
+    };
+  }
+  if (code === 'auth/popup-blocked') {
+    return {
+      statusCode: 400,
+      message: 'Google sign-in popup was blocked by your browser. Allow popups for this site and try again.',
+    };
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return {
+      statusCode: 403,
+      message: 'This website domain is not yet authorized in Firebase Authentication settings.',
+    };
+  }
+  if (isPermissionDeniedError(err)) {
+    return {
+      statusCode: 403,
+      message: 'Cloud database access denied for this session. Please sign out and sign in with Google again.',
+    };
+  }
+  return {
+    message: err?.message ? String(err.message) : fallbackMessage,
+  };
+}
 
-  if (result.data.action === 'restored' && result.data.token && result.data.profile) {
-    setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
+function extractSyncedIso(updatedAtField: unknown, profile: Profile | undefined): string {
+  if (updatedAtField instanceof Timestamp) {
+    return updatedAtField.toDate().toISOString();
+  }
+  if (
+    updatedAtField &&
+    typeof updatedAtField === 'object' &&
+    typeof (updatedAtField as any).toDate === 'function'
+  ) {
+    return (updatedAtField as any).toDate().toISOString();
+  }
+  return profile?.lastCloudSyncedAt || new Date().toISOString();
+}
+
+async function readCloudUserDocument(uid: string): Promise<{
+  exists: boolean;
+  username?: string;
+  profile?: Profile;
+  lastSyncedAt?: string;
+}> {
+  const path = `users/${uid}`;
+  const docRef = doc(db, 'users', uid);
+  try {
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      return { exists: false };
+    }
+    const data = snap.data() as Record<string, any>;
+    const profile = data?.profile as Profile | undefined;
+    const username = typeof data?.username === 'string' ? data.username : profile?.username;
+    const lastSyncedAt = extractSyncedIso(data?.updatedAt, profile);
+    return {
+      exists: true,
+      username,
+      profile: profile ? { ...profile, username, lastCloudSyncedAt: lastSyncedAt } : undefined,
+      lastSyncedAt,
+    };
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      handleFirestoreError(err, OperationType.GET, path);
+    }
+    throw err;
+  }
+}
+
+async function upsertCloudUserDocument(
+  uid: string,
+  username: string,
+  rawProfile: Profile
+): Promise<{ profile: Profile; lastSyncedAt: string }> {
+  const path = `users/${uid}`;
+  const docRef = doc(db, 'users', uid);
+  const nowIso = new Date().toISOString();
+  const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_.@+-]/g, '_').slice(0, 128);
+  const cleanProfile = sanitizeProfileForFirestore(rawProfile, cleanUsername, uid, nowIso);
+
+  let alreadyExists = false;
+  try {
+    const existingSnap = await getDoc(docRef);
+    alreadyExists = existingSnap.exists();
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      handleFirestoreError(err, OperationType.GET, path);
+    }
+    throw err;
+  }
+
+  if (!alreadyExists) {
+    try {
+      await setDoc(docRef, {
+        ownerId: uid,
+        username: cleanUsername,
+        profile: cleanProfile,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return { profile: cleanProfile, lastSyncedAt: nowIso };
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+      throw err;
+    }
+  }
+
+  try {
+    await updateDoc(docRef, {
+      username: cleanUsername,
+      profile: cleanProfile,
+      updatedAt: serverTimestamp(),
+    });
+    return { profile: cleanProfile, lastSyncedAt: nowIso };
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+    throw err;
+  }
+}
+
+export async function signInWithGoogleAccount(
+  fallbackProfile?: Profile,
+  options?: { createIfMissing?: boolean }
+): Promise<AccountAuthResult> {
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    const uid = cred.user.uid;
+    const cleanUsername = deriveUsernameFromAuthUser(cred.user);
+    const displayName = (cred.user.displayName || '').trim();
+    const cloudDoc = await readCloudUserDocument(uid);
+
+    if (cloudDoc.exists && cloudDoc.profile) {
+      const resolvedUsername = cloudDoc.username || cleanUsername;
+      setInMemoryAuthSession(uid, resolvedUsername);
+      return {
+        ok: true,
+        action: 'restored',
+        token: uid,
+        username: resolvedUsername,
+        displayName,
+        profile: cloudDoc.profile,
+        lastSyncedAt: cloudDoc.lastSyncedAt,
+      };
+    }
+
+    if (options?.createIfMissing === false) {
+      setInMemoryAuthSession(uid, cleanUsername);
+      return {
+        ok: true,
+        action: 'available',
+        token: uid,
+        username: cleanUsername,
+        displayName,
+      };
+    }
+
+    const baseProfile =
+      fallbackProfile || createInitialProfile(displayName || cleanUsername);
+    const saved = await upsertCloudUserDocument(uid, cleanUsername, baseProfile);
+    setInMemoryAuthSession(uid, cleanUsername);
     return {
       ok: true,
-      action: 'restored',
-      token: result.data.token,
-      username: result.data.username || cleanUsername,
-      profile: result.data.profile as Profile,
-      lastSyncedAt: result.data.lastSyncedAt,
+      action: 'created',
+      token: uid,
+      username: cleanUsername,
+      displayName,
+      profile: saved.profile,
+      lastSyncedAt: saved.lastSyncedAt,
     };
-  }
-
-  return {
-    ok: true,
-    action: 'available',
-    username: result.data.username || cleanUsername,
-  };
-}
-
-export async function connectOrCreateAccount(
-  username: string,
-  password: string,
-  profile: Profile
-): Promise<AccountAuthResult> {
-  const cleanUsername = (username || '').trim().toLowerCase();
-  const formatErr = validateCredentialsFormat(cleanUsername, password);
-  if (formatErr) {
-    return { ok: false, error: formatErr };
-  }
-
-  const result = await requestAccountApi('/api/auth/connect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: cleanUsername, password, profile, checkOnly: false }),
-  });
-
-  if (!result.ok || !result.data?.ok || !result.data?.token || !result.data?.profile) {
+  } catch (err: any) {
+    const formatted = formatFirebaseAuthError(err, 'Google sign-in failed. Please try again.');
     return {
       ok: false,
-      statusCode: result.status,
-      error: result.errorMessage || result.data?.error || 'Could not connect synced account.',
+      statusCode: formatted.statusCode,
+      error: formatted.message,
     };
   }
-
-  setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
-  return {
-    ok: true,
-    action: result.data.action === 'restored' ? 'restored' : 'created',
-    token: result.data.token,
-    username: result.data.username || cleanUsername,
-    profile: result.data.profile as Profile,
-    lastSyncedAt: result.data.lastSyncedAt,
-  };
-}
-
-export async function registerAccount(
-  username: string,
-  password: string,
-  profile: Profile
-): Promise<AccountAuthResult> {
-  const cleanUsername = (username || '').trim().toLowerCase();
-  const formatErr = validateCredentialsFormat(cleanUsername, password);
-  if (formatErr) {
-    return { ok: false, error: formatErr };
-  }
-
-  const result = await requestAccountApi('/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: cleanUsername, password, profile }),
-  });
-
-  if (!result.ok || !result.data?.ok || !result.data?.token || !result.data?.profile) {
-    return {
-      ok: false,
-      statusCode: result.status,
-      error: result.errorMessage || result.data?.error || 'Could not create account.',
-    };
-  }
-
-  setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
-  return {
-    ok: true,
-    action: 'created',
-    token: result.data.token,
-    username: result.data.username || cleanUsername,
-    profile: result.data.profile as Profile,
-    lastSyncedAt: result.data.lastSyncedAt,
-  };
-}
-
-export async function loginAccount(
-  username: string,
-  password: string
-): Promise<AccountAuthResult> {
-  const cleanUsername = (username || '').trim().toLowerCase();
-  const formatErr = validateCredentialsFormat(cleanUsername, password);
-  if (formatErr) {
-    return { ok: false, error: formatErr };
-  }
-
-  const result = await requestAccountApi('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: cleanUsername, password }),
-  });
-
-  if (!result.ok || !result.data?.ok || !result.data?.token || !result.data?.profile) {
-    return {
-      ok: false,
-      statusCode: result.status,
-      error: result.errorMessage || result.data?.error || 'Invalid username or password.',
-    };
-  }
-
-  setInMemoryAuthSession(result.data.token, result.data.username || cleanUsername);
-  return {
-    ok: true,
-    action: 'restored',
-    token: result.data.token,
-    username: result.data.username || cleanUsername,
-    profile: result.data.profile as Profile,
-    lastSyncedAt: result.data.lastSyncedAt,
-  };
 }
 
 export async function saveAccountProfile(
   profile: Profile,
-  tokenOverride?: string | null,
-  options?: { keepalive?: boolean }
-): Promise<{ ok: boolean; lastSyncedAt?: string; error?: string; statusCode?: number }> {
-  const token = tokenOverride ?? inMemoryAuthToken;
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  _tokenOverride?: string | null,
+  _options?: { keepalive?: boolean }
+): Promise<{
+  ok: boolean;
+  profile?: Profile;
+  lastSyncedAt?: string;
+  error?: string;
+  statusCode?: number;
+}> {
+  const user = auth.currentUser || (await waitForAuthReady());
+  if (!user) {
+    return { ok: false, statusCode: 401, error: 'Please sign in with Google to sync your progress.' };
   }
 
-  const result = await requestAccountApi(
-    '/api/account/profile',
-    {
-      method: 'PUT',
-      keepalive: Boolean(options?.keepalive),
-      headers,
-      body: JSON.stringify({ profile }),
-    },
-    { allowRetry: !options?.keepalive, maxAttempts: 2 }
-  );
+  const username = deriveUsernameFromAuthUser(user);
 
-  if (!result.ok || !result.data?.ok) {
-    return {
-      ok: false,
-      statusCode: result.status,
-      error: result.errorMessage || result.data?.error || 'Failed to sync profile.',
-    };
+  try {
+    const saved = await upsertCloudUserDocument(user.uid, username, profile);
+    setInMemoryAuthSession(user.uid, username);
+    return { ok: true, profile: saved.profile, lastSyncedAt: saved.lastSyncedAt };
+  } catch (err: any) {
+    const formatted = formatFirebaseAuthError(err, 'Failed to sync profile.');
+    return { ok: false, statusCode: formatted.statusCode, error: formatted.message };
   }
-
-  return { ok: true, lastSyncedAt: result.data.lastSyncedAt };
 }
 
 export async function fetchAccountProfile(
-  tokenOverride?: string | null
+  _tokenOverride?: string | null
 ): Promise<{ ok: boolean; profile?: Profile; username?: string; lastSyncedAt?: string; error?: string }> {
-  const token = tokenOverride ?? inMemoryAuthToken;
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  const user = auth.currentUser || (await waitForAuthReady());
+  if (!user) {
+    return { ok: false, error: 'Not signed in with Google.' };
   }
 
-  const result = await requestAccountApi(
-    '/api/account/profile',
-    {
-      method: 'GET',
-      headers,
-    },
-    { allowRetry: true, maxAttempts: 2 }
-  );
-
-  if (result.status === 401) {
-    clearInMemoryAuthSession();
-    return { ok: false, error: result.errorMessage || result.data?.error || 'Session expired.' };
+  try {
+    const cloudDoc = await readCloudUserDocument(user.uid);
+    if (!cloudDoc.exists || !cloudDoc.profile) {
+      return { ok: false, error: 'No cloud progress saved for this Google account yet.' };
+    }
+    const resolvedUsername = cloudDoc.username || deriveUsernameFromAuthUser(user);
+    setInMemoryAuthSession(user.uid, resolvedUsername);
+    return {
+      ok: true,
+      profile: cloudDoc.profile,
+      username: resolvedUsername,
+      lastSyncedAt: cloudDoc.lastSyncedAt,
+    };
+  } catch (err: any) {
+    const formatted = formatFirebaseAuthError(err, 'Unable to fetch cloud progress.');
+    return { ok: false, error: formatted.message };
   }
-
-  if (!result.ok || !result.data?.ok || !result.data?.profile) {
-    return { ok: false, error: result.errorMessage || result.data?.error || 'Unable to fetch cloud profile.' };
-  }
-
-  if (token && result.data.username && !inMemoryAuthUsername) {
-    setInMemoryAuthSession(token, result.data.username);
-  }
-
-  return {
-    ok: true,
-    profile: result.data.profile as Profile,
-    username: result.data.username,
-    lastSyncedAt: result.data.lastSyncedAt,
-  };
 }
 
-export async function logoutAccount(tokenOverride?: string | null): Promise<void> {
-  const token = tokenOverride ?? inMemoryAuthToken;
-  clearInMemoryAuthSession();
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  await requestAccountApi(
-    '/api/auth/logout',
-    {
-      method: 'POST',
-      headers,
+export function subscribeCloudProfile(
+  uid: string,
+  onProfileUpdate: (payload: { profile: Profile; username: string; lastSyncedAt: string }) => void,
+  onSyncError?: (err: unknown) => void,
+  onMissing?: () => void
+): Unsubscribe {
+  const path = `users/${uid}`;
+  const docRef = doc(db, 'users', uid);
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (snapshot.metadata.hasPendingWrites) return;
+      if (!snapshot.exists()) {
+        onMissing?.();
+        return;
+      }
+      const data = snapshot.data() as Record<string, any>;
+      const profile = data?.profile as Profile | undefined;
+      if (!profile) {
+        onMissing?.();
+        return;
+      }
+      const username =
+        typeof data?.username === 'string'
+          ? data.username
+          : profile.username || getInMemoryAuthUsername() || `scholar_${uid.slice(0, 8)}`;
+      const lastSyncedAt = extractSyncedIso(data?.updatedAt, profile);
+      setInMemoryAuthSession(uid, username);
+      onProfileUpdate({
+        profile: { ...profile, username, lastCloudSyncedAt: lastSyncedAt },
+        username,
+        lastSyncedAt,
+      });
     },
-    { allowRetry: false, maxAttempts: 1 }
-  ).catch(() => {});
+    (error) => {
+      if (isPermissionDeniedError(error)) {
+        handleFirestoreError(error, OperationType.GET, path);
+      }
+      onSyncError?.(error);
+    }
+  );
+}
+
+export async function logoutAccount(_tokenOverride?: string | null): Promise<void> {
+  clearInMemoryAuthSession();
+  await signOut(auth).catch(() => {});
 }

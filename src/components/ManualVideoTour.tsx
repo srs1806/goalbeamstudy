@@ -183,10 +183,10 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
     stepCallouts: [
       '80-Mark Mock Simulator & Score Tracker',
       'Insights Improvement Topics & Analytics',
-      'Username/Password Cross-Device Progress Sync',
+      'Google Account Live Cross-Device Sync',
     ],
     spokenScriptHinglish:
-      '95+ Board Mastery Hub aapko 80-mark Mock Paper simulator aur Score Tracker deta hai, Insights har subject ke exact improvement topics dikhata hai, aur aap username-password se kisi bhi device par apna syllabus sync kar sakte hain!',
+      '95+ Board Mastery Hub aapko 80-mark Mock Paper simulator aur Score Tracker deta hai, Insights har subject ke exact improvement topics dikhata hai, aur Google account se aap kisi bhi device par apna syllabus automatically live sync kar sakte hain!',
     spokenScriptEnglish:
       'Track your 80-mark mock scores in the 95+ Mastery Hub, check subject-wise improvement topics inside Insights, and sync your entire syllabus across devices anytime.',
     interactionIndex: 4,
@@ -226,9 +226,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
         replyEnglish: 'Great choice! Your live countdown and 5:00 AM streak keep daily pace crystal clear.',
       },
       {
-        label: 'Zero-Login Instant Study',
-        replyHinglish: 'Bilkul! Bina signup ya password ke aap ek second me chapters track kar sakte hain.',
-        replyEnglish: 'Exact highlight! Jump straight into tracking without login friction.',
+        label: 'Zero-Form Instant Study',
+        replyHinglish: 'Bilkul! Bina kisi lamba signup ke aap ek second me chapters track kar sakte hain, aur jab chahein Google se auto-sync bhi kar sakte hain.',
+        replyEnglish: 'Exact highlight! Jump straight into tracking without friction, and connect Google anytime for live sync.',
       },
       {
         label: 'Today’s Section Targets',

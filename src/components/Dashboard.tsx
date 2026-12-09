@@ -258,7 +258,299 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
-      {/* Top Bar Below Header: 1-Row / Max 2-Line Curiosity Vault (Extras, Community & Achievements) */}
+      {/* Dedicated Single-Row Website Guide Bar */}
+      {onOpenGuide && (
+        <div
+          data-scroll-skip="true"
+          className="entrance-reveal-node entrance-delay-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/70 px-3.5 sm:px-5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+              <Film className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
+                Interactive Website Guide
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                AI Voice-First Guided Tour in Hindi, English &amp; Hinglish with Live Spotlight
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-all"
+          >
+            <Film className="w-3.5 h-3.5 shrink-0" />
+            <span>Website Guide</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        </div>
+      )}
+
+      {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions (Resources & Day Streak) */}
+      <div
+        data-guide-target="hero-welcome"
+        data-scroll-skip="true"
+        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl"
+      >
+        <div className="hero-ambient-glow absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-5 min-w-0 w-full sm:w-auto">
+            {/* Circular Completion Button with Animated Velocity Arc around Logo */}
+            <button
+              type="button"
+              onClick={isGuestLocked ? () => onNavigate('onboarding') : handleFlexProgress}
+              className={`entrance-hero-chrome relative shrink-0 flex items-center justify-center p-2 sm:p-2.5 rounded-full cursor-pointer group transition-colors ${velocityMode.glowClass}`}
+              title={
+                isGuestLocked
+                  ? 'Click on me to unlock for free'
+                  : `Overall Study Completion: ${overallPercent}% completed (${velocityMode.name}) • Click to view Official 16:9 Certificate`
+              }
+            >
+              <svg
+                className="entrance-reveal-node entrance-delay-2 absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+                viewBox="0 0 120 120"
+              >
+                <defs>
+                  <linearGradient id={velocityMode.gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor={velocityMode.stroke1} />
+                    <stop offset="100%" stopColor={velocityMode.stroke2} />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  fill="transparent"
+                  stroke="var(--text-muted)"
+                  strokeOpacity="0.16"
+                  strokeWidth="5"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  fill="transparent"
+                  stroke={`url(#${velocityMode.gradientId})`}
+                  strokeWidth="5.5"
+                  strokeLinecap="round"
+                  strokeDasharray={326.73}
+                  strokeDashoffset={
+                    overallPercent <= 0
+                      ? 326.73
+                      : 326.73 - (326.73 * Math.max(overallPercent, 2)) / 100
+                  }
+                  style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1)' }}
+                />
+              </svg>
+
+              <div
+                data-brand-logo-target="hero"
+                className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950"
+              >
+                <Logo size="hero" eager borderless={true} className="w-full h-full rounded-full" />
+              </div>
+            </button>
+
+            <div className="entrance-reveal-node entrance-delay-2 min-w-0 flex-1">
+              <div className="space-y-2">
+                {isGuestLocked ? (
+                  <div className="space-y-1.5">
+                    <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
+                      <span className="shrink-0 select-none">👋</span>
+                      <span className="shrink-0">Welcome back,</span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('onboarding')}
+                        className="text-left text-[var(--status-amber)] hover:text-[var(--accent-primary)] underline font-black cursor-pointer transition-colors"
+                        title="Click on me to unlock for free"
+                      >
+                        Click on me to unlock for free
+                      </button>
+                    </p>
+                    {onOpenSignIn && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={onOpenSignIn}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold cursor-pointer transition-colors"
+                        >
+                          <Cloud className="w-3.5 h-3.5 shrink-0" />
+                          <span>Already synced? Sign In with Google</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                      <span className="text-lg sm:text-2xl select-none">👋</span>
+                      <span>Welcome back, </span>
+                      <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
+                    </p>
+                    {profile.username && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('settings')}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold hover:bg-emerald-500/25 cursor-pointer transition-colors"
+                        title="Cross-device cloud sync active — manage in Profile & Settings"
+                      >
+                        <Cloud className="w-3 h-3 shrink-0" />
+                        <span>{profile.username}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                <LiveTypingShowcase />
+              </div>
+            </div>
+          </div>
+
+          {/* Core Daily Actions (Resources + Day Streak) */}
+          <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2.5 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
+            <button
+              type="button"
+              onClick={() => onNavigate('resources')}
+              className="btn-3d-blue-move dash-btn-resources w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              title="Browse CBSE & NCERT Verified Resources"
+            >
+              <span className="inline-flex">
+                <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
+              </span>
+              <span>{t('dash.resourcesBtn')}</span>
+            </button>
+
+            <div
+              className={`btn-3d-amber-move dash-streak-pill w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 select-none ${
+                streakCount > 0 ? 'is-active' : ''
+              }`}
+              title={
+                isTodayStreakEarned
+                  ? `${streakCount} Day Study Streak active today • Earned via Chapters, Resources PDF, or Quiz`
+                  : 'Mark a chapter as started/in progress/completed, open a PDF in Resources, or take a quiz to log today’s streak'
+              }
+            >
+              <FireFlame size="xs" showEmbers={streakCount > 0} className="shrink-0 -my-1" />
+              <span className="dash-streak-count font-black text-sm tabular-nums">
+                {streakCount}
+              </span>
+              <span className="dash-streak-label font-extrabold">
+                Day Streak
+              </span>
+            </div>
+
+            {(() => {
+              const latestMock = (profile.mockPaperAttempts || [])[0];
+              const subSummary = latestMock
+                ? `${latestMock.scoreOutOf80}/80`
+                : '80M Mock';
+              return (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenBoardMastery ? onOpenBoardMastery() : onNavigate('practice')
+                  }
+                  className="btn-3d-emerald-move dash-btn-mastery w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  title="Open 95+ Board Exam Hub: Sample Paper /80 Score Tracker & 3-Hr Mocks"
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <Target className="w-4 h-4 shrink-0" />
+                    <span className="truncate">95+ Exam Hub</span>
+                  </span>
+                  <span className="dash-mastery-meta px-1.5 py-0.5 rounded-md border text-[10px] font-mono tabular-nums font-black shrink-0 flex items-center gap-1">
+                    <span>{subSummary}</span>
+                    <ArrowRight className="w-3 h-3 shrink-0" />
+                  </span>
+                </button>
+              );
+            })()}
+          </div>
+        </div>
+      </div>
+
+      {/* Essential 3-KPI Strip: 1st Paper Countdown, Daily Study Target & Overall Progress */}
+      <div
+        data-guide-target="kpi-strip"
+        data-scroll-skip="true"
+        className="entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
+      >
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5 uppercase tracking-wider">
+              <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              1st Paper Target Date
+            </span>
+            <span className="font-mono tabular-nums bg-[var(--bg-elevated)] px-2 py-0.5 rounded text-[var(--text-primary)]">
+              {profile.firstPaperDate}
+            </span>
+          </div>
+          <div className="my-2.5">
+            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-[var(--accent-primary)]">
+              {daysRemaining}{' '}
+              <span className="text-base font-semibold text-[var(--text-secondary)]">Days Left</span>
+            </div>
+          </div>
+          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
+            <span>Daily Rollover</span>
+            <span className="text-emerald-400 font-semibold">5:00 AM</span>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5 uppercase tracking-wider">
+              <Target className="w-4 h-4 text-amber-400 shrink-0" />
+              Daily Study Target
+            </span>
+            <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold tabular-nums">
+              {dailyTotalStageGoal} Stages / Day
+            </span>
+          </div>
+          <div className="my-2.5">
+            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-amber-400">
+              {dailyTotalStageGoal}{' '}
+              <span className="text-base font-semibold text-[var(--text-secondary)]">stages daily</span>
+            </div>
+          </div>
+          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
+            <span>Stages Remaining: {stagesRemaining}</span>
+            <span className="text-[var(--text-primary)] font-semibold">Goal: {profile.dailyHourGoal} hrs/day</span>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5 uppercase tracking-wider">
+              <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
+              Overall Syllabus Progress
+            </span>
+            <span className="text-emerald-400 font-black text-sm tabular-nums">{overallPercent}%</span>
+          </div>
+          <div className="my-2.5">
+            <div className="w-full bg-[var(--bg-elevated)] h-3 rounded-full overflow-hidden mb-2">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+                style={{ width: `${overallPercent}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>{completedChapters} of {totalChapters} chapters done</span>
+              <span>{completedStages} / {totalStages} stages</span>
+            </div>
+          </div>
+          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between">
+            <span>Readiness:</span>
+            <span className="text-cyan-400 font-bold">
+              {overallPercent >= 80 ? 'Mastery Level 🌟' : overallPercent >= 40 ? 'On Track 👍' : 'In Progress 🚀'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Curiosity Vault (Extras, Community & Achievements) below the 3 KPI Cards */}
       <section
         data-guide-target="extras-vault"
         data-scroll-skip="true"
@@ -424,298 +716,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         )}
       </section>
-
-      {/* Dedicated Single-Row Website Guide Bar directly below Extras, Community & Achievements */}
-      {onOpenGuide && (
-        <div
-          data-scroll-skip="true"
-          className="entrance-reveal-node entrance-delay-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/70 px-3.5 sm:px-5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
-        >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-              <Film className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
-                Interactive Website Guide
-              </div>
-              <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                AI Voice-First Guided Tour in Hindi, English &amp; Hinglish with Live Spotlight
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenGuide}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-all"
-          >
-            <Film className="w-3.5 h-3.5 shrink-0" />
-            <span>Website Guide</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-          </button>
-        </div>
-      )}
-
-      {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions (Resources & Day Streak) */}
-      <div
-        data-guide-target="hero-welcome"
-        data-scroll-skip="true"
-        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl"
-      >
-        <div className="hero-ambient-glow absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
-          <div className="flex items-center gap-3 sm:gap-5 min-w-0 w-full sm:w-auto">
-            {/* Circular Completion Button with Animated Velocity Arc around Logo */}
-            <button
-              type="button"
-              onClick={isGuestLocked ? () => onNavigate('onboarding') : handleFlexProgress}
-              className={`entrance-hero-chrome relative shrink-0 flex items-center justify-center p-2 sm:p-2.5 rounded-full cursor-pointer group transition-colors ${velocityMode.glowClass}`}
-              title={
-                isGuestLocked
-                  ? 'Click on me to unlock for free'
-                  : `Overall Study Completion: ${overallPercent}% completed (${velocityMode.name}) • Click to view Official 16:9 Certificate`
-              }
-            >
-              <svg
-                className="entrance-reveal-node entrance-delay-2 absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
-                viewBox="0 0 120 120"
-              >
-                <defs>
-                  <linearGradient id={velocityMode.gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor={velocityMode.stroke1} />
-                    <stop offset="100%" stopColor={velocityMode.stroke2} />
-                  </linearGradient>
-                </defs>
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  fill="transparent"
-                  stroke="var(--text-muted)"
-                  strokeOpacity="0.16"
-                  strokeWidth="5"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  fill="transparent"
-                  stroke={`url(#${velocityMode.gradientId})`}
-                  strokeWidth="5.5"
-                  strokeLinecap="round"
-                  strokeDasharray={326.73}
-                  strokeDashoffset={
-                    overallPercent <= 0
-                      ? 326.73
-                      : 326.73 - (326.73 * Math.max(overallPercent, 2)) / 100
-                  }
-                  style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1)' }}
-                />
-              </svg>
-
-              <div
-                data-brand-logo-target="hero"
-                className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950"
-              >
-                <Logo size="hero" eager borderless={true} className="w-full h-full rounded-full" />
-              </div>
-            </button>
-
-            <div className="entrance-reveal-node entrance-delay-2 min-w-0 flex-1">
-              <div className="space-y-2">
-                {isGuestLocked ? (
-                  <div className="space-y-1.5">
-                    <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
-                      <span className="shrink-0 select-none">👋</span>
-                      <span className="shrink-0">Welcome back,</span>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('onboarding')}
-                        className="text-left text-[var(--status-amber)] hover:text-[var(--accent-primary)] underline font-black cursor-pointer transition-colors"
-                        title="Click on me to unlock for free"
-                      >
-                        Click on me to unlock for free
-                      </button>
-                    </p>
-                    {onOpenSignIn && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={onOpenSignIn}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold cursor-pointer transition-colors"
-                        >
-                          <Cloud className="w-3.5 h-3.5 shrink-0" />
-                          <span>Already synced? Sign In with Username &amp; Password</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
-                      <span className="text-lg sm:text-2xl select-none">👋</span>
-                      <span>Welcome back, </span>
-                      <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
-                    </p>
-                    {profile.username && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('settings')}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold hover:bg-emerald-500/25 cursor-pointer transition-colors"
-                        title="Cross-device cloud sync active — manage in Profile & Settings"
-                      >
-                        <Cloud className="w-3 h-3 shrink-0" />
-                        <span>@{profile.username}</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-                <LiveTypingShowcase />
-              </div>
-            </div>
-          </div>
-
-          {/* Core Daily Actions (Resources + Day Streak) */}
-          <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2.5 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
-            <button
-              type="button"
-              onClick={() => onNavigate('resources')}
-              className="btn-3d-blue-move dash-btn-resources w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-              title="Browse CBSE & NCERT Verified Resources"
-            >
-              <span className="inline-flex">
-                <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
-              </span>
-              <span>{t('dash.resourcesBtn')}</span>
-            </button>
-
-            <div
-              className={`btn-3d-amber-move dash-streak-pill w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 select-none ${
-                streakCount > 0 ? 'is-active' : ''
-              }`}
-              title={
-                isTodayStreakEarned
-                  ? `${streakCount} Day Study Streak active today • Earned via Chapters, Resources PDF, or Quiz`
-                  : 'Mark a chapter as started/in progress/completed, open a PDF in Resources, or take a quiz to log today’s streak'
-              }
-            >
-              <FireFlame size="xs" showEmbers={streakCount > 0} className="shrink-0 -my-1" />
-              <span className="dash-streak-count font-black text-sm tabular-nums">
-                {streakCount}
-              </span>
-              <span className="dash-streak-label font-extrabold">
-                Day Streak
-              </span>
-            </div>
-
-            {(() => {
-              const latestMock = (profile.mockPaperAttempts || [])[0];
-              const subSummary = latestMock
-                ? `${latestMock.scoreOutOf80}/80`
-                : '80M Mock';
-              return (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenBoardMastery ? onOpenBoardMastery() : onNavigate('practice')
-                  }
-                  className="btn-3d-emerald-move dash-btn-mastery w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                  title="Open 95+ Board Exam Hub: Sample Paper /80 Score Tracker & 3-Hr Mocks"
-                >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <Target className="w-4 h-4 shrink-0" />
-                    <span className="truncate">95+ Exam Hub</span>
-                  </span>
-                  <span className="dash-mastery-meta px-1.5 py-0.5 rounded-md border text-[10px] font-mono tabular-nums font-black shrink-0 flex items-center gap-1">
-                    <span>{subSummary}</span>
-                    <ArrowRight className="w-3 h-3 shrink-0" />
-                  </span>
-                </button>
-              );
-            })()}
-          </div>
-        </div>
-      </div>
-
-      {/* Essential 3-KPI Strip: 1st Paper Countdown, Daily Study Target & Overall Progress */}
-      <div
-        data-guide-target="kpi-strip"
-        data-scroll-skip="true"
-        className="entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
-      >
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              1st Paper Target Date
-            </span>
-            <span className="font-mono tabular-nums bg-[var(--bg-elevated)] px-2 py-0.5 rounded text-[var(--text-primary)]">
-              {profile.firstPaperDate}
-            </span>
-          </div>
-          <div className="my-2.5">
-            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-[var(--accent-primary)]">
-              {daysRemaining}{' '}
-              <span className="text-base font-semibold text-[var(--text-secondary)]">Days Left</span>
-            </div>
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
-            <span>Daily Rollover</span>
-            <span className="text-emerald-400 font-semibold">5:00 AM</span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <Target className="w-4 h-4 text-amber-400 shrink-0" />
-              Daily Study Target
-            </span>
-            <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold tabular-nums">
-              {dailyTotalStageGoal} Stages / Day
-            </span>
-          </div>
-          <div className="my-2.5">
-            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-amber-400">
-              {dailyTotalStageGoal}{' '}
-              <span className="text-base font-semibold text-[var(--text-secondary)]">stages daily</span>
-            </div>
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
-            <span>Stages Remaining: {stagesRemaining}</span>
-            <span className="text-[var(--text-primary)] font-semibold">Goal: {profile.dailyHourGoal} hrs/day</span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
-              Overall Syllabus Progress
-            </span>
-            <span className="text-emerald-400 font-black text-sm tabular-nums">{overallPercent}%</span>
-          </div>
-          <div className="my-2.5">
-            <div className="w-full bg-[var(--bg-elevated)] h-3 rounded-full overflow-hidden mb-2">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
-                style={{ width: `${overallPercent}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
-              <span>{completedChapters} of {totalChapters} chapters done</span>
-              <span>{completedStages} / {totalStages} stages</span>
-            </div>
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between">
-            <span>Readiness:</span>
-            <span className="text-cyan-400 font-bold">
-              {overallPercent >= 80 ? 'Mastery Level 🌟' : overallPercent >= 40 ? 'On Track 👍' : 'In Progress 🚀'}
-            </span>
-          </div>
-        </div>
-      </div>
 
       {/* TIER 2: PRIMARY FOCUS ANCHOR — Today's Target First */}
       {sectionTargets.length > 0 && (() => {

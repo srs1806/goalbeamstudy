@@ -41,21 +41,16 @@ import {
   Users,
   Calendar,
   Cloud,
-  KeyRound,
-  LogIn,
   LogOut,
   RefreshCw,
   Loader2,
   ShieldCheck,
   AlertCircle,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import {
   getInMemoryAuthToken,
   getInMemoryAuthUsername,
-  registerAccount,
-  loginAccount,
+  signInWithGoogleAccount,
   saveAccountProfile,
   fetchAccountProfile,
 } from '../utils/accountSync';
@@ -175,17 +170,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [initialOpenSection]);
 
   // ========================================================
-  // 0. Cross-Device Username & Password Cloud Sync State
+  // 0. Cross-Device Google Account Live Sync State
   // ========================================================
-  const [cloudMode, setCloudMode] = useState<'register' | 'login'>(() =>
-    profile.username ? 'login' : 'register'
-  );
-  const [cloudUsername, setCloudUsername] = useState<string>(profile.username || '');
-  const [cloudPassword, setCloudPassword] = useState<string>('');
-  const [showCloudPassword, setShowCloudPassword] = useState<boolean>(false);
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
-  const [cloudConflictOfferLogin, setCloudConflictOfferLogin] = useState<boolean>(false);
 
   const activeCloudToken = getInMemoryAuthToken();
   const activeCloudUsername = getInMemoryAuthUsername() || profile.username || '';
@@ -193,44 +181,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   useEffect(() => {
     setCloudError(null);
-    setCloudConflictOfferLogin(false);
-    if (profile.username && !cloudUsername) {
-      setCloudUsername(profile.username);
-      setCloudMode('login');
-    }
   }, [profile.username, cloudAuthSessionTick]);
 
-  const handleCloudAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCloudGoogleSignIn = async () => {
     if (isGuestLocked || cloudBusy) return;
     setCloudError(null);
-    setCloudConflictOfferLogin(false);
     setCloudBusy(true);
-
     try {
-      const res =
-        cloudMode === 'register'
-          ? await registerAccount(cloudUsername, cloudPassword, profile)
-          : await loginAccount(cloudUsername, cloudPassword);
-
+      const res = await signInWithGoogleAccount(profile);
       if (!res.ok || !res.profile || !res.token || !res.username) {
-        if (res.statusCode === 409 && cloudMode === 'register') {
-          setCloudConflictOfferLogin(true);
-        }
-        setCloudError(res.error || 'Authentication failed. Please check credentials.');
+        setCloudError(res.error || 'Google sign-in failed. Please try again.');
         return;
       }
-
-      setCloudPassword('');
       onCloudAccountConnected?.(res.profile, {
         token: res.token,
         username: res.username,
       });
       showToast(
-        cloudMode === 'register'
-          ? `Cloud sync enabled for @${res.username} ✓`
-          : `Signed in & synced @${res.username} ✓`
+        res.action === 'restored'
+          ? `Signed in & restored ${res.username} ✓`
+          : `Google live sync enabled for ${res.username} ✓`
       );
+    } catch (err: any) {
+      setCloudError(err?.message || 'Google sign-in failed. Please try again.');
     } finally {
       setCloudBusy(false);
     }
@@ -254,6 +227,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         });
       }
       showToast('Progress saved to your cloud account ✓');
+    } catch (err: any) {
+      setCloudError(err?.message || 'Could not push progress to cloud.');
     } finally {
       setCloudBusy(false);
     }
@@ -273,7 +248,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         token: activeCloudToken || '',
         username: res.username || activeCloudUsername,
       });
-      showToast(`Restored latest progress for @${res.username || activeCloudUsername} ✓`);
+      showToast(`Restored latest progress for ${res.username || activeCloudUsername} ✓`);
+    } catch (err: any) {
+      setCloudError(err?.message || 'Could not restore progress from cloud.');
     } finally {
       setCloudBusy(false);
     }
@@ -917,8 +894,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                   <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                     {activeCloudUsername
-                      ? `Signs out and clears local storage on this browser only. Your saved cloud account (@${activeCloudUsername}) & all progress remain intact for any device.`
-                      : 'Signs out from this browser only without deleting any cloud-saved account.'}
+                      ? `Signs out and clears local storage on this browser only. Your Google-synced progress (${activeCloudUsername}) remains safely stored for any device.`
+                      : 'Signs out from this browser only without deleting any Google-synced progress.'}
                   </p>
                 </div>
               </button>
@@ -1066,7 +1043,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           })()}
         </div>
 
-        {/* SECTION 1B: Cross-Device Cloud Account & Sync (Username + Password) */}
+        {/* SECTION 1B: Cross-Device Google Account Live Sync */}
         <div
           className={`rounded-xl bg-[var(--bg-card)] border transition-colors shadow-sm overflow-hidden ${
             openSection === 'cloud'
@@ -1092,14 +1069,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block truncate">
-                  Cross-Device Account &amp; Progress Sync
+                  Cross-Device Google Account Sync
                 </span>
                 <span className="text-[11px] text-[var(--text-secondary)] block truncate">
                   {isCloudSessionActive
-                    ? `Connected as @${activeCloudUsername} · Auto-sync active`
+                    ? `Connected (${activeCloudUsername}) · Live auto-sync active`
                     : profile.username
-                    ? `Saved account @${profile.username} · Enter password to resume sync`
-                    : 'Save with username & password to access your syllabus on any device'}
+                    ? `Previously synced (${profile.username}) · Sign in with Google to resume`
+                    : 'Connect your Google account to auto-update changes across all devices'}
                 </span>
               </div>
             </div>
@@ -1117,12 +1094,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold text-[var(--text-primary)] truncate">
-                          Signed in as @{activeCloudUsername}
+                          Connected with Google: {activeCloudUsername}
                         </div>
                         <div className="text-[11px] text-[var(--text-secondary)]">
                           {profile.lastCloudSyncedAt
-                            ? `Last synced ${new Date(profile.lastCloudSyncedAt).toLocaleString()}`
-                            : 'Changes sync automatically to your account'}
+                            ? `Live auto-sync active · Last synced ${new Date(profile.lastCloudSyncedAt).toLocaleString()}`
+                            : 'Any changes automatically update on all devices signed into this Google account'}
                         </div>
                       </div>
                     </div>
@@ -1172,137 +1149,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleCloudAuthSubmit} className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCloudMode('register');
-                        setCloudError(null);
-                      }}
-                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                        cloudMode === 'register'
-                          ? 'bg-emerald-500 text-slate-950 font-black'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      Create Cloud Account
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCloudMode('login');
-                        setCloudError(null);
-                      }}
-                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                        cloudMode === 'login'
-                          ? 'bg-cyan-500 text-slate-950 font-black'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      Sign In &amp; Restore
-                    </button>
-                  </div>
-
+                <div className="space-y-3">
                   <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                    {cloudMode === 'register'
-                      ? 'Save your current syllabus checkmarks, notes, streak, and quiz scores to a username & password so you can open them on any phone or computer.'
-                      : 'Sign in with an existing username & password to restore your saved syllabus progress onto this device.'}
+                    Sign in once with your Google account. Any progress, chapter marks, notes, or timetable changes you make will automatically update live on every phone, tablet, or computer opened with the same Google account.
                   </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
-                        Username (3–32 chars: letters, numbers, _, ., -)
-                      </label>
-                      <input
-                        type="text"
-                        value={cloudUsername}
-                        onChange={(e) => {
-                          setCloudUsername(e.target.value);
-                          if (cloudError) setCloudError(null);
-                          if (cloudConflictOfferLogin) setCloudConflictOfferLogin(false);
-                        }}
-                        placeholder="e.g. aarav_10cbse"
-                        autoComplete="username"
-                        className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-[var(--text-muted)] block mb-1">
-                        Password (min 4 chars)
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showCloudPassword ? 'text' : 'password'}
-                          value={cloudPassword}
-                          onChange={(e) => {
-                            setCloudPassword(e.target.value);
-                            if (cloudError) setCloudError(null);
-                          }}
-                          placeholder="Enter password..."
-                          autoComplete={cloudMode === 'register' ? 'new-password' : 'current-password'}
-                          className="w-full pl-3 pr-9 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-emerald-400 text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowCloudPassword((v) => !v)}
-                          aria-label={showCloudPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          {showCloudPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
                   {cloudError && (
-                    <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{cloudError}</span>
-                      </span>
-                      {cloudConflictOfferLogin && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCloudMode('login');
-                            setCloudError(null);
-                            setCloudConflictOfferLogin(false);
-                          }}
-                          className="px-2.5 py-1 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-bold hover:bg-cyan-500/30 cursor-pointer shrink-0"
-                        >
-                          Switch to Sign In
-                        </button>
-                      )}
+                    <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{cloudError}</span>
                     </div>
                   )}
 
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
-                      type="submit"
+                      type="button"
                       disabled={cloudBusy}
-                      className={`py-2 px-4 rounded-lg font-black text-xs flex items-center gap-1.5 cursor-pointer transition-opacity shadow-sm whitespace-nowrap disabled:opacity-60 ${
-                        cloudMode === 'register'
-                          ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                          : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
-                      }`}
+                      onClick={handleCloudGoogleSignIn}
+                      className="w-full sm:w-auto py-2.5 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm disabled:opacity-60"
                     >
                       {cloudBusy ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                      ) : cloudMode === 'register' ? (
-                        <KeyRound className="w-3.5 h-3.5 shrink-0" />
                       ) : (
-                        <LogIn className="w-3.5 h-3.5 shrink-0" />
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
                       )}
-                      <span>
-                        {cloudMode === 'register'
-                          ? 'Save & Enable Sync'
-                          : 'Sign In & Restore Progress'}
-                      </span>
+                      <span>Continue with Google</span>
                     </button>
                   </div>
-                </form>
+                </div>
               )}
             </div>
           )}

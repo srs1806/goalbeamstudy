@@ -29,12 +29,8 @@ import {
   Plus,
   Bookmark,
   Cloud,
-  KeyRound,
-  LogIn,
   Loader2,
   AlertCircle,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import { ManualVideoTour } from './ManualVideoTour';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
@@ -46,9 +42,9 @@ import {
 import { InfoTooltip } from './InfoTooltip';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
 import {
-  loginAccount,
-  connectOrCheckAccountStep1,
-  connectOrCreateAccount,
+  getInMemoryAuthToken,
+  getInMemoryAuthUsername,
+  signInWithGoogleAccount,
 } from '../utils/accountSync';
 
 interface OnboardingProps {
@@ -121,24 +117,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const [phase, setPhase] = useState<'details' | 'date' | 'subjects' | 'syllabus' | 'stages' | 'finished' | 'videotour'>('details');
   const [syllabusSubjectIndex, setSyllabusSubjectIndex] = useState<number>(0);
 
-  // Returning-user Cross-Device Sign-In & Restore State (Step 1)
+  // Returning-user Cross-Device Google Sign-In & Restore State
   const [showSignInRestore, setShowSignInRestore] = useState<boolean>(Boolean(initialSignInMode));
-  const [restoreUsername, setRestoreUsername] = useState<string>('');
-  const [restorePassword, setRestorePassword] = useState<string>('');
-  const [restoreBusy, setRestoreBusy] = useState<boolean>(false);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
-
-  // Cross-Device Account Creation / Check State (Step 1 + Step 6)
-  const [enableFinishSync, setEnableFinishSync] = useState<boolean>(false);
-  const [finishSyncUsername, setFinishSyncUsername] = useState<string>(existingProfile?.username || '');
-  const [finishSyncPassword, setFinishSyncPassword] = useState<string>('');
-  const [finishSyncBusy, setFinishSyncBusy] = useState<boolean>(false);
-  const [finishSyncError, setFinishSyncError] = useState<string | null>(null);
-  const [step1SyncBusy, setStep1SyncBusy] = useState<boolean>(false);
-  const [step1SyncError, setStep1SyncError] = useState<string | null>(null);
-  const [showStep1Password, setShowStep1Password] = useState<boolean>(false);
-  const [showFinishSyncPassword, setShowFinishSyncPassword] = useState<boolean>(false);
-  const [showRestorePassword, setShowRestorePassword] = useState<boolean>(false);
+  const [googleConnectedEmail, setGoogleConnectedEmail] = useState<string | null>(() => {
+    const token = getInMemoryAuthToken();
+    return token ? getInMemoryAuthUsername() : existingProfile?.username || null;
+  });
+  const [googleSyncBusy, setGoogleSyncBusy] = useState<boolean>(false);
+  const [googleSyncError, setGoogleSyncError] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (initialSignInMode) {
@@ -229,11 +215,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
   // Sync / reset form state when profile changes (e.g. after reset tracker)
   React.useEffect(() => {
-    setStep1SyncError(null);
-    setFinishSyncError(null);
-    setRestoreError(null);
-    setFinishSyncPassword('');
-    setEnableFinishSync(false);
+    setGoogleSyncError(null);
     if (!existingProfile) {
       setPhase('details');
       setStudentName('');
@@ -244,7 +226,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       setSelectedStages(DEFAULT_STAGES_CONFIG);
       setSyllabusSubjectIndex(0);
       setFinishedChapters({});
-      setFinishSyncUsername('');
+      const token = getInMemoryAuthToken();
+      setGoogleConnectedEmail(token ? getInMemoryAuthUsername() : null);
     } else {
       setStudentName(existingProfile.name || '');
       setTargetPercentage(existingProfile.targetPercentage || 95);
@@ -254,7 +237,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         setSelectedSubjectIds(existingProfile.selectedSubjectIds);
       }
       setSelectedStages(getProfileStages(existingProfile));
-      setFinishSyncUsername(existingProfile.username || '');
+      const token = getInMemoryAuthToken();
+      setGoogleConnectedEmail(
+        existingProfile.username || (token ? getInMemoryAuthUsername() : null)
+      );
     }
   }, [existingProfile?.id]);
 
@@ -473,33 +459,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       }
     });
 
-    const isAlreadySyncedProfileUpdate = Boolean(preserveProgress && existingProfile?.username);
-    if (
-      !isAlreadySyncedProfileUpdate &&
-      (enableFinishSync || finishSyncUsername.trim().length > 0 || finishSyncPassword.length > 0)
-    ) {
-      setFinishSyncBusy(true);
-      setFinishSyncError(null);
-      try {
-        const regRes = await connectOrCreateAccount(finishSyncUsername, finishSyncPassword, profile);
-        if (!regRes.ok || !regRes.profile) {
-          setEnableFinishSync(true);
-          setFinishSyncError(regRes.error || 'Could not create sync account.');
-          return;
-        }
-        if (regRes.action === 'restored' && onRestoreCloudProfile && regRes.token && regRes.username) {
-          onRestoreCloudProfile(regRes.profile, {
-            token: regRes.token,
-            username: regRes.username,
-          });
-          return;
-        }
-        profile.id = regRes.profile.id || profile.id;
-        profile.username = regRes.username;
-        profile.lastCloudSyncedAt = regRes.lastSyncedAt || new Date().toISOString();
-      } finally {
-        setFinishSyncBusy(false);
-      }
+    if (googleConnectedEmail) {
+      profile.username = googleConnectedEmail;
     }
 
     // Automatically dispatch today's target to mobile & desktop notification tray
@@ -508,18 +469,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     onComplete(profile);
   };
 
-  const handleFinishSkipSync = async () => {
-    setEnableFinishSync(false);
-    setFinishSyncUsername('');
-    setFinishSyncPassword('');
-    setFinishSyncError(null);
-    await requestNotificationPermission().catch(() => {});
-    recordUserVisit();
-    if (studentName && studentName.trim()) {
-      try {
-        localStorage.setItem('zenith_student_name', studentName.trim());
-      } catch {}
-    }
+  const buildCurrentOnboardingProfile = (): Profile => {
     const profile = createInitialProfile(
       studentName,
       firstPaperDate,
@@ -533,11 +483,41 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     profile.board = selectedBoard;
     profile.examSyllabus = syllabusSelection;
     profile.selectedStages = selectedStages;
-    profile.notificationSettings = {
-      enabled: true,
-      morningReminderTime: '05:00',
-      soundType: 'zenith-symphony',
-    };
+    if (preserveProgress && existingProfile) {
+      Object.assign(profile, {
+        id: existingProfile.id,
+        createdAt: existingProfile.createdAt,
+        username: existingProfile.username,
+        lastCloudSyncedAt: existingProfile.lastCloudSyncedAt,
+        streak: existingProfile.streak,
+        xp: existingProfile.xp,
+        focusPoints: existingProfile.focusPoints,
+        totalFocusMinutes: existingProfile.totalFocusMinutes,
+        treesGrown: existingProfile.treesGrown,
+        examDateSheet: existingProfile.examDateSheet,
+        dailyTimetable: existingProfile.dailyTimetable,
+        flashcardProgress: existingProfile.flashcardProgress,
+        customFlashcards: existingProfile.customFlashcards,
+        quizHistory: existingProfile.quizHistory,
+        notificationSettings: existingProfile.notificationSettings || {
+          enabled: true,
+          morningReminderTime: '05:00',
+          soundType: 'zenith-symphony',
+        },
+      });
+      Object.keys(existingProfile.progress || {}).forEach((subId) => {
+        profile.progress[subId] = {
+          ...(profile.progress[subId] || {}),
+          ...existingProfile.progress[subId],
+        };
+      });
+    } else {
+      profile.notificationSettings = {
+        enabled: true,
+        morningReminderTime: '05:00',
+        soundType: 'zenith-symphony',
+      };
+    }
     Object.keys(finishedChapters).forEach((key) => {
       if (finishedChapters[key]) {
         const [subId, chId] = key.split(':');
@@ -549,40 +529,34 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         }
       }
     });
-    sendMorningStudyReminder(profile, currentLanguage).catch(() => {});
-    onComplete(profile);
+    return profile;
   };
 
-  const handleStep1Next = async () => {
-    if (preserveProgress && existingProfile?.username) {
-      setStep1SyncError(null);
-      setPhase('date');
-      return;
-    }
-
-    const u = finishSyncUsername.trim();
-    const p = finishSyncPassword;
-
-    if (!u && !p) {
-      setStep1SyncError(null);
-      setPhase('date');
-      return;
-    }
-
-    if (!u || !p) {
-      setStep1SyncError('Enter both Username and Password to sync across devices, or leave both blank.');
-      return;
-    }
-
-    setStep1SyncBusy(true);
-    setStep1SyncError(null);
+  const handleGoogleSignInOnboarding = async (target: 'restore' | 'step1' | 'finish') => {
+    if (googleSyncBusy) return;
+    setGoogleSyncError(null);
+    setGoogleSyncBusy(true);
     try {
-      const res = await connectOrCheckAccountStep1(u, p);
+      const isFinishing = target === 'finish';
+      const res = await signInWithGoogleAccount(
+        isFinishing ? buildCurrentOnboardingProfile() : undefined,
+        { createIfMissing: isFinishing }
+      );
       if (!res.ok) {
-        setStep1SyncError(res.error || 'Could not verify username and password.');
+        setGoogleSyncError(res.error || 'Google sign-in failed. Please try again.');
         return;
       }
-      if (res.action === 'restored' && res.profile && res.token && res.username) {
+
+      if (res.action === 'available') {
+        setGoogleConnectedEmail(res.username || null);
+        if (res.displayName && !studentName.trim()) {
+          setStudentName(res.displayName);
+        }
+        setShowSignInRestore(false);
+        return;
+      }
+
+      if (res.profile && res.token && res.username) {
         if (onRestoreCloudProfile) {
           onRestoreCloudProfile(res.profile, {
             token: res.token,
@@ -591,37 +565,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         } else {
           onComplete(res.profile);
         }
-        return;
       }
-      setEnableFinishSync(true);
-      setPhase('date');
+    } catch (err: any) {
+      setGoogleSyncError(err?.message || 'Google sign-in failed. Please try again.');
     } finally {
-      setStep1SyncBusy(false);
-    }
-  };
-
-  const handleSignInRestoreSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (restoreBusy) return;
-    setRestoreError(null);
-    setRestoreBusy(true);
-    try {
-      const res = await loginAccount(restoreUsername, restorePassword);
-      if (!res.ok || !res.profile || !res.token || !res.username) {
-        setRestoreError(res.error || 'Invalid username or password.');
-        return;
-      }
-      setRestorePassword('');
-      if (onRestoreCloudProfile) {
-        onRestoreCloudProfile(res.profile, {
-          token: res.token,
-          username: res.username,
-        });
-      } else {
-        onComplete(res.profile);
-      }
-    } finally {
-      setRestoreBusy(false);
+      setGoogleSyncBusy(false);
     }
   };
 
@@ -727,74 +675,45 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         {phase === 'details' && (
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 sm:gap-3 sm:overflow-hidden animate-in fade-in zoom-in-95">
             {showSignInRestore ? (
-              <form
-                onSubmit={handleSignInRestoreSubmit}
-                className="flex-1 min-h-0 flex flex-col justify-between gap-3 sm:overflow-y-auto"
-              >
+              <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 sm:overflow-y-auto">
                 <div className="space-y-3">
                   <div className="border-b border-[var(--border-color)] pb-2 flex items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
                         <Cloud className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
-                        <span>Sign In &amp; Restore Progress</span>
+                        <span>Sign In with Google &amp; Restore</span>
                       </h2>
                       <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5">
-                        Enter your synced username &amp; password to load all syllabus marks, notes, and streaks onto this device.
+                        Sign in with the Google account you used before to load all your syllabus marks, notes, and streaks live onto this device.
                       </p>
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/35">
-                    <div>
-                      <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                        Username
-                      </label>
-                      <input
-                        type="text"
-                        value={restoreUsername}
-                        onChange={(e) => {
-                          setRestoreUsername(e.target.value);
-                          if (restoreError) setRestoreError(null);
-                        }}
-                        placeholder="e.g. aarav_10cbse"
-                        autoComplete="username"
-                        className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
-                      />
-                    </div>
+                  <div className="space-y-3 p-4 rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/35">
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      Any changes you make on one device automatically update in real time on every other device opened with this same Google account.
+                    </p>
 
-                    <div>
-                      <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                        Password
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showRestorePassword ? 'text' : 'password'}
-                          value={restorePassword}
-                          onChange={(e) => {
-                            setRestorePassword(e.target.value);
-                            if (restoreError) setRestoreError(null);
-                          }}
-                          placeholder="Enter your password"
-                          autoComplete="current-password"
-                          className="w-full pl-3.5 pr-10 py-2 sm:py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-medium focus:border-emerald-400 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowRestorePassword((v) => !v)}
-                          aria-label={showRestorePassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          {showRestorePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    {restoreError && (
+                    {googleSyncError && (
                       <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
                         <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{restoreError}</span>
+                        <span>{googleSyncError}</span>
                       </div>
                     )}
+
+                    <button
+                      type="button"
+                      disabled={googleSyncBusy}
+                      onClick={() => handleGoogleSignInOnboarding('restore')}
+                      className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all"
+                    >
+                      {googleSyncBusy ? (
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                      ) : (
+                        <Globe className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>Continue with Google</span>
+                    </button>
                   </div>
                 </div>
 
@@ -803,26 +722,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     type="button"
                     onClick={() => {
                       setShowSignInRestore(false);
-                      setRestoreError(null);
+                      setGoogleSyncError(null);
                     }}
-                    className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer shrink-0"
+                    className="w-full py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer"
                   >
                     Back to New Setup
                   </button>
-                  <button
-                    type="submit"
-                    disabled={restoreBusy}
-                    className="flex-1 py-2.5 sm:py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
-                  >
-                    {restoreBusy ? (
-                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                    ) : (
-                      <LogIn className="w-4 h-4 shrink-0" />
-                    )}
-                    <span>Sign In &amp; Restore Dashboard</span>
-                  </button>
                 </div>
-              </form>
+              </div>
             ) : (
               <>
             <div className="flex-1 min-h-0 flex flex-col justify-evenly sm:justify-start gap-2.5 sm:gap-3.5 sm:overflow-y-auto">
@@ -839,13 +746,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setRestoreError(null);
+                    setGoogleSyncError(null);
                     setShowSignInRestore(true);
                   }}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer transition-colors shrink-0"
                 >
                   <Cloud className="w-3.5 h-3.5 shrink-0" />
-                  <span>Sign In &amp; Restore</span>
+                  <span>Sign In with Google</span>
                 </button>
               </div>
 
@@ -863,65 +770,48 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   />
                 </div>
 
-                {preserveProgress && existingProfile?.username ? (
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                {googleConnectedEmail || (preserveProgress && existingProfile?.username) ? (
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-300 min-w-0">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Cloud Sync Active: @{existingProfile.username}</span>
+                      <span className="truncate">
+                        Google Live Sync Active: {googleConnectedEmail || existingProfile?.username}
+                      </span>
                     </div>
                     <span className="text-[10px] font-medium text-[var(--text-secondary)]">
-                      Changes auto-save to your account
+                      Changes auto-update across your devices
                     </span>
                   </div>
                 ) : (
-                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                      <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                      <span>Save Account with Username &amp; Password</span>
-                    </label>
-                    <span className="text-[10px] font-medium text-[var(--text-secondary)]">
-                      Same credentials open your exact data on any device
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={finishSyncUsername}
-                      onChange={(e) => {
-                        setFinishSyncUsername(e.target.value);
-                        if (step1SyncError) setStep1SyncError(null);
-                      }}
-                      placeholder="Create username (e.g. aarav_10)"
-                      autoComplete="username"
-                      className="w-full px-3 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
-                    />
-                    <div className="relative">
-                      <input
-                        type={showStep1Password ? 'text' : 'password'}
-                        value={finishSyncPassword}
-                        onChange={(e) => {
-                          setFinishSyncPassword(e.target.value);
-                          if (step1SyncError) setStep1SyncError(null);
-                        }}
-                        placeholder="Create password (min 4 chars)"
-                        autoComplete="new-password"
-                        className="w-full pl-3 pr-9 py-1.5 sm:py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium focus:border-emerald-400 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowStep1Password((v) => !v)}
-                        aria-label={showStep1Password ? 'Hide password' : 'Show password'}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                      >
-                        {showStep1Password ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
+                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                        <Cloud className="w-3.5 h-3.5 shrink-0" />
+                        <span>Automatic Google Account Sync (Optional)</span>
+                      </div>
+                      <p className="text-[10px] sm:text-[11px] font-medium text-[var(--text-secondary)] mt-0.5">
+                        Sync live across phone, tablet &amp; laptop with the same Google account — no separate username or password needed.
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      disabled={googleSyncBusy}
+                      onClick={() => handleGoogleSignInOnboarding('step1')}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      {googleSyncBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>Continue with Google</span>
+                    </button>
                   </div>
-                  {step1SyncError && (
+                  {googleSyncError && (
                     <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{step1SyncError}</span>
+                      <span>{googleSyncError}</span>
                     </div>
                   )}
                 </div>
@@ -1050,16 +940,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               )}
               <button
                 type="button"
-                disabled={step1SyncBusy}
-                onClick={handleStep1Next}
-                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
+                onClick={() => {
+                  setGoogleSyncError(null);
+                  setPhase('date');
+                }}
+                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
               >
-                {step1SyncBusy ? (
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                ) : null}
-                <span>
-                  {step1SyncBusy ? 'Checking Account...' : 'Next: Target Exam Date'}
-                </span>
+                <span>Next: Target Exam Date</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -2278,78 +2165,47 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               })}
             </div>
 
-            {/* Optional Cross-Device Username & Password Sync */}
+            {/* Optional Cross-Device Google Account Sync */}
             {!preserveProgress && (
               <div className="shrink-0 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-2.5 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEnableFinishSync((v) => !v);
-                    setFinishSyncError(null);
-                  }}
-                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-                    <KeyRound className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Save with Username &amp; Password (Sync Across Devices — Optional)</span>
-                  </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${enableFinishSync ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
-                    {enableFinishSync ? 'Active' : 'Optional'}
-                  </span>
-                </button>
-
-                {enableFinishSync && (
-                  <div className="space-y-2 pt-1 border-t border-[var(--border-color)]/60">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={finishSyncUsername}
-                        onChange={(e) => {
-                          setFinishSyncUsername(e.target.value);
-                          if (finishSyncError) setFinishSyncError(null);
-                        }}
-                        placeholder="Username (e.g. aarav_10)"
-                        autoComplete="username"
-                        className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
-                      />
-                      <div className="relative">
-                        <input
-                          type={showFinishSyncPassword ? 'text' : 'password'}
-                          value={finishSyncPassword}
-                          onChange={(e) => {
-                            setFinishSyncPassword(e.target.value);
-                            if (finishSyncError) setFinishSyncError(null);
-                          }}
-                          placeholder="Password (min 4 chars)"
-                          autoComplete="new-password"
-                          className="w-full pl-3 pr-9 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-emerald-400 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowFinishSyncPassword((v) => !v)}
-                          aria-label={showFinishSyncPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          {showFinishSyncPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
+                {googleConnectedEmail ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-2 font-bold text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Google Live Sync Ready: {googleConnectedEmail}</span>
+                    </span>
+                    <span className="text-[10px] text-[var(--text-secondary)]">
+                      Will auto-sync across your devices
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
+                        <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Sync Live with Your Google Account (Optional)</span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={googleSyncBusy}
+                        onClick={() => handleGoogleSignInOnboarding('finish')}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {googleSyncBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <Globe className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>Continue with Google</span>
+                      </button>
                     </div>
-                    {finishSyncError && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-300 font-semibold">
-                        <span className="flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>{finishSyncError}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleFinishSkipSync}
-                          className="underline text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
-                        >
-                          Skip sync &amp; launch
-                        </button>
+                    {googleSyncError && (
+                      <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{googleSyncError}</span>
                       </div>
                     )}
-                  </div>
+                  </>
                 )}
               </div>
             )}
@@ -2378,13 +2234,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </button>
               <button
                 type="button"
-                disabled={finishSyncBusy}
+                disabled={googleSyncBusy}
                 onClick={handleFinish}
                 className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
               >
-                {finishSyncBusy ? (
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                ) : null}
                 <span>Launch Dashboard 🚀</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>

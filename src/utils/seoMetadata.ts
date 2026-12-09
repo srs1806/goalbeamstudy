@@ -107,7 +107,7 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Setup',
     title: 'Personalize Your CBSE Class 10 Course & Target — Goalbeam Setup',
     description:
-      'Select your CBSE Class 10 course subjects, target percentage, study medium, and optional username/password sync in seconds on Goalbeam.',
+      'Select your CBSE Class 10 course subjects, target percentage, study medium, and optional Google account sync in seconds on Goalbeam.',
     keywords: 'cbse class 10 setup, select subjects, syllabus setup, goalbeam',
   },
 };

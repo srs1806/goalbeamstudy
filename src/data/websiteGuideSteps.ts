@@ -389,12 +389,12 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'प्रोफाइल और सेटिंग्स में आप अपना यूज़रनेम और पासवर्ड सेव करके किसी भी दूसरे फोन या कंप्यूटर पर अपनी सारी स्ट्रीक और प्रोग्रेस खोल सकते हैं, साथ ही पच्चीस स्टडी भाषाएं भी बदल सकते हैं।';
+        return 'प्रोफाइल और सेटिंग्स में आप अपना Google अकाउंट जोड़कर किसी भी दूसरे फोन या कंप्यूटर पर अपनी सारी स्ट्रीक और प्रोग्रेस अपने-आप लाइव सिंक कर सकते हैं, साथ ही पच्चीस स्टडी भाषाएं भी बदल सकते हैं।';
       }
       if (lang === 'hinglish') {
-        return 'Settings mein Cross-Device Cloud Sync se apna username aur password save karein taaki kisi bhi doosre mobile ya laptop par aapka exact syllabus aur streak turant open ho jaye, plus 25 study languages!';
+        return 'Settings mein Google Cloud Sync se apna Google account connect karein taaki kisi bhi doosre mobile ya laptop par aapka exact syllabus aur streak automatically update hota rahe, plus 25 study languages!';
       }
-      return 'Finally, inside Profile and Settings, save a username and password for Cross-Device Cloud Sync so your streaks and completed chapters open seamlessly on any device, alongside twenty five study languages.';
+      return 'Finally, inside Profile and Settings, connect your Google account for Automatic Cross-Device Sync so your streaks and completed chapters stay updated live across all your devices, alongside twenty five study languages.';
     },
   },
   {

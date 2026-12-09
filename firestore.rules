@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidProfileMap(p) {
+      return p is map
+        && p.keys().hasAll([
+          'id',
+          'name',
+          'grade',
+          'targetPercentage',
+          'firstPaperDate',
+          'dailyHourGoal',
+          'examSyllabus',
+          'progress',
+          'streak',
+          'createdAt'
+        ])
+        && p.keys().hasOnly([
+          'id',
+          'name',
+          'username',
+          'lastCloudSyncedAt',
+          'grade',
+          'board',
+          'targetPercentage',
+          'firstPaperDate',
+          'targetExamName',
+          'pomodoroMinutes',
+          'dailyHourGoal',
+          'selectedSubjectIds',
+          'selectedStages',
+          'examSyllabus',
+          'progress',
+          'streak',
+          'xp',
+          'focusPoints',
+          'totalFocusMinutes',
+          'treesGrown',
+          'examDateSheet',
+          'dailyTimetable',
+          'flashcardProgress',
+          'customFlashcards',
+          'quizHistory',
+          'mistakeBank',
+          'subjectiveAttempts',
+          'mockPaperAttempts',
+          'activeMockDraft',
+          'notificationSettings',
+          'createdAt'
+        ])
+        && p.id is string && p.id.size() >= 1 && p.id.size() <= 128
+        && p.name is string && p.name.size() <= 120
+        && p.grade == 10
+        && p.targetPercentage is number && p.targetPercentage >= 0 && p.targetPercentage <= 100
+        && p.firstPaperDate is string && p.firstPaperDate.size() <= 32
+        && p.dailyHourGoal is number && p.dailyHourGoal >= 0 && p.dailyHourGoal <= 24
+        && p.examSyllabus is map && p.examSyllabus.size() <= 80
+        && p.progress is map && p.progress.size() <= 80
+        && p.streak is map
+        && p.streak.keys().hasAll(['count', 'lastActiveDate'])
+        && p.streak.keys().hasOnly(['count', 'lastActiveDate'])
+        && p.streak.count is number
+        && p.streak.lastActiveDate is string && p.streak.lastActiveDate.size() <= 32
+        && p.createdAt is string && p.createdAt.size() <= 64
+        && (!('username' in p) || (p.username is string && p.username.size() <= 128))
+        && (!('lastCloudSyncedAt' in p) || (p.lastCloudSyncedAt is string && p.lastCloudSyncedAt.size() <= 64))
+        && (!('board' in p) || (p.board is string && p.board.size() <= 32))
+        && (!('targetExamName' in p) || (p.targetExamName is string && p.targetExamName.size() <= 64))
+        && (!('pomodoroMinutes' in p) || p.pomodoroMinutes is number)
+        && (!('xp' in p) || p.xp is number)
+        && (!('focusPoints' in p) || p.focusPoints is number)
+        && (!('totalFocusMinutes' in p) || p.totalFocusMinutes is number)
+        && (!('treesGrown' in p) || p.treesGrown is number)
+        && (!('examDateSheet' in p) || (p.examDateSheet is map && p.examDateSheet.size() <= 80))
+        && (!('flashcardProgress' in p) || (p.flashcardProgress is map && p.flashcardProgress.size() <= 500))
+        && (!('notificationSettings' in p) || p.notificationSettings is map)
+        && (!('activeMockDraft' in p) || p.activeMockDraft == null || p.activeMockDraft is map)
+        && (!('selectedSubjectIds' in p) || (p.selectedSubjectIds is list && p.selectedSubjectIds.size() <= 80 && (p.selectedSubjectIds.size() == 0 || p.selectedSubjectIds[0] is string)))
+        && (!('selectedStages' in p) || (p.selectedStages is list && p.selectedStages.size() <= 30 && (p.selectedStages.size() == 0 || p.selectedStages[0] is map)))
+        && (!('dailyTimetable' in p) || (p.dailyTimetable is list && p.dailyTimetable.size() <= 100 && (p.dailyTimetable.size() == 0 || p.dailyTimetable[0] is map)))
+        && (!('customFlashcards' in p) || (p.customFlashcards is list && p.customFlashcards.size() <= 500 && (p.customFlashcards.size() == 0 || p.customFlashcards[0] is map)))
+        && (!('quizHistory' in p) || (p.quizHistory is list && p.quizHistory.size() <= 500 && (p.quizHistory.size() == 0 || p.quizHistory[0] is map)))
+        && (!('mistakeBank' in p) || (p.mistakeBank is list && p.mistakeBank.size() <= 500 && (p.mistakeBank.size() == 0 || p.mistakeBank[0] is map)))
+        && (!('subjectiveAttempts' in p) || (p.subjectiveAttempts is list && p.subjectiveAttempts.size() <= 300 && (p.subjectiveAttempts.size() == 0 || p.subjectiveAttempts[0] is map)))
+        && (!('mockPaperAttempts' in p) || (p.mockPaperAttempts is list && p.mockPaperAttempts.size() <= 200 && (p.mockPaperAttempts.size() == 0 || p.mockPaperAttempts[0] is map)));
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'username', 'profile', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'username', 'profile', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.username is string
+        && data.username.size() >= 3
+        && data.username.size() <= 128
+        && data.username.matches('^[a-zA-Z0-9_.@+-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidProfileMap(data.profile);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'username', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

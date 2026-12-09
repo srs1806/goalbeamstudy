@@ -16,9 +16,18 @@ export class AppErrorBoundary extends Component<Props, State> {
   };
 
   static getDerivedStateFromError(error: Error): State {
+    let message = error?.message || 'Unexpected rendering error';
+    try {
+      const parsed = JSON.parse(message);
+      if (parsed && typeof parsed.error === 'string') {
+        message = `Cloud sync (${parsed.operationType || 'operation'}): ${parsed.error}`;
+      }
+    } catch {
+      // Standard error message
+    }
     return {
       hasError: true,
-      errorMessage: error?.message || 'Unexpected rendering error',
+      errorMessage: message,
     };
   }
 

@@ -42,6 +42,31 @@ export interface PendingAppUpdateSummary {
 
 export const SEEN_APP_VERSION_KEY = 'zenith_seen_app_version';
 export const NOTIFIED_APP_VERSION_KEY = 'zenith_notified_app_version';
+export const RESOLVED_UPDATE_FEATURES_KEY = 'goalbeam_resolved_update_features';
+export const SYNC_BANNER_DISMISSED_KEY = 'goalbeam_sync_banner_dismissed';
+
+export function loadResolvedUpdateFeatureIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(RESOLVED_UPDATE_FEATURES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function markUpdateFeatureResolved(featureId: string): string[] {
+  const existing = loadResolvedUpdateFeatureIds();
+  if (!featureId || existing.includes(featureId)) return existing;
+  const next = [...existing, featureId].slice(-200);
+  try {
+    localStorage.setItem(RESOLVED_UPDATE_FEATURES_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
 
 /**
  * Current baseline release version.
@@ -72,9 +97,9 @@ export const APP_RELEASES: AppReleaseEntry[] = [
       {
         id: 'cross-device-sync',
         scope: 'new-feature',
-        emoji: '🔐',
-        title: 'Username & Password Sync',
-        description: 'Open your exact same account & study data on any phone or PC.',
+        emoji: '☁️',
+        title: 'Google Account Sync',
+        description: 'Open your exact same study progress live across any phone or PC.',
         actionScreen: 'settings',
         actionLabel: 'Set Up Sync',
         customAction: 'open-cloud-sync',
@@ -122,15 +147,15 @@ export const APP_RELEASES: AppReleaseEntry[] = [
   {
     version: '2026.12.08.1',
     releasedAt: '2026-12-08T04:15:00.000Z',
-    headline: 'Instant Cloud Sync & Corner Toasters Ready!',
-    summary: 'Upgraded cross-device username/password sync and non-blocking corner feature toasters.',
+    headline: 'Live Google Account Sync & Corner Toasters Ready!',
+    summary: 'Automatic cross-device Google account sync and non-blocking corner feature toasters.',
     changes: [
       {
         id: 'reliable-cloud-sync-v2',
         scope: 'new-feature',
-        emoji: '🔐',
-        title: 'Upgraded Username & Password Sync',
-        description: 'Faster sign-in, password preview, and reliable auto-sync across devices.',
+        emoji: '☁️',
+        title: 'Automatic Google Account Sync',
+        description: 'Sign in with Google once and changes auto-update live across all your devices.',
         actionScreen: 'settings',
         actionLabel: 'Open Sync',
         customAction: 'open-cloud-sync',
@@ -174,7 +199,8 @@ export function filterBannerEligibleChanges(
  */
 export function collectPendingQualifyingUpdate(
   seenVersion: string | null,
-  releases: AppReleaseEntry[] = APP_RELEASES
+  releases: AppReleaseEntry[] = APP_RELEASES,
+  resolvedFeatureIds: string[] = []
 ): {
   pending: PendingAppUpdateSummary | null;
   shouldAdvanceSeenTo: string | null;
@@ -200,9 +226,10 @@ export function collectPendingQualifyingUpdate(
     unseenReleases = seenIdx >= 0 ? releases.slice(seenIdx + 1) : [latest];
   }
 
-  const eligibleChanges = unseenReleases.flatMap((rel) =>
-    filterBannerEligibleChanges(rel.changes)
-  );
+  const resolvedSet = new Set(resolvedFeatureIds);
+  const eligibleChanges = unseenReleases
+    .flatMap((rel) => filterBannerEligibleChanges(rel.changes))
+    .filter((item) => !resolvedSet.has(item.id));
 
   if (eligibleChanges.length === 0) {
     return {
