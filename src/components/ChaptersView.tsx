@@ -39,6 +39,7 @@ import { ResourceCategory } from '../data/resourcesData';
 import { getSubjectColorTheme } from '../utils/subjectColors';
 import { InfoTooltip } from './InfoTooltip';
 import { AutoGrowPromptInput } from './ui/ResponsiveTextControls';
+import { SubTabs } from './ui/SubTabs';
 
 interface ChaptersViewProps {
   profile: Profile;
@@ -452,6 +453,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   const triggerCompleteProfile = () => {
     onCompleteProfile?.();
   };
+  const [activeSubTab, setActiveSubTab] = useState<'tracker' | 'zones'>('tracker');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'completed' | 'highYield'>('all');
   const [zoneFilter, setZoneFilter] = useState<'all' | PriorityZone>('all');
@@ -468,6 +470,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   // Auto-scroll and expand targeted chapter on app-native view transition redirect
   useEffect(() => {
     if (!targetChapterFocus?.chapterId) return;
+    setActiveSubTab('tracker');
     setExpandedChapterId(`${targetChapterFocus.subjectId}:${targetChapterFocus.chapterId}`);
     const timer = setTimeout(() => {
       const el = document.getElementById(`chapter-card-${targetChapterFocus.chapterId}`);
@@ -646,32 +649,31 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
         </div>
       )}
 
-      {/* Unified Control Center (Scrolls naturally with the Chapters view) */}
+      {/* Unified Control Center */}
       <div
         data-guide-target="chapters-controls"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-4 shadow-sm space-y-2.5"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3.5 sm:p-4 shadow-sm space-y-3"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          {/* Section Title & Single Unified Subject Dropdown + Fast Catch-Up Action */}
+          {/* Title + Subject Dropdown + Fast Catch-Up */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                 <Layers className="w-4 h-4" />
               </div>
               <h1 className="text-base sm:text-xl font-black text-[var(--text-primary)] tracking-tight">
                 Chapters &amp; Stage Mastery
               </h1>
               <InfoTooltip
-                text="Tap any stage to cycle: Start → Doing (amber blink) → Done (green ✓). Completing all stages unlocks chapter mastery."
+                text="Tap any stage to cycle: Start → Doing (amber) → Done (green ✓). Completing all stages unlocks chapter mastery."
                 label="Stage mastery guide"
               />
             </div>
 
-            {/* Dropdown Menu showing subject names with official CBSE code & exact color */}
             <div className="relative w-full sm:w-auto sm:min-w-[260px] flex-1 sm:flex-initial min-w-0">
               {activeSubject && (
                 <div
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full shadow-sm pointer-events-none"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full pointer-events-none"
                   style={{ backgroundColor: activeSubject.color }}
                 />
               )}
@@ -679,20 +681,12 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                 value={selectedSubjectId}
                 onChange={(e) => onSelectSubject(e.target.value)}
                 aria-label="Select CBSE Subject"
-                className={`w-full appearance-none pr-10 py-1.5 sm:py-2 rounded-xl bg-[var(--bg-elevated)] border text-xs sm:text-sm font-extrabold text-[var(--text-primary)] focus:outline-none cursor-pointer transition-all shadow-inner ${
-                  activeSubject ? 'pl-9 border-current' : 'pl-3.5 border-[var(--border-color)]'
+                className={`w-full appearance-none pr-10 py-1.5 sm:py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-[var(--accent-primary)] text-xs sm:text-sm font-bold text-[var(--text-primary)] focus:outline-none cursor-pointer transition-colors ${
+                  activeSubject ? 'pl-8' : 'pl-3.5'
                 }`}
-                style={
-                  activeSubject
-                    ? {
-                        borderColor: `${activeSubject.color}80`,
-                        backgroundColor: `${activeSubject.color}10`,
-                      }
-                    : undefined
-                }
               >
                 <option value="all" className="bg-[var(--bg-card)]">
-                  ✦ All Enrolled Subjects ({enrolledSubjectsList.length} Subjects)
+                  All Enrolled Subjects ({enrolledSubjectsList.length} Subjects)
                 </option>
                 {enrolledSubjectsList.map((sub) => {
                   const allowedCount = (profile.examSyllabus[sub.id] || []).length;
@@ -710,151 +704,248 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
               </div>
             </div>
 
-            {/* Fast Stage Catch-Up Button (Beside the Subject Dropdown) */}
             {isGuestLocked ? (
               <button
                 type="button"
                 onClick={triggerCompleteProfile}
-                className="h-8 sm:h-9 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-amber-400/80 text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+                className="h-9 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 title="Click on me to unlock for free"
               >
-                <Lock className="w-3.5 h-3.5 text-amber-400" />
-                <span>Fast Catch-Up 🔒</span>
+                <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>Fast Catch-Up</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setIsBatchModalOpen(true)}
-                className="h-8 sm:h-9 px-3 rounded-xl bg-gradient-to-r from-cyan-500/15 via-emerald-500/15 to-teal-500/15 hover:from-cyan-500/25 hover:to-emerald-500/25 border border-cyan-400/40 text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+                className="h-9 px-3 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 title="Fast Stage Catch-Up: Batch complete stages across multiple chapters"
               >
-                <Zap className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Fast Catch-Up ⚡</span>
+                <Zap className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>Fast Catch-Up</span>
               </button>
             )}
           </div>
 
-          {/* Search Box */}
-          <div className="relative w-full lg:w-72">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-2.5 pointer-events-none" />
-            <AutoGrowPromptInput
-              value={searchQuery}
-              onValueChange={setSearchQuery}
-              placeholder="Search chapter name or number..."
-              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
-            />
-          </div>
+          {activeSubTab === 'tracker' && (
+            <div className="relative w-full lg:w-72">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-2.5 pointer-events-none" />
+              <AutoGrowPromptInput
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+                placeholder="Search chapter name or number..."
+                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
+              />
+            </div>
+          )}
         </div>
 
-        {/* Toolbar: Filter Pills */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)] flex-wrap">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold text-[var(--text-muted)] flex items-center gap-1 mr-1">
-              <Filter className="w-3 h-3" /> Filter:
-            </span>
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'pending', label: 'Pending' },
-              { id: 'completed', label: 'Completed' },
-              { id: 'highYield', label: 'High-Yield' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setFilterMode(f.id as any)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  filterMode === f.id
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-sm'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-            {onNavigateToPractice && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigateToPractice(
-                      'mcq',
-                      selectedSubjectId !== 'all' ? selectedSubjectId : undefined
-                    )
-                  }
-                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <CheckSquare className="w-3 h-3 shrink-0" />
-                  <span>10-MCQ Quiz</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigateToPractice(
-                      'flashcards',
-                      selectedSubjectId !== 'all' ? selectedSubjectId : undefined
-                    )
-                  }
-                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] hover:border-cyan-400/50 border border-[var(--border-color)] text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <Layers className="w-3 h-3 text-cyan-400 shrink-0" />
-                  <span>Flashcards</span>
-                </button>
-              </>
-            )}
-          </div>
+        {/* Clean 2-Sub-Tab Switcher + Tracker Filters */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--border-color)]">
+          <SubTabs
+            ariaLabel="Chapters sub-views"
+            activeTab={activeSubTab}
+            onChange={setActiveSubTab}
+            tabs={[
+              { id: 'tracker', label: 'Chapter Tracker', icon: BookOpen },
+              {
+                id: 'zones',
+                label: '90-Day Zones & Catch-Up',
+                icon: Zap,
+                badge: zoneSummary.hasEnrolledZoneSubjects ? zoneSummary.totalMappedChapters : undefined,
+              },
+            ]}
+          />
 
-          {zoneSummary.hasEnrolledZoneSubjects && (
+          {activeSubTab === 'tracker' && (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-bold text-[var(--text-muted)] mr-0.5">
-                90-Day Zones:
+              <span className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1 mr-0.5">
+                <Filter className="w-3 h-3" /> Filter:
               </span>
-              <button
-                type="button"
-                onClick={() => setZoneFilter('all')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
-                  zoneFilter === 'all'
-                    ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-transparent shadow-sm'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                All Zones
-              </button>
-              {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
-                const meta = PRIORITY_ZONE_META[zKey];
-                const bucket = zoneSummary.buckets[zKey];
-                if (bucket.totalChapters === 0) return null;
-                const isSelected = zoneFilter === zKey;
-                return (
-                  <button
-                    key={zKey}
-                    type="button"
-                    onClick={() => setZoneFilter(isSelected ? 'all' : zKey)}
-                    title={`${meta.label}: ${meta.weightageLabel} — ${meta.actionHint}`}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border tabular-nums ${
-                      isSelected
-                        ? meta.filterActiveClass
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {meta.emoji} {meta.shortLabel} ({bucket.completedChapters}/{bucket.totalChapters})
-                  </button>
-                );
-              })}
-              <a
-                href={PRIORITY_ZONE_PDF_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
-                title="Open Last 90 Days Zone Chart PDF"
-              >
-                <span>Zone Chart PDF</span>
-                <ExternalLink className="w-3 h-3 shrink-0" />
-              </a>
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'pending', label: 'Pending' },
+                { id: 'completed', label: 'Completed' },
+                { id: 'highYield', label: 'High-Yield' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setFilterMode(f.id as any)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
+                    filterMode === f.id
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)] font-bold'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+              {zoneFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setZoneFilter('all')}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] border border-[var(--accent-primary)] text-[var(--accent-primary)] cursor-pointer"
+                  title="Clear active 90-day zone filter"
+                >
+                  Zone: {PRIORITY_ZONE_META[zoneFilter].shortLabel} ✕
+                </button>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Chapters Listing (Scrolls smoothly with the entire section) */}
+      {/* SUB-TAB 2: 90-Day Priority Zones & Batch Catch-Up */}
+      {activeSubTab === 'zones' && (
+        <div className="space-y-4 animate-in fade-in">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                    Fast Stage Catch-Up Wizard
+                  </h2>
+                </div>
+                <InfoTooltip
+                  text="Mark completed NCERT, notes, or PYQ stages across multiple chapters in seconds."
+                  label="Fast catch-up info"
+                />
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                Already completed earlier chapters offline? Batch-update any study stage across enrolled subjects in one step.
+              </p>
+              {isGuestLocked ? (
+                <button
+                  type="button"
+                  onClick={triggerCompleteProfile}
+                  className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>Unlock Fast Catch-Up</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsBatchModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Open Fast Catch-Up</span>
+                </button>
+              )}
+            </div>
+
+            {onNavigateToPractice && (
+              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                      Subject Practice Launchers
+                    </h2>
+                  </div>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Jump directly into a 10-MCQ sprint or flashcards for {activeSubject ? activeSubject.name : 'your active subjects'}.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigateToPractice(
+                        'mcq',
+                        selectedSubjectId !== 'all' ? selectedSubjectId : undefined
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                    <span>10-MCQ Quiz</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigateToPractice(
+                        'flashcards',
+                        selectedSubjectId !== 'all' ? selectedSubjectId : undefined
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Layers className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                    <span>Flashcards</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {zoneSummary.hasEnrolledZoneSubjects && (
+            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                    90-Day Red / Yellow / Green Priority Zones
+                  </h2>
+                  <InfoTooltip
+                    text="Chapters grouped by CBSE board weightage and difficulty across Science, Maths & SST."
+                    label="Priority zone info"
+                  />
+                </div>
+                <a
+                  href={PRIORITY_ZONE_PDF_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--accent-primary)] inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <span>Zone Chart PDF</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
+                  const meta = PRIORITY_ZONE_META[zKey];
+                  const bucket = zoneSummary.buckets[zKey];
+                  if (bucket.totalChapters === 0) return null;
+                  return (
+                    <div
+                      key={zKey}
+                      className={`rounded-xl p-4 border space-y-3 ${meta.cardSurfaceClass}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-xs font-bold ${meta.accentTextClass}`}>
+                          {meta.emoji} {meta.label}
+                        </span>
+                        <span className="text-xs font-mono tabular-nums font-bold text-[var(--text-primary)]">
+                          {bucket.completedChapters}/{bucket.totalChapters} ({bucket.percentComplete}%)
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {meta.weightageLabel} — {meta.actionHint}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setZoneFilter(zKey);
+                          setActiveSubTab('tracker');
+                        }}
+                        className="w-full py-2 px-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs font-bold text-[var(--text-primary)] cursor-pointer transition-colors"
+                      >
+                        Filter {meta.label} Chapters
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-TAB 1: Chapters Listing */}
+      {activeSubTab === 'tracker' && (
       <div className="space-y-4 pb-2">
         {visibleSubjects.map((subject) => {
           const allowedIds = profile.examSyllabus[subject.id] || [];
@@ -984,14 +1075,14 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                           <div
                             key={chapter.id}
                             id={`chapter-card-${chapter.id}`}
-                            className={`rounded-2xl bg-[var(--bg-card)] border transition-all overflow-hidden shadow-sm ${
+                            className={`rounded-2xl bg-[var(--bg-card)] border transition-colors overflow-hidden shadow-sm ${
                               isTargetedChapter
-                                ? 'chapter-targeted-highlight border-cyan-400 ring-2 ring-cyan-400 shadow-[0_0_24px_rgba(6,182,212,0.4)]'
+                                ? 'chapter-targeted-highlight border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40'
                                 : isAllDone
-                                ? 'border-emerald-500/50 bg-emerald-500/[0.07]'
+                                ? 'border-emerald-500/55 hover:border-emerald-400/75'
                                 : inProgStages > 0
-                                ? 'border-amber-500/30'
-                                : 'border-[var(--border-color)] hover:border-[var(--accent-primary)]/40'
+                                ? 'border-amber-400/55 hover:border-amber-400/75'
+                                : 'border-[var(--border-color)] hover:border-[var(--accent-primary)]/45'
                             }`}
                           >
                             {/* Card Content: Header & Adaptive Stages Presentation */}
@@ -1001,25 +1092,20 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                 {/* Chapter Identity */}
                                 <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                                   <div
-                                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-mono font-black text-[11px] sm:text-xs shrink-0 border transition-all ${
+                                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-mono font-bold text-[11px] sm:text-xs shrink-0 border transition-colors ${
                                       isTargetedChapter
-                                        ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400 shadow-[0_0_14px_rgba(6,182,212,0.5)]'
+                                        ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)]'
                                         : isAllDone
-                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-                                        : 'sub-accent-pill'
+                                        ? 'bg-[var(--bg-elevated)] text-emerald-400 border-emerald-500/40'
+                                        : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-color)]'
                                     }`}
-                                    style={
-                                      !isTargetedChapter && !isAllDone
-                                        ? ({ '--sub-hex': subject.color } as React.CSSProperties)
-                                        : undefined
-                                    }
                                   >
                                     {isAllDone ? '✓' : `C${chapter.no}`}
                                   </div>
 
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                      <h3 className="text-xs sm:text-sm font-black text-[var(--text-primary)] break-words leading-snug tracking-tight">
+                                      <h3 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug tracking-tight">
                                         {getLocalizedChapterPrefix(language)} {chapter.no}:{' '}
                                         {getLocalizedChapterName(
                                           chapter.id,
@@ -1029,8 +1115,8 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                         )}
                                       </h3>
                                       {isTargetedChapter && (
-                                        <span className="text-[9px] sm:text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 flex items-center gap-1 animate-pulse shrink-0">
-                                          <span>🎯 Target Focus</span>
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--accent-primary)] text-[var(--text-inverse)] shrink-0">
+                                          Target Focus
                                         </span>
                                       )}
                                       {(() => {
@@ -1040,7 +1126,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                           const meta = PRIORITY_ZONE_META[chZone];
                                           return (
                                             <span
-                                              className={`text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${meta.badgeClass}`}
+                                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${meta.badgeClass}`}
                                               title={`${meta.label}: ${meta.weightageLabel} — ${meta.actionHint}`}
                                             >
                                               {meta.emoji} {meta.shortLabel}
@@ -1049,7 +1135,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                         }
                                         if (chapter.highYield) {
                                           return (
-                                            <span className="text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0">
+                                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-rose-400 border border-rose-500/30 shrink-0">
                                               High-Yield
                                             </span>
                                           );
@@ -1057,12 +1143,12 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                         return null;
                                       })()}
                                       {chapter.pyqCount && (
-                                        <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20 shrink-0">
+                                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-color)] shrink-0">
                                           {chapter.pyqCount} PYQs
                                         </span>
                                       )}
                                       {chapter.cbqCount && (
-                                        <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 shrink-0">
+                                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-color)] shrink-0">
                                           {chapter.cbqCount} CBQs
                                         </span>
                                       )}
@@ -1070,33 +1156,33 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
                                     <div className="flex items-center gap-2 text-[10px] sm:text-[11px] text-[var(--text-secondary)] mt-0.5 sm:mt-1 flex-wrap">
                                       <span>
-                                        <strong className="text-[var(--text-primary)] font-extrabold">{doneStages}</strong>
+                                        <strong className="text-[var(--text-primary)] font-bold">{doneStages}</strong>
                                         /{activeStages.length} Stages Done
                                       </span>
                                       {inProgStages > 0 && (
-                                        <span className="text-amber-400 font-bold flex items-center gap-1">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping inline-block" />
+                                        <span className="text-amber-400 font-semibold flex items-center gap-1">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />
                                           {inProgStages} In Progress
                                         </span>
                                       )}
-                                      <span className="font-mono text-[var(--accent-primary)] font-black">
+                                      <span className="font-mono text-[var(--accent-primary)] font-bold">
                                         • {percent}%
                                       </span>
                                     </div>
                                   </div>
                                 </div>
 
-                                {/* Header Action Controls: Resources + Chapter Quiz/Cards + Mark All Done & Notes */}
-                                <div className="flex items-center gap-1.5 sm:gap-2 self-start sm:self-auto shrink-0 flex-wrap justify-start sm:justify-end">
+                                {/* Header Action Controls */}
+                                <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0 flex-wrap justify-start sm:justify-end">
                                   {onNavigateToResources && (
                                     <button
                                       type="button"
                                       onClick={() => onNavigateToResources(subject.id, 'all', chapter.name)}
                                       title={`Browse free Notes, PYQs & MCQs for ${chapter.name}`}
-                                      className="h-7 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                                      className="h-7 sm:h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] border border-[var(--border-color)] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                     >
                                       <span>Resources</span>
-                                      <ExternalLink className="w-3 h-3" />
+                                      <ExternalLink className="w-3 h-3 text-[var(--accent-primary)]" />
                                     </button>
                                   )}
 
@@ -1106,18 +1192,18 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                         type="button"
                                         onClick={() => onNavigateToPractice('mcq', subject.id, chapter.id)}
                                         title={`Practice 10 chapter-locked MCQs for ${chapter.name}`}
-                                        className="h-7 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                                        className="h-7 sm:h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] border border-[var(--border-color)] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                       >
-                                        <CheckSquare className="w-3 h-3" />
+                                        <CheckSquare className="w-3 h-3 text-[var(--accent-primary)]" />
                                         <span>Quiz</span>
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => onNavigateToPractice('flashcards', subject.id, chapter.id)}
                                         title={`Revise flashcards for ${subject.name}`}
-                                        className="h-7 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/50 text-[var(--text-primary)] border border-[var(--border-color)] text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                                        className="h-7 sm:h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] border border-[var(--border-color)] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                       >
-                                        <Layers className="w-3 h-3 text-cyan-400" />
+                                        <Layers className="w-3 h-3 text-[var(--accent-primary)]" />
                                         <span>Cards</span>
                                       </button>
                                     </>
@@ -1128,10 +1214,10 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                       type="button"
                                       onClick={triggerCompleteProfile}
                                       title="Click on me to unlock for free"
-                                      className="h-7 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-amber-400/80 text-[var(--text-primary)] text-[11px] sm:text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                                      className="h-7 sm:h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
                                     >
-                                      <Lock className="w-3 h-3 text-amber-400" />
-                                      <span>Notes &amp; Done 🔒</span>
+                                      <Lock className="w-3 h-3 text-[var(--accent-primary)]" />
+                                      <span>Notes &amp; Done</span>
                                     </button>
                                   ) : (
                                     <>
@@ -1140,9 +1226,9 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                           type="button"
                                           onClick={() => handleMarkAll(subject.id, chapter.id)}
                                           title={`Mark all ${activeStages.length} stages as Completed (Celebration!)`}
-                                          className="h-7 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm shrink-0"
+                                          className="h-7 sm:h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] hover:border-emerald-500 text-emerald-400 border border-emerald-500/35 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                         >
-                                          <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                          <CheckCheck className="w-3.5 h-3.5" />
                                           <span>Mark All Done</span>
                                         </button>
                                       )}
@@ -1233,6 +1319,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
           );
         })}
       </div>
+      )}
 
       {/* Fast Catch-Up Multi-Chapter Batch Wizard Modal */}
       {isBatchModalOpen && (

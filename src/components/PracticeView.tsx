@@ -51,6 +51,8 @@ import {
   Compass,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { InfoTooltip } from './InfoTooltip';
+import { SubTabs } from './ui/SubTabs';
 
 interface PracticeViewProps {
   profile: Profile;
@@ -574,98 +576,53 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   );
 
   return (
-    <div className="space-y-6 pb-16 sm:pb-20 animate-in fade-in min-w-0">
-      {/* Header Banner */}
+    <div className="space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
+      {/* Compact Header Banner */}
       <div
         data-guide-target="practice-controls"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm space-y-4"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
-              Class 10 {profile.board || 'CBSE'} · 95+ Board Mastery Suite
+            <p className="text-[11px] font-semibold text-[var(--text-muted)] mb-0.5">
+              Class 10 {profile.board || 'CBSE'} · Board Mastery Suite
             </p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] [text-wrap:balance]">
-              Board Practice, Quizzes &amp; 80-Mark Mocks
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-2xl">
-              Master chapter-locked MCQs, DIGRAJ SINGH RAJPUT test series, Assertion-Reason, Case-Studies, Subjective 2/3/5-mark answers, and full 3-hour mocks.
-            </p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)] [text-wrap:balance]">
+                Board Practice, Quizzes &amp; 80-Mark Mocks
+              </h1>
+              <InfoTooltip
+                text="Master chapter-locked MCQs, DIGRAJ SINGH RAJPUT test series, Assertion-Reason, Case-Studies, Subjective 2/3/5-mark answers, and full 3-hour mocks."
+                label="Board practice details"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Clean Segmented Mode Switcher */}
-        <div
-          data-guide-target="practice-mode-tabs"
-          className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]"
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab('mcq')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              activeTab === 'mcq'
-                ? 'bg-cyan-500 text-slate-950 font-black'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <CheckSquare className="w-3.5 h-3.5 shrink-0" />
-            <span>10-MCQ &amp; DIGRAJ Test</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('competency')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              activeTab === 'competency'
-                ? 'bg-cyan-500 text-slate-950 font-black'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Competency &amp; Subjective</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('mock')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              activeTab === 'mock'
-                ? 'bg-cyan-500 text-slate-950 font-black'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5 shrink-0" />
-            <span>80-Mark Mock Paper</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('tracker')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors font-mono tabular-nums ${
-              activeTab === 'tracker'
-                ? 'bg-cyan-500 text-slate-950 font-black'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Target className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              Score Tracker (/80) (
-              {(profile.mockPaperAttempts || []).length})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('flashcards')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors font-mono tabular-nums ${
-              activeTab === 'flashcards'
-                ? 'bg-cyan-500 text-slate-950 font-black'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span>Flashcards ({allFlashcards.length})</span>
-          </button>
+        {/* Clean Segmented Sub-Tab Mode Switcher */}
+        <div data-guide-target="practice-mode-tabs">
+          <SubTabs
+            ariaLabel="Practice modes"
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'mcq', label: '10-MCQ & DIGRAJ Test', icon: CheckSquare },
+              { id: 'competency', label: 'Competency & Subjective', icon: FileText },
+              { id: 'mock', label: '80-Mark Mock Paper', icon: Clock },
+              {
+                id: 'tracker',
+                label: 'Score Tracker (/80)',
+                icon: Target,
+                badge: (profile.mockPaperAttempts || []).length,
+              },
+              {
+                id: 'flashcards',
+                label: 'Flashcards',
+                icon: Layers,
+                badge: allFlashcards.length,
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -674,39 +631,36 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {/* ===================================================================== */}
       {activeTab === 'mcq' && (
         <div className="space-y-4">
-          {/* Unified Mode Status Strip */}
+          {/* Calm Unified Mode Status Strip */}
           <div
-            className={`rounded-2xl border p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-sm transition-colors ${
+            className={`rounded-2xl border p-3 sm:px-4 flex flex-wrap items-center justify-between gap-2.5 transition-colors bg-[var(--bg-card)] ${
               isSstDigrajMode
-                ? 'bg-amber-500/10 border-amber-400/50'
-                : 'bg-[var(--bg-card)] border-[var(--border-color)]'
+                ? 'border-amber-400/60'
+                : 'border-[var(--border-color)]'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  isSstDigrajMode
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-cyan-500/15 text-cyan-400 border border-cyan-400/30'
-                }`}
-              >
+              <span className="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                 {isSstDigrajMode ? (
-                  <Compass className="w-4 h-4 shrink-0" />
+                  <Compass className="w-4 h-4 text-amber-400 shrink-0" />
                 ) : (
                   <CheckSquare className="w-4 h-4 shrink-0" />
                 )}
               </span>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
                   {isSstDigrajMode
-                    ? 'DIGRAJ SINGH RAJPUT test — Automatically Active for SST'
-                    : 'Unified 10-MCQ Quiz · Select SST to auto-launch DIGRAJ test'}
+                    ? 'DIGRAJ SINGH RAJPUT test — Active for SST'
+                    : 'Unified 10-MCQ Quiz · Choose SST for DIGRAJ Test'}
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  {isSstDigrajMode
-                    ? 'Social Science questions are compulsorily served exclusively from the Digraj Singh Rajput test bank.'
-                    : '100% locked to your chosen Subject & Chapter. Choosing SST automatically activates Digraj Sir’s compulsory SST series.'}
-                </p>
+                <InfoTooltip
+                  text={
+                    isSstDigrajMode
+                      ? 'Social Science questions are compulsorily served exclusively from the Digraj Singh Rajput test bank.'
+                      : '100% locked to your chosen Subject & Chapter. Choosing SST automatically activates Digraj Sir’s compulsory SST series.'
+                  }
+                  label="Quiz bank info"
+                />
               </div>
             </div>
 
@@ -714,13 +668,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectSubject('sst')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs cursor-pointer transition-colors whitespace-nowrap shrink-0"
               >
-                <Compass className="w-3.5 h-3.5 shrink-0" />
+                <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>Switch to SST (DIGRAJ Test)</span>
               </button>
             ) : (
-              <span className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[11px] font-black whitespace-nowrap shrink-0">
+              <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-amber-400/40 text-amber-400 text-[11px] font-bold whitespace-nowrap shrink-0">
                 Compulsory SST DSR Bank
               </span>
             )}
@@ -907,7 +861,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           startLiveMcqQuiz(sstScope === 'stream' ? 'random' : 'chapter')
                         }
                         disabled={quizLoading}
-                        className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--text-inverse)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-opacity cursor-pointer whitespace-nowrap"
                       >
                         <Compass className="w-4 h-4 shrink-0" />
                         <span>
@@ -925,9 +879,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           startLiveMcqQuiz('random', 'all');
                         }}
                         disabled={quizLoading}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-amber-400/60 border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <Shuffle className="w-4 h-4 shrink-0 text-amber-400" />
+                        <Shuffle className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
                         <span>All 4 SST Books DSR Test (10 MCQs)</span>
                       </button>
                     </>
@@ -937,7 +891,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         type="button"
                         onClick={() => startLiveMcqQuiz('chapter')}
                         disabled={quizLoading}
-                        className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--text-inverse)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-opacity cursor-pointer whitespace-nowrap"
                       >
                         {quizLoading && quizMode === 'chapter' ? (
                           <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -951,12 +905,12 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         type="button"
                         onClick={() => startLiveMcqQuiz('random')}
                         disabled={quizLoading}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/60 border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] disabled:opacity-60 text-[var(--text-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         {quizLoading && quizMode === 'random' ? (
-                          <Loader2 className="w-4 h-4 animate-spin shrink-0 text-cyan-400" />
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--accent-primary)]" />
                         ) : (
-                          <Shuffle className="w-4 h-4 shrink-0 text-cyan-400" />
+                          <Shuffle className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
                         )}
                         <span>Random 10 MCQs Anytime</span>
                       </button>
@@ -1097,17 +1051,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               </div>
             ) : questions.length === 0 ? (
               <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-8 text-center space-y-4">
-                <div
-                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto ${
-                    isSstDigrajMode
-                      ? 'bg-amber-500/15 border-amber-400/30'
-                      : 'bg-cyan-500/15 border-cyan-400/30'
-                  }`}
-                >
+                <div className="w-12 h-12 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-center mx-auto">
                   {isSstDigrajMode ? (
-                    <Compass className="w-7 h-7 text-amber-400" />
+                    <Compass className="w-6 h-6 text-amber-400" />
                   ) : (
-                    <CheckSquare className="w-7 h-7 text-cyan-400" />
+                    <CheckSquare className="w-6 h-6 text-[var(--accent-primary)]" />
                   )}
                 </div>
                 <div className="space-y-1.5 max-w-lg mx-auto">
@@ -1130,7 +1078,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         onClick={() =>
                           startLiveMcqQuiz(sstScope === 'stream' ? 'random' : 'chapter')
                         }
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                        className="px-5 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
                       >
                         {sstScope === 'stream'
                           ? 'Launch DIGRAJ SST Test (10 MCQs)'
@@ -1143,7 +1091,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           setSstStream('all');
                           startLiveMcqQuiz('random', 'all');
                         }}
-                        className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-amber-400/60 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                        className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
                       >
                         Full All-4-Books DSR Test
                       </button>
@@ -1153,14 +1101,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => startLiveMcqQuiz('chapter')}
-                        className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                        className="px-5 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
                       >
                         Start Chapter 10 MCQs
                       </button>
                       <button
                         type="button"
                         onClick={() => startLiveMcqQuiz('random')}
-                        className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                        className="px-5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
                       >
                         Surprise Random 10 MCQs
                       </button>
@@ -1556,7 +1504,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         }}
                         className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                           fcQueueFilter === key
-                            ? 'bg-cyan-500 text-slate-950 font-black'
+                            ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] font-bold'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >

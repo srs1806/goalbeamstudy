@@ -16,6 +16,8 @@ import {
   RotateCcw,
   ArrowRight,
 } from 'lucide-react';
+import { InfoTooltip } from './InfoTooltip';
+import { SubTabs } from './ui/SubTabs';
 
 interface PlannerViewProps {
   profile: Profile;
@@ -43,6 +45,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   onOpenSubjectChapters,
 }) => {
   const todayKey = getLocalStudyDateKey();
+  const [plannerTab, setPlannerTab] = useState<'timetable' | 'datesheet'>('timetable');
 
   const enrolledSubjects = useMemo(() => {
     const ids = profile.selectedSubjectIds || ['maths', 'science', 'sst', 'english', 'hindi_b'];
@@ -187,42 +190,64 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   }, [enrolledSubjects, effectiveDateSheet]);
 
   return (
-    <div className="space-y-6 pb-16 sm:pb-20 animate-in fade-in min-w-0">
-      {/* Header */}
+    <div className="space-y-4 sm:space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
+      {/* Compact Header */}
       <div
         data-guide-target="planner-workspace"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
-              Daily Study Routine · {todayKey} · 5:00 AM Rollover
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+              {todayKey} · 5:00 AM Rollover
             </p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] [text-wrap:balance]">
-              Study Timetable &amp; Board Exam Date-Sheet
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-2xl">
-              Organize your morning and evening study slots and keep track of live days remaining for each enrolled Class 10 board paper.
-            </p>
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)] truncate">
+                Study Planner &amp; Date-Sheet
+              </h1>
+              <InfoTooltip
+                text="Organize your morning and evening study slots and track live days remaining for each enrolled Class 10 board paper."
+                label="Planner overview info"
+              />
+            </div>
           </div>
-          <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] px-4 py-2.5 text-center shrink-0">
-            <div className="text-xl font-black font-mono tabular-nums text-cyan-400">
+          <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] px-3.5 py-2 text-center shrink-0 self-start sm:self-auto">
+            <div className="text-lg font-black font-mono tabular-nums text-[var(--accent-primary)]">
               {completedTodayCount} / {timetableSlots.length}
             </div>
-            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+            <div className="text-[10px] font-semibold text-[var(--text-muted)]">
               Slots Done Today
             </div>
           </div>
         </div>
+
+        <SubTabs<'timetable' | 'datesheet'>
+          activeTab={plannerTab}
+          onChange={setPlannerTab}
+          ariaLabel="Planner sections"
+          tabs={[
+            {
+              id: 'timetable',
+              label: 'Daily Timetable',
+              icon: Clock,
+              badge: `${completedTodayCount}/${timetableSlots.length}`,
+            },
+            {
+              id: 'datesheet',
+              label: 'Exam Date-Sheet',
+              icon: CalendarDays,
+              badge: sortedDateSheet.length,
+            },
+          ]}
+        />
       </div>
 
-      {/* Main Split: Timetable (~7 cols) + Exam Date-Sheet (~5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Daily Timetable Section */}
-        <div className="lg:col-span-7 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
+      {/* Tab 1: Daily Timetable Section */}
+      {plannerTab === 'timetable' && (
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-              <Clock className="w-5 h-5 text-cyan-400 shrink-0" />
+            <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
               <span>Daily Study Timetable</span>
             </h2>
 
@@ -230,7 +255,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddForm((p) => !p)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs cursor-pointer whitespace-nowrap hover:opacity-90 transition-opacity"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>{showAddForm ? 'Cancel' : 'Add Study Slot'}</span>
@@ -328,14 +353,14 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs cursor-pointer hover:opacity-90 transition-opacity"
               >
                 Save Timetable Block
               </button>
             </form>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {timetableSlots.map((slot) => {
               const sub = CLASS_10_SUBJECTS.find((s) => s.id === slot.subjectId);
               const ch = slot.chapterId
@@ -354,10 +379,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               return (
                 <div
                   key={slot.id}
-                  className={`rounded-xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
-                    isDoneToday
-                      ? 'bg-emerald-500/10 border-emerald-500/40'
-                      : 'bg-[var(--bg-elevated)]/70 border-[var(--border-color)]'
+                  className={`rounded-xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors bg-[var(--bg-elevated)] ${
+                    isDoneToday ? 'border-emerald-500/55' : 'border-[var(--border-color)]'
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
@@ -369,19 +392,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       className="mt-0.5 shrink-0 cursor-pointer disabled:opacity-60"
                     >
                       {isDoneToday ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500" />
                       ) : (
-                        <Circle className="w-5 h-5 text-[var(--text-secondary)] hover:text-cyan-400" />
+                        <Circle className="w-5 h-5 text-[var(--text-muted)] hover:text-[var(--accent-primary)]" />
                       )}
                     </button>
                     <div className="min-w-0">
-                      <div className="text-xs font-mono tabular-nums font-bold text-cyan-400">
+                      <div className="text-xs font-mono tabular-nums font-bold text-[var(--accent-primary)]">
                         {slot.startTime} – {slot.endTime} · {taskLabel}
                       </div>
                       <div
                         className={`text-sm font-extrabold break-words mt-0.5 ${
                           isDoneToday
-                            ? 'line-through text-[var(--text-secondary)]'
+                            ? 'line-through text-[var(--text-muted)]'
                             : 'text-[var(--text-primary)]'
                         }`}
                       >
@@ -406,7 +429,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           onNavigate('chapters');
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/60 text-xs font-bold text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 text-xs font-bold text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
                     >
                       <span>Open</span>
                       <ArrowRight className="w-3 h-3 shrink-0" />
@@ -417,7 +440,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         type="button"
                         onClick={() => handleDeleteSlot(slot.id)}
                         aria-label="Delete study slot"
-                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-[var(--bg-card)] cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -428,22 +451,30 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             })}
           </div>
         </div>
+      )}
 
-        {/* Board Exam Date-Sheet Section */}
+      {/* Tab 2: Board Exam Date-Sheet Section */}
+      {plannerTab === 'datesheet' && (
         <div
           data-guide-target="planner-datesheet"
-          className="lg:col-span-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4"
+          className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-cyan-400 shrink-0" />
-              <span>Exam Date-Sheet</span>
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
+                Exam Date-Sheet
+              </h2>
+              <InfoTooltip
+                text={`Set your exact school Pre-Board or ${profile.board || 'CBSE'} final exam dates for each subject to track real countdowns.`}
+                label="Exam date-sheet info"
+              />
+            </div>
             {!isGuestPreview && (
               <button
                 type="button"
                 onClick={handleResetDateSheet}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[var(--text-secondary)] hover:text-cyan-400 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] cursor-pointer"
                 title="Reset dates relative to 1st Paper Target Date"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -452,11 +483,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             )}
           </div>
 
-          <p className="text-xs text-[var(--text-secondary)]">
-            Set your exact school Pre-Board or {profile.board || 'CBSE'} final exam dates for each subject to track real countdowns.
-          </p>
-
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {sortedDateSheet.map((sub) => {
               const isoDate = effectiveDateSheet[sub.id] || '';
               const daysLeft = getDaysBetweenIso(isoDate);
@@ -471,15 +498,23 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               const badgeColor = Number.isNaN(daysLeft)
                 ? 'text-[var(--text-secondary)]'
                 : daysLeft < 0
-                ? 'text-emerald-400'
+                ? 'text-emerald-500'
                 : daysLeft <= 14
-                ? 'text-amber-400'
-                : 'text-cyan-400';
+                ? 'text-amber-500'
+                : 'text-[var(--accent-primary)]';
 
               return (
                 <div
                   key={sub.id}
-                  className="rounded-xl bg-[var(--bg-elevated)]/70 border border-[var(--border-color)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
+                  className={`rounded-xl bg-[var(--bg-elevated)] border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 ${
+                    Number.isNaN(daysLeft)
+                      ? 'border-[var(--border-color)]'
+                      : daysLeft < 0
+                      ? 'border-emerald-500/45'
+                      : daysLeft <= 14
+                      ? 'border-amber-500/45'
+                      : 'border-sky-500/40'
+                  }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold text-[var(--text-primary)] truncate">
@@ -503,7 +538,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             })}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
+

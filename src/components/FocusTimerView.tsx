@@ -9,10 +9,12 @@ import {
   ShieldAlert,
   Sparkles,
   ChevronDown,
+  BarChart3,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playSoftStartupChime } from '../utils/audio';
 import { InfoTooltip } from './InfoTooltip';
+import { SubTabs } from './ui/SubTabs';
 
 interface FocusTimerViewProps {
   profile: Profile;
@@ -652,6 +654,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
   const [sessionToast, setSessionToast] = useState<string | null>(null);
   const [selectedTone] = useState<'chime' | 'digital' | 'zen' | 'bell'>('chime');
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
+  const [focusTab, setFocusTab] = useState<'diorama' | 'stats'>('diorama');
 
   // Stats
   const userFocusPoints = profile.focusPoints || 0;
@@ -1452,77 +1455,92 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
     <div className="space-y-3 pb-16 animate-in fade-in min-w-0 max-w-5xl mx-auto">
       {/* Toast Alert */}
       {sessionToast && (
-        <div className="fixed top-16 right-3 left-3 sm:left-auto sm:right-4 z-50 bg-emerald-600 text-white px-4 py-2.5 rounded-xl shadow-2xl flex items-center justify-between gap-3 border border-emerald-400 text-xs font-bold max-w-sm sm:max-w-md ml-auto animate-in slide-in-from-top-3">
+        <div className="fixed top-16 right-3 left-3 sm:left-auto sm:right-4 z-50 bg-[var(--bg-card)] text-[var(--text-primary)] px-4 py-2.5 rounded-xl shadow-2xl flex items-center justify-between gap-3 border border-[var(--accent-primary)] text-xs font-bold max-w-sm sm:max-w-md ml-auto animate-in slide-in-from-top-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-200 shrink-0" />
+            <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
             <span>{sessionToast}</span>
           </div>
           <button
             onClick={() => setSessionToast(null)}
-            className="text-white hover:text-emerald-200 text-sm font-black cursor-pointer"
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-sm font-black cursor-pointer"
           >
             ✕
           </button>
         </div>
       )}
 
-      {/* COMPACT TOP BAR: Minimal Vertical Space + Permanent Dropdowns */}
+      {/* COMPACT TOP BAR & SUB-TABS */}
       <div
         data-guide-target="focus-garden-workspace"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-3.5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5"
+        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 sm:p-4 shadow-sm space-y-3"
       >
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
-            <TreeDeciduous className="w-4 h-4" />
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-primary)] flex items-center justify-center shrink-0 border border-[var(--border-color)]">
+              <TreeDeciduous className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] leading-snug break-words">
+                  3D Miniature Focus Garden
+                </h1>
+                <InfoTooltip text="Continuous 3D rotating island with anti-distraction tab-switch leaf shedding." />
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] tabular-nums truncate">
+                {userTreesGrown} trees grown · {userTotalMinutes}m focused · {userFocusPoints.toLocaleString()} pts
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-            <h1 className="text-sm sm:text-base font-black text-[var(--text-primary)] leading-snug break-words">
-              3D Miniature Focus Garden
-            </h1>
-            <InfoTooltip text="Continuous 3D rotating island with anti-distraction tab-switch leaf shedding." />
+
+          {/* Compact Dropdown Menus: Tree Species & Stages */}
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="relative flex-1 sm:flex-initial">
+              <select
+                value={selectedSpeciesId}
+                onChange={(e) => {
+                  setSelectedSpeciesId(e.target.value);
+                  localStorage.setItem('zenith_tree_species', e.target.value);
+                }}
+                className="w-full sm:w-52 appearance-none pl-3 pr-8 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
+              >
+                {TREE_SPECIES.map((sp) => (
+                  <option key={sp.id} value={sp.id} className="bg-[var(--bg-card)]">
+                    {sp.icon} {sp.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+
+            <div className="relative flex-1 sm:flex-initial">
+              <select
+                value={currentStageNumber}
+                onChange={(e) => {
+                  const num = Number(e.target.value);
+                  setPreviewStageOverride(num);
+                }}
+                className="w-full sm:w-48 appearance-none pl-3 pr-8 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)] cursor-pointer"
+              >
+                {GROWTH_STAGES.map((st) => (
+                  <option key={st.stage} value={st.stage} className="bg-[var(--bg-card)]">
+                    {st.icon} Stage {st.stage}: {st.shortName} {isRunning && currentStageNumber === st.stage ? '● Growing' : ''}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
         </div>
 
-        {/* Compact Dropdown Menus: Tree Species & Stages (Permanently Unlocked) */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          {/* Tree Species Dropdown */}
-          <div className="relative flex-1 sm:flex-initial">
-            <select
-              value={selectedSpeciesId}
-              onChange={(e) => {
-                setSelectedSpeciesId(e.target.value);
-                localStorage.setItem('zenith_tree_species', e.target.value);
-              }}
-              className="w-full sm:w-52 appearance-none pl-3 pr-8 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400 cursor-pointer"
-            >
-              {TREE_SPECIES.map((sp) => (
-                <option key={sp.id} value={sp.id} className="bg-[var(--bg-card)]">
-                  {sp.icon} {sp.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-cyan-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-
-          {/* Growth Stage Dropdown (Permanently Unlocked 1 through 8) */}
-          <div className="relative flex-1 sm:flex-initial">
-            <select
-              value={currentStageNumber}
-              onChange={(e) => {
-                const num = Number(e.target.value);
-                setPreviewStageOverride(num);
-              }}
-              className="w-full sm:w-48 appearance-none pl-3 pr-8 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
-            >
-              {GROWTH_STAGES.map((st) => (
-                <option key={st.stage} value={st.stage} className="bg-[var(--bg-card)]">
-                  {st.icon} Stage {st.stage}: {st.shortName} {isRunning && currentStageNumber === st.stage ? '● Growing' : ''}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-emerald-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
+        <SubTabs
+          ariaLabel="Focus garden views"
+          activeTab={focusTab}
+          onChange={setFocusTab}
+          tabs={[
+            { id: 'diorama', label: 'Focus Diorama', icon: TreeDeciduous },
+            { id: 'stats', label: 'Stats & Tree Guide', icon: BarChart3, badge: `${userTreesGrown}` },
+          ]}
+        />
       </div>
 
       {/* Tab Switch & Shedding Alert Notification */}
@@ -1530,7 +1548,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
         <div
           className={`keep-dark-surface p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-xs font-bold animate-in zoom-in-95 ${
             isDistracted
-              ? 'bg-rose-950/85 border-rose-500 text-rose-200 shadow-[0_0_15px_rgba(244,63,94,0.3)]'
+              ? 'bg-rose-950/85 border-rose-500 text-rose-200'
               : 'bg-emerald-950/85 border-emerald-500 text-emerald-200'
           }`}
         >
@@ -1538,245 +1556,322 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
             <ShieldAlert className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${isDistracted ? 'animate-bounce text-rose-400' : 'text-emerald-400'}`} />
             <span className="break-words [overflow-wrap:anywhere]">{distractionNotice}</span>
           </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-black/40 shrink-0">
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-black/40 shrink-0 tabular-nums">
             {distractionCount} tab switches
           </span>
         </div>
       )}
 
-      {/* UNIFIED COMPACT 3D FOCUS GARDEN DIORAMA: TIMER IN THE BACKGROUND AROUND VIRTUAL LAND */}
-      <div
-        data-guide-target="focus-garden-diorama"
-        className="keep-dark-surface relative rounded-3xl bg-gradient-to-b from-[#04070e] via-[#0b101c] to-[#04070e] border border-[var(--border-color)] overflow-hidden shadow-2xl min-h-[470px] h-auto sm:h-[470px] flex flex-col justify-between"
-      >
-        
-        {/* BACKGROUND HORIZONTAL CURVED TIMER ARC AROUND VIRTUAL LAND */}
-        <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-start pt-12 sm:pt-4 overflow-hidden select-none">
-          {/* Subtle Ambient Radial Glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[480px] h-[240px] sm:h-[300px] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* DIORAMA CONTAINER (kept mounted with hidden class on stats tab to preserve WebGL context) */}
+      <div className={focusTab === 'diorama' ? 'space-y-3' : 'hidden'}>
+        <div
+          data-guide-target="focus-garden-diorama"
+          className="keep-dark-surface relative rounded-3xl bg-gradient-to-b from-[#04070e] via-[#0b101c] to-[#04070e] border border-[var(--border-color)] overflow-hidden shadow-xl min-h-[470px] h-auto sm:h-[470px] flex flex-col justify-between"
+        >
+          {/* BACKGROUND HORIZONTAL CURVED TIMER ARC AROUND VIRTUAL LAND */}
+          <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-start pt-12 sm:pt-4 overflow-hidden select-none">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[460px] h-[240px] sm:h-[280px] bg-slate-500/5 rounded-full blur-3xl pointer-events-none" />
 
-          {/* Background Digital Countdown & Status Display (Above/Behind virtual land) */}
-          <div className="relative z-0 flex flex-col items-center justify-center text-center mt-1 sm:mt-2 px-3">
-            <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-cyan-400 drop-shadow">
-              {isDistracted ? '⚠️ DISTRACTION PAUSED' : isRunning ? '⚡ FOCUS SPRINT' : 'READY TO GROW'}
-            </span>
-            <div className="text-3xl sm:text-5xl font-black font-mono tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] mt-0.5">
-              {formatTime(secondsRemaining)}
+            {/* Background Digital Countdown & Status Display */}
+            <div className="relative z-0 flex flex-col items-center justify-center text-center mt-1 sm:mt-2 px-3">
+              <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-slate-300">
+                {isDistracted ? 'Distraction Paused' : isRunning ? 'Focus Sprint Active' : 'Ready to Grow'}
+              </span>
+              <div className="text-3xl sm:text-5xl font-black font-mono tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] mt-0.5 tabular-nums">
+                {formatTime(secondsRemaining)}
+              </div>
+              <span className="text-[10px] text-slate-300 font-semibold mt-0.5">
+                {activeSpecies.name} · {activeStage.shortName}
+              </span>
             </div>
-            <span className="text-[10px] text-cyan-300 font-semibold mt-0.5 drop-shadow">
-              {activeSpecies.name} • {activeStage.shortName}
-            </span>
+
+            {/* Wide Horizontal SVG Arc */}
+            <div className="relative w-full max-w-2xl h-48 sm:h-64 mx-auto mt-0 sm:-mt-6 flex items-center justify-center">
+              <svg viewBox="0 0 600 280" className="w-full h-full overflow-visible">
+                <defs>
+                  <linearGradient id="bgSemicircleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="var(--accent-primary)" />
+                    <stop offset="100%" stopColor="#34d399" />
+                  </linearGradient>
+                  <linearGradient id="bgSemicircleTrack" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
+                    <stop offset="100%" stopColor="rgba(255,255,255,0.14)" />
+                  </linearGradient>
+                </defs>
+
+                <path
+                  d="M 90 230 A 210 210 0 0 1 510 230"
+                  fill="none"
+                  stroke="url(#bgSemicircleTrack)"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                />
+
+                <path
+                  d="M 90 230 A 210 210 0 0 1 510 230"
+                  fill="none"
+                  stroke="url(#bgSemicircleGrad)"
+                  strokeWidth="10"
+                  strokeDasharray={arcLength}
+                  strokeDashoffset={arcDashOffset}
+                  strokeLinecap="round"
+                  className="transition-all duration-1000 ease-linear"
+                />
+
+                {[0, 0.25, 0.5, 0.75, 1].map((pct, idx) => {
+                  const angle = Math.PI - pct * Math.PI;
+                  const tx1 = 300 + Math.cos(angle) * 196;
+                  const ty1 = 230 - Math.sin(angle) * 196;
+                  const tx2 = 300 + Math.cos(angle) * 224;
+                  const ty2 = 230 - Math.sin(angle) * 224;
+                  return (
+                    <line
+                      key={idx}
+                      x1={tx1}
+                      y1={ty1}
+                      x2={tx2}
+                      y2={ty2}
+                      stroke="rgba(255,255,255,0.28)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+              </svg>
+            </div>
           </div>
 
-          {/* Wide Horizontal SVG Arc Wrapping Behind Virtual Land */}
-          <div className="relative w-full max-w-2xl h-48 sm:h-64 mx-auto mt-0 sm:-mt-6 flex items-center justify-center">
-            <svg
-              viewBox="0 0 600 280"
-              className="w-full h-full overflow-visible filter drop-shadow-[0_0_15px_rgba(56,189,248,0.4)]"
-            >
-              <defs>
-                <linearGradient id="bgSemicircleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#06b6d4" />
-                  <stop offset="50%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#22c55e" />
-                </linearGradient>
-                <linearGradient id="bgSemicircleTrack" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0.14)" />
-                </linearGradient>
-              </defs>
+          {/* 3D WebGL Canvas Layer */}
+          <div
+            ref={mountRef}
+            className="absolute inset-0 z-10 w-full h-full cursor-grab active:cursor-grabbing"
+            title="Click and drag to orbit your 3D miniature virtual land and tree diorama"
+          />
 
-              {/* Background Arc Track */}
-              <path
-                d="M 90 230 A 210 210 0 0 1 510 230"
-                fill="none"
-                stroke="url(#bgSemicircleTrack)"
-                strokeWidth="10"
-                strokeLinecap="round"
-              />
+          {/* Crisp Botanical Fallback when WebGL is disabled or unavailable */}
+          {webglFailed && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none pt-14 pb-20 px-4 text-center">
+              <div className="w-24 h-24 rounded-full bg-white/5 border border-white/20 flex items-center justify-center text-4xl">
+                {activeStage.icon}
+              </div>
+              <span className="mt-2 text-[11px] font-bold text-slate-200">
+                {activeSpecies.icon} {activeStage.shortName} Mode
+              </span>
+              <span className="text-[10px] text-slate-400">2D Garden Fallback Active</span>
+            </div>
+          )}
 
-              {/* Glowing Progress Semicircle Arc */}
-              <path
-                d="M 90 230 A 210 210 0 0 1 510 230"
-                fill="none"
-                stroke="url(#bgSemicircleGrad)"
-                strokeWidth="10"
-                strokeDasharray={arcLength}
-                strokeDashoffset={arcDashOffset}
-                strokeLinecap="round"
-                className="transition-all duration-1000 ease-linear"
-              />
+          {/* FOREGROUND UI OVERLAYS */}
+          <div className="relative z-20 pointer-events-none p-3 sm:p-4 flex flex-col justify-between gap-40 sm:gap-0 flex-1 h-full">
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <span
+                className={`pointer-events-auto px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 border shadow-sm max-w-full ${
+                  isDistracted
+                    ? 'bg-rose-950/80 text-rose-300 border-rose-500 animate-pulse'
+                    : isRunning
+                    ? 'bg-black/75 text-emerald-300 border-emerald-500/40'
+                    : 'bg-black/60 text-slate-300 border-white/10'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isDistracted ? 'bg-rose-500' : isRunning ? 'bg-emerald-400 animate-ping' : 'bg-slate-400'
+                  }`}
+                />
+                <span className="truncate">
+                  {isDistracted
+                    ? 'Leaves Shedding'
+                    : isRunning
+                    ? '3D Orbiting Growth'
+                    : `${activeStage.shortName} Tree`}
+                </span>
+              </span>
 
-              {/* Glowing ticks */}
-              {[0, 0.25, 0.5, 0.75, 1].map((pct, idx) => {
-                const angle = Math.PI - pct * Math.PI;
-                const tx1 = 300 + Math.cos(angle) * 196;
-                const ty1 = 230 - Math.sin(angle) * 196;
-                const tx2 = 300 + Math.cos(angle) * 224;
-                const ty2 = 230 - Math.sin(angle) * 224;
-                return (
-                  <line
-                    key={idx}
-                    x1={tx1}
-                    y1={ty1}
-                    x2={tx2}
-                    y2={ty2}
-                    stroke="rgba(255,255,255,0.3)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
+              {/* Quick species dropdown on top right */}
+              <div className="pointer-events-auto flex items-center gap-1.5 max-w-full">
+                <div className="relative max-w-full">
+                  <select
+                    value={selectedSpeciesId}
+                    onChange={(e) => {
+                      setSelectedSpeciesId(e.target.value);
+                      localStorage.setItem('zenith_tree_species', e.target.value);
+                    }}
+                    className="appearance-none max-w-[165px] sm:max-w-none pl-2.5 pr-6 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-semibold text-slate-100 focus:outline-none cursor-pointer truncate"
+                  >
+                    {TREE_SPECIES.map((sp) => (
+                      <option key={sp.id} value={sp.id} className="bg-slate-900 text-white">
+                        {sp.icon} {sp.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-slate-300 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Floating Control Dock */}
+            <div className="pointer-events-auto p-2 sm:p-2.5 rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-2">
+              <div className="flex items-center justify-center flex-wrap gap-2 w-full sm:w-auto">
+                <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 bg-black/70 border border-white/20 focus-within:border-[var(--accent-primary)] rounded-xl px-2.5 sm:px-3 py-1.5 transition-colors">
+                  <span className="text-[10px] sm:text-[11px] text-slate-400 font-bold uppercase tracking-wider">Duration:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={inputMinutesText}
+                    disabled={isRunning}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    onBlur={handleInputBlur}
+                    className="w-12 sm:w-14 bg-transparent text-white font-mono font-black text-sm text-center focus:outline-none border-b border-white/30 tabular-nums"
+                    placeholder="25"
+                    title="Type focus minutes (1 to 180 mins)"
                   />
+                  <span className="text-xs text-slate-300 font-semibold">min</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-slate-200 font-mono font-bold tabular-nums">
+                    {formatDurationBadge(customMinutes)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center gap-1.5 w-full sm:w-auto">
+                {isRunning ? (
+                  <button
+                    type="button"
+                    onClick={handlePauseTimer}
+                    className="py-1.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 transition-colors cursor-pointer shadow-md"
+                  >
+                    <Pause className="w-3.5 h-3.5" />
+                    <span>Pause</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleStartTimer}
+                    className="py-1.5 px-4 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-black text-xs flex items-center gap-1 transition-opacity cursor-pointer shadow-md"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>{secondsRemaining === 0 ? 'Plant Next' : 'Start Focus'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleResetTimer}
+                  className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white cursor-pointer transition-colors"
+                  title="Reset timer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* STATS & TREE GUIDE SUB-TAB */}
+      {focusTab === 'stats' && (
+        <div className="space-y-4 animate-in fade-in">
+          {/* 3 Calm Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-sky-500/45">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--text-muted)] block">Focus Points</span>
+              <span className="text-xl font-black text-[var(--accent-primary)] tabular-nums mt-0.5 block">
+                {userFocusPoints.toLocaleString()}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-emerald-500/55">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--text-muted)] block">Trees Grown</span>
+              <span className="text-xl font-black text-[var(--text-primary)] tabular-nums mt-0.5 block">
+                {userTreesGrown} Grown
+              </span>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-amber-500/45">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--text-muted)] block">Total Focus Time</span>
+              <span className="text-xl font-black text-[var(--text-primary)] tabular-nums mt-0.5 block">
+                {userTotalMinutes} Mins
+              </span>
+            </div>
+          </div>
+
+          {/* Interactive Species Picker */}
+          <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
+                Tree Species ({TREE_SPECIES.length})
+              </h2>
+              <span className="text-[11px] text-[var(--text-muted)]">Click any species to preview in 3D</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {TREE_SPECIES.map((sp) => {
+                const isSelected = selectedSpeciesId === sp.id;
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSpeciesId(sp.id);
+                      localStorage.setItem('zenith_tree_species', sp.id);
+                      setFocusTab('diorama');
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)] text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg shrink-0">{sp.icon}</span>
+                      <span className="text-xs font-bold text-[var(--text-primary)] truncate">{sp.name}</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-1 line-clamp-2 leading-snug">
+                      {sp.description}
+                    </p>
+                  </button>
                 );
               })}
-            </svg>
-          </div>
-        </div>
-
-        {/* 3D WebGL Canvas Layer (Transparent, Virtual Land & Tree in 3D Center Foreground) */}
-        <div
-          ref={mountRef}
-          className="absolute inset-0 z-10 w-full h-full cursor-grab active:cursor-grabbing"
-          title="Click and drag to orbit your 3D miniature virtual land and tree diorama"
-        />
-
-        {/* Crisp Botanical Fallback when WebGL is disabled or unavailable on device */}
-        {webglFailed && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none pt-14 pb-20 px-4 text-center">
-            <div className="w-24 h-24 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-4xl shadow-[0_0_28px_rgba(16,185,129,0.25)]">
-              {activeStage.icon}
-            </div>
-            <span className="mt-2 text-[11px] font-bold text-emerald-300">
-              {activeSpecies.icon} {activeStage.shortName} Mode
-            </span>
-            <span className="text-[10px] text-slate-400">2D Garden Fallback Active</span>
-          </div>
-        )}
-
-        {/* FOREGROUND UI OVERLAYS */}
-        <div className="relative z-20 pointer-events-none p-3 sm:p-4 flex flex-col justify-between gap-40 sm:gap-0 flex-1 h-full">
-          {/* Top Status Bar: Live status & Quick dropdown selectors */}
-          <div className="flex items-center justify-between gap-1.5 flex-wrap">
-            <span
-              className={`pointer-events-auto px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 border shadow-sm max-w-full ${
-                isDistracted
-                  ? 'bg-rose-950/80 text-rose-300 border-rose-500 animate-pulse'
-                  : isRunning
-                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50'
-                  : 'bg-black/60 text-slate-300 border-white/10'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  isDistracted ? 'bg-rose-500' : isRunning ? 'bg-emerald-400 animate-ping' : 'bg-slate-400'
-                }`}
-              />
-              <span className="truncate">
-                {isDistracted
-                  ? 'Leaves Shedding 🍂'
-                  : isRunning
-                  ? '3D Orbiting Growth 🌱'
-                  : `${activeStage.shortName} Tree`}
-              </span>
-            </span>
-
-            {/* Quick species dropdown on top right */}
-            <div className="pointer-events-auto flex items-center gap-1.5 max-w-full">
-              <div className="relative max-w-full">
-                <select
-                  value={selectedSpeciesId}
-                  onChange={(e) => {
-                    setSelectedSpeciesId(e.target.value);
-                    localStorage.setItem('zenith_tree_species', e.target.value);
-                  }}
-                  className="appearance-none max-w-[165px] sm:max-w-none pl-2 pr-6 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-bold text-cyan-300 focus:outline-none cursor-pointer truncate"
-                >
-                  {TREE_SPECIES.map((sp) => (
-                    <option key={sp.id} value={sp.id} className="bg-slate-900 text-white">
-                      {sp.icon} {sp.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3 h-3 text-cyan-400 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
             </div>
           </div>
 
-          {/* Bottom Floating Control Dock */}
-          <div className="pointer-events-auto p-2 sm:p-2.5 rounded-2xl bg-black/80 backdrop-blur-md border border-white/10 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-2">
-            {/* Direct Typing Input Block (1 min to 3 hours = 180 min) */}
-            <div className="flex items-center justify-center flex-wrap gap-2 w-full sm:w-auto">
-              <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 bg-black/70 border border-white/20 hover:border-cyan-400/50 rounded-xl px-2.5 sm:px-3 py-1.5 focus-within:border-cyan-400 transition-colors shadow-inner">
-                <span className="text-[10px] sm:text-[11px] text-slate-400 font-bold uppercase tracking-wider">Duration:</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={180}
-                  value={inputMinutesText}
-                  disabled={isRunning}
-                  onChange={(e) => handleInputChange(e.target.value)}
-                  onBlur={handleInputBlur}
-                  className="w-12 sm:w-14 bg-transparent text-cyan-300 font-mono font-black text-sm text-center focus:outline-none border-b border-cyan-500/40"
-                  placeholder="25"
-                  title="Type focus minutes (1 to 180 mins) - automatically updates"
-                />
-                <span className="text-xs text-slate-300 font-semibold">min</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/30 text-cyan-300 font-mono font-bold">
-                  {formatDurationBadge(customMinutes)}
-                </span>
-              </div>
+          {/* 8 Growth Stages Preview */}
+          <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
+                Botanical Growth Stages ({GROWTH_STAGES.length})
+              </h2>
+              <span className="text-[11px] text-[var(--text-muted)]">Click a stage to inspect in 3D</span>
             </div>
-
-            {/* Quick Controls: Play/Pause & Reset */}
-            <div className="flex items-center justify-center gap-1.5 w-full sm:w-auto">
-              {/* Play / Pause button */}
-              {isRunning ? (
-                <button
-                  type="button"
-                  onClick={handlePauseTimer}
-                  className="py-1.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 transition-colors cursor-pointer shadow-md"
-                >
-                  <Pause className="w-3.5 h-3.5" />
-                  <span>Pause</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleStartTimer}
-                  className="py-1.5 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:opacity-95 text-slate-950 font-black text-xs flex items-center gap-1 transition-colors cursor-pointer shadow-lg"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>{secondsRemaining === 0 ? 'Plant Next' : 'Start Focus'}</span>
-                </button>
-              )}
-
-              {/* Reset button */}
-              <button
-                type="button"
-                onClick={handleResetTimer}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white cursor-pointer transition-colors"
-                title="Reset timer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {GROWTH_STAGES.map((st) => {
+                const isCurrent = currentStageNumber === st.stage;
+                return (
+                  <button
+                    key={st.stage}
+                    type="button"
+                    onClick={() => {
+                      setPreviewStageOverride(st.stage);
+                      setFocusTab('diorama');
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-elevated)] border-[var(--border-color)] hover:border-[var(--accent-primary)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-bold text-[var(--text-primary)]">
+                        {st.icon} Stage {st.stage}: {st.shortName}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-1 line-clamp-2 leading-snug">
+                      {st.description}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
-      </div>
-
-      {/* COMPACT BOTTOM STATS STRIP: Minimal Space */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center text-xs">
-        <div className="p-2 sm:p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] min-w-0">
-          <span className="text-[9px] sm:text-[10px] uppercase font-bold text-[var(--text-muted)] block truncate">Focus Points</span>
-          <span className="text-sm sm:text-base font-black text-amber-400 break-words">{userFocusPoints.toLocaleString()}</span>
-        </div>
-        <div className="p-2 sm:p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] min-w-0">
-          <span className="text-[9px] sm:text-[10px] uppercase font-bold text-[var(--text-muted)] block truncate">Trees Grown</span>
-          <span className="text-sm sm:text-base font-black text-emerald-400 break-words">{userTreesGrown} Grown</span>
-        </div>
-        <div className="p-2 sm:p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] min-w-0">
-          <span className="text-[9px] sm:text-[10px] uppercase font-bold text-[var(--text-muted)] block truncate">Focus Time</span>
-          <span className="text-sm sm:text-base font-black text-cyan-400 break-words">{userTotalMinutes} Mins</span>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

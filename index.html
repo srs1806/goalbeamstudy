@@ -319,17 +319,68 @@
   </head>
   <body style="margin:0;background:#0b0f17;color:#f1f5f9">
     <div id="root">
-      <div id="goalbeam-boot-splash" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b0f17;color:#f1f5f9">
+      <div id="goalbeam-boot-splash" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:'Plus Jakarta Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b0f17;color:#f8fafc">
         <style>
-          @keyframes gb-boot-pulse { 0%,100% { opacity: .55; transform: scale(.97); } 50% { opacity: 1; transform: scale(1.02); } }
-          #gb-boot-geo { width: 96px; height: 96px; animation: gb-boot-pulse 1.8s ease-in-out infinite; }
+          @keyframes gb-boot-sweep {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(220%); }
+          }
+          #gb-boot-card {
+            width: 100%;
+            max-width: 520px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+          }
+          #gb-boot-bar-track {
+            width: 180px;
+            height: 2px;
+            margin-top: 18px;
+            border-radius: 9999px;
+            background: rgba(148, 163, 184, 0.2);
+            overflow: hidden;
+            position: relative;
+          }
+          #gb-boot-bar-fill {
+            width: 45%;
+            height: 100%;
+            border-radius: 9999px;
+            background: #38bdf8;
+            animation: gb-boot-sweep 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+          }
         </style>
-        <svg id="gb-boot-geo" viewBox="0 0 256 256" fill="none" aria-hidden="true">
-          <circle cx="128" cy="128" r="118" stroke="#38bdf8" stroke-opacity=".38" stroke-width="2" stroke-dasharray="10 8" />
-          <circle cx="128" cy="128" r="96" stroke="#94a3b8" stroke-opacity=".28" stroke-width="1.2" />
-          <path d="M52 84 L104 108 L106 172 L122 198 M54 50 C86 52 114 66 128 88 C154 58 188 46 214 48 C216 106 208 156 178 184 C158 202 140 208 126 220" stroke="#7dd3fc" stroke-opacity=".8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <p id="goalbeam-boot-status" style="display:none;margin:14px 0 0;font-size:13px;color:#94a3b8;max-width:340px;line-height:1.5"></p>
+        <div id="gb-boot-card">
+          <span style="font-size:12px;font-weight:600;letter-spacing:0.22em;color:#94a3b8">GOALBEAM</span>
+          <div aria-hidden="true" style="width:40px;height:1px;background:rgba(148,163,184,0.28);margin:18px 0 20px"></div>
+          <blockquote id="gb-boot-thought" style="margin:0;font-size:clamp(1.15rem,2.6vw,1.5rem);font-weight:500;line-height:1.55;color:#f1f5f9;text-wrap:balance">
+            “Consistency in quiet hours turns big goals into calm exam mornings.”
+          </blockquote>
+          <div aria-hidden="true" style="width:40px;height:1px;background:rgba(148,163,184,0.28);margin:22px 0 18px"></div>
+          <p style="margin:0;font-size:15px;font-weight:700;color:#ffffff;letter-spacing:0.01em">
+            The website is starting, please wait.
+          </p>
+          <div id="gb-boot-bar-track" aria-hidden="true">
+            <div id="gb-boot-bar-fill"></div>
+          </div>
+        </div>
+        <script>
+          (function() {
+            var thoughts = [
+              'Consistency in quiet hours turns big goals into calm exam mornings.',
+              'Focus on mastering one concept deeply today — small steps build unstoppable momentum.',
+              'Success in boards is built through steady daily effort, never all at once.',
+              'Read to understand, practice to retain, and trust the work you put in every day.',
+              'Every chapter you finish today makes tomorrow feel lighter and clearer.'
+            ];
+            try {
+              var picked = thoughts[Math.floor(Math.random() * thoughts.length)];
+              window.__goalbeamBootThought = picked;
+              var el = document.getElementById('gb-boot-thought');
+              if (el) el.textContent = '“' + picked + '”';
+            } catch (_) {}
+          })();
+        </script>
+        <p id="goalbeam-boot-status" style="display:none;margin:18px 0 0;font-size:13px;color:#94a3b8;max-width:340px;line-height:1.5"></p>
         <div id="goalbeam-boot-actions" style="display:none;margin-top:16px;gap:10px;flex-wrap:wrap;justify-content:center">
           <button id="goalbeam-boot-retry-btn" type="button" onclick="window.location.reload()" style="padding:10px 18px;border:0;border-radius:10px;background:#38bdf8;color:#0b0f17;font-weight:700;font-size:13px;cursor:pointer">Retry Load</button>
           <button id="goalbeam-boot-reset-btn" type="button" onclick="window.__goalbeamHardRecover && window.__goalbeamHardRecover()" style="padding:10px 16px;border:1px solid rgba(148,163,184,0.35);border-radius:10px;background:transparent;color:#cbd5e1;font-weight:600;font-size:13px;cursor:pointer">Clear Cache &amp; Reload</button>

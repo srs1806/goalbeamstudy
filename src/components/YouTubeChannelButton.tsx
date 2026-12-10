@@ -181,7 +181,7 @@ export const YouTubeChannelButton: React.FC<YouTubeChannelButtonProps> = ({
         <button
           type="button"
           onClick={handleTriggerClick}
-          className={`group w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[color-mix(in_srgb,var(--accent-primary)_45%,var(--border-color))] text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 ${className}`}
+          className={`group w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-rose-500/45 hover:border-rose-400/75 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 ${className}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <IconFrame icon={Youtube} size="sm" tone="rose" />

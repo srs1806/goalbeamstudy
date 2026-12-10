@@ -19,9 +19,27 @@ interface LaunchPortalTransitionProps {
   autoDurationMs?: number;
 }
 
-type EntranceStage = 'video' | 'transforming' | 'gliding';
+type EntranceStage = 'thought' | 'video' | 'transforming' | 'gliding';
 
 const ENTRANCE_SQUARE_VIDEO_URL = getAppAssetUrl('assets/goalbeam-entrance-square.mp4?v=2');
+
+const BOOT_THOUGHTS = [
+  'Consistency in quiet hours turns big goals into calm exam mornings.',
+  'Focus on mastering one concept deeply today — small steps build unstoppable momentum.',
+  'Success in boards is built through steady daily effort, never all at once.',
+  'Read to understand, practice to retain, and trust the work you put in every day.',
+  'Every chapter you finish today makes tomorrow feel lighter and clearer.',
+];
+
+function getInitialBootThought(): string {
+  if (typeof window !== 'undefined') {
+    const bootThought = (window as unknown as { __goalbeamBootThought?: string }).__goalbeamBootThought;
+    if (typeof bootThought === 'string' && bootThought.trim().length > 0) {
+      return bootThought.trim();
+    }
+  }
+  return BOOT_THOUGHTS[0];
+}
 
 export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   mode,
@@ -32,7 +50,11 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   onComplete,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [stage, setStage] = useState<EntranceStage>('video');
+  const [stage, setStage] = useState<EntranceStage>(() =>
+    mode === 'welcome-launch' ? 'thought' : 'video'
+  );
+  const [bootThought] = useState<string>(getInitialBootThought);
+  const [thoughtFadingOut, setThoughtFadingOut] = useState<boolean>(false);
   const [activeBeat, setActiveBeat] = useState<number>(1);
   const [isPainted, setIsPainted] = useState<boolean>(false);
   const [videoReady, setVideoReady] = useState<boolean>(false);
@@ -79,8 +101,36 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     };
   }, []);
 
+  const hasEnteredVideoStage = stage !== 'thought';
+
   useEffect(() => {
-    if (!isPainted) return;
+    if (stage !== 'thought') return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+    if (prefersReduced) {
+      onCompleteRef.current('hero');
+      return;
+    }
+
+    const fadeTimer = window.setTimeout(() => {
+      setThoughtFadingOut(true);
+    }, 1750);
+
+    const enterTimer = window.setTimeout(() => {
+      setStage('video');
+    }, 2100);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(enterTimer);
+    };
+  }, [stage]);
+
+  useEffect(() => {
+    if (!isPainted || !hasEnteredVideoStage) return;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -315,7 +365,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       window.clearTimeout(stallCheckTimerId);
       window.clearTimeout(maxCeilingTimer);
     };
-  }, [isPainted, mode, targetPercentage, videoFailed]);
+  }, [isPainted, hasEnteredVideoStage, mode, targetPercentage, videoFailed]);
 
   const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -331,6 +381,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     markLogoReady();
   };
 
+  const isThoughtStage = stage === 'thought';
   const isTransforming = stage === 'transforming';
   const isGliding = stage === 'gliding';
   const showSettledLogo = isTransforming || isGliding || videoFailed;
@@ -355,41 +406,82 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         aria-hidden="true"
         className="absolute inset-0"
         style={{
-          backgroundColor: 'var(--bg-main)',
+          backgroundColor: isThoughtStage ? '#0b0f17' : 'var(--bg-main)',
           opacity: isGliding ? 0 : 1,
-          transition: 'opacity 660ms cubic-bezier(0.16, 1, 0.3, 1)',
+          transition: 'opacity 660ms cubic-bezier(0.16, 1, 0.3, 1), background-color 420ms ease-out',
         }}
       >
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle 54vmax at 50% 42%, var(--accent-glow) 0%, transparent 64%)',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle 36vmax at 62% 54%, rgba(251, 191, 36, 0.08) 0%, transparent 62%)',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: 'radial-gradient(var(--text-primary) 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-            opacity: 0.07,
-            WebkitMaskImage:
-              'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
-            maskImage:
-              'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
-          }}
-        />
+        {!isThoughtStage && (
+          <>
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(circle 54vmax at 50% 42%, var(--accent-glow) 0%, transparent 64%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(circle 36vmax at 62% 54%, rgba(251, 191, 36, 0.08) 0%, transparent 62%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundImage: 'radial-gradient(var(--text-primary) 1px, transparent 1px)',
+                backgroundSize: '28px 28px',
+                opacity: 0.07,
+                WebkitMaskImage:
+                  'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
+                maskImage:
+                  'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
+              }}
+            />
+          </>
+        )}
       </div>
 
-      {/* Centered 1:1 Square Animated Logo Stage */}
-      <div className="relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible">
+      {/* Pre-Entrance Study Thought & Starting Screen */}
+      {isThoughtStage && (
+        <div
+          className="relative z-20 w-full max-w-[520px] flex flex-col items-center justify-center text-center px-2"
+          style={{
+            opacity: thoughtFadingOut ? 0 : 1,
+            transform: thoughtFadingOut ? 'translate3d(0, -6px, 0)' : 'translate3d(0, 0, 0)',
+            transition: 'opacity 340ms ease-out, transform 340ms ease-out',
+          }}
+        >
+          <span className="text-xs font-semibold tracking-[0.22em] text-slate-400">
+            GOALBEAM
+          </span>
+          <div aria-hidden="true" className="w-10 h-px bg-slate-400/30 my-4" />
+          <blockquote className="text-lg sm:text-2xl font-medium leading-relaxed text-slate-100 [text-wrap:balance]">
+            “{bootThought}”
+          </blockquote>
+          <div aria-hidden="true" className="w-10 h-px bg-slate-400/30 my-5" />
+          <p className="text-sm sm:text-base font-bold text-white tracking-wide">
+            The website is starting, please wait.
+          </p>
+          <div
+            aria-hidden="true"
+            className="w-44 h-0.5 mt-4 rounded-full bg-slate-400/20 overflow-hidden relative"
+          >
+            <div
+              className="h-full w-2/5 rounded-full bg-sky-400 portal-bar-shimmer"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Centered 1:1 Square Animated Logo Stage (preloads cleanly in background during Thought stage) */}
+      <div
+        aria-hidden={isThoughtStage}
+        className={`relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible transition-opacity duration-300 ${
+          isThoughtStage ? 'opacity-0 pointer-events-none absolute inset-0 m-auto' : 'opacity-100'
+        }`}
+      >
         <div
           ref={emblemRef}
           className="relative flex items-center justify-center overflow-visible"
@@ -454,7 +546,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 ref={videoRef}
                 src={ENTRANCE_SQUARE_VIDEO_URL}
                 playsInline
-                autoPlay
+                autoPlay={!isThoughtStage}
                 muted
                 preload="auto"
                 onCanPlay={() => setVideoReady(true)}

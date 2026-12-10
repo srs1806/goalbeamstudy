@@ -292,154 +292,158 @@ html.theme-gold .sub-accent-pill {
   color: color-mix(in srgb, var(--sub-hex, #fde68a) 44%, #ffffff 56%);
 }
 
-/* Theme-Adaptive Dashboard Colored Blocks (Pearl, Dusk, Amber, Jade, Prism) */
+/* Calm Theme-Adaptive Dashboard Action Blocks (Pearl, Dusk, Amber, Jade, Prism) */
 .dash-live-banner {
-  background: linear-gradient(to right, rgba(6, 78, 59, 0.42), rgba(8, 51, 68, 0.42), rgba(30, 27, 75, 0.42));
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, var(--status-green) 48%, var(--border-color));
 }
 html.theme-light .dash-live-banner {
-  background: linear-gradient(to right, #ecfdf5, #f0f9ff, #eef2ff);
-  border-color: rgba(5, 150, 105, 0.38);
+  background: var(--bg-elevated);
+  border-color: var(--status-green-border);
 }
 
 .dash-btn-resources {
-  background: linear-gradient(to right, rgba(59, 130, 246, 0.25), rgba(99, 102, 241, 0.2), rgba(6, 182, 212, 0.2));
-  border-color: rgba(59, 130, 246, 0.52);
-  color: #dbeafe;
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, #38bdf8 48%, var(--border-color));
+  color: var(--text-primary);
 }
 .dash-btn-resources:hover {
-  background: linear-gradient(to right, rgba(59, 130, 246, 0.35), rgba(99, 102, 241, 0.28), rgba(6, 182, 212, 0.3));
+  border-color: var(--accent-primary);
+  background: var(--bg-card);
 }
 html.theme-light .dash-btn-resources {
-  background: linear-gradient(to right, #dbeafe, #e0e7ff, #cffafe);
-  border-color: #2563eb;
-  color: #1e3a8a;
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, #0284c7 45%, var(--border-color));
+  color: var(--text-primary);
 }
 html.theme-light .dash-btn-resources:hover {
-  background: linear-gradient(to right, #bfdbfe, #c7d2fe, #a5f3fc);
+  border-color: var(--accent-primary);
+  background: var(--bg-card);
 }
 
 .dash-streak-pill {
   background: var(--bg-elevated);
-  border-color: rgba(245, 158, 11, 0.4);
+  border-color: var(--border-color);
   color: var(--text-secondary);
 }
 .dash-streak-pill.is-active {
-  background: linear-gradient(to right, rgba(245, 158, 11, 0.26), rgba(249, 115, 22, 0.22), rgba(239, 68, 68, 0.2));
-  border-color: rgba(245, 158, 11, 0.58);
-  color: #fef3c7;
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, var(--status-amber) 48%, var(--border-color));
+  color: var(--text-primary);
 }
 .dash-streak-pill.is-active .dash-streak-count {
-  color: #fde047;
+  color: var(--status-amber);
 }
 .dash-streak-pill.is-active .dash-streak-label {
-  color: #fef3c7;
+  color: var(--text-secondary);
 }
 html.theme-light .dash-streak-pill {
-  background: #fffbeb;
-  border-color: #d97706;
-  color: #78350f;
+  background: var(--bg-elevated);
+  border-color: var(--border-color);
+  color: var(--text-secondary);
 }
 html.theme-light .dash-streak-pill .dash-streak-count {
-  color: #92400e;
+  color: var(--text-primary);
 }
 html.theme-light .dash-streak-pill .dash-streak-label {
-  color: #78350f;
+  color: var(--text-secondary);
 }
 html.theme-light .dash-streak-pill.is-active {
-  background: linear-gradient(to right, #fef3c7, #ffedd5, #fee2e2);
-  border-color: #b45309;
-  color: #78350f;
+  background: var(--bg-elevated);
+  border-color: var(--status-amber-border);
+  color: var(--text-primary);
 }
 html.theme-light .dash-streak-pill.is-active .dash-streak-count {
-  color: #9a3412;
+  color: var(--status-amber);
 }
 html.theme-light .dash-streak-pill.is-active .dash-streak-label {
-  color: #7c2d12;
+  color: var(--text-secondary);
 }
 html.theme-gold .dash-streak-pill.is-active {
-  background: linear-gradient(to right, #2e2008, #3d2409, #361909);
-  border-color: #fde047;
+  background: var(--bg-elevated);
+  border-color: var(--accent-primary);
 }
 html.theme-gold .dash-streak-pill.is-active .dash-streak-count {
-  color: #ffffff;
+  color: var(--accent-primary);
 }
 html.theme-gold .dash-streak-pill.is-active .dash-streak-label {
-  color: #fef08a;
+  color: var(--text-secondary);
 }
 
 .dash-btn-mastery {
-  background: linear-gradient(to right, rgba(16, 185, 129, 0.24), rgba(20, 184, 166, 0.22), rgba(6, 182, 212, 0.22));
-  border-color: rgba(16, 185, 129, 0.56);
-  color: #d1fae5;
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-color));
+  color: var(--text-primary);
 }
 .dash-btn-mastery:hover {
-  background: linear-gradient(to right, rgba(16, 185, 129, 0.34), rgba(20, 184, 166, 0.3), rgba(6, 182, 212, 0.32));
+  border-color: var(--accent-primary);
+  background: var(--bg-card);
 }
 .dash-btn-mastery .dash-mastery-meta {
-  background: rgba(6, 78, 59, 0.55);
-  border-color: rgba(52, 211, 153, 0.4);
-  color: #6ee7b7;
+  background: var(--badge-bg);
+  border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  color: var(--accent-primary);
 }
 html.theme-light .dash-btn-mastery {
-  background: linear-gradient(to right, #d1fae5, #ccfbf1, #cffafe);
-  border-color: #059669;
-  color: #064e3b;
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-color));
+  color: var(--text-primary);
 }
 html.theme-light .dash-btn-mastery:hover {
-  background: linear-gradient(to right, #a7f3d0, #99f6e4, #a5f3fc);
+  border-color: var(--accent-primary);
+  background: var(--bg-card);
 }
 html.theme-light .dash-btn-mastery .dash-mastery-meta {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: #059669;
-  color: #065f46;
+  background: var(--badge-bg);
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  color: var(--accent-primary);
 }
 html.theme-gold .dash-btn-mastery {
-  background: linear-gradient(to right, #062c22, #0d3b32, #093542);
-  border-color: #34d399;
-  color: #ecfdf5;
+  background: var(--bg-elevated);
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
 }
 
 .dash-spotlight-guide {
-  background: linear-gradient(135deg, #020617 0%, rgba(8, 51, 68, 0.92) 52%, #172554 100%);
-  border-color: rgba(34, 211, 238, 0.7);
-  color: #ffffff;
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-primary);
 }
 .dash-spotlight-guide .spotlight-badge {
-  background: rgba(34, 211, 238, 0.2);
-  border-color: rgba(34, 211, 238, 0.4);
-  color: #67e8f9;
+  background: var(--badge-bg);
+  border-color: color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  color: var(--accent-primary);
 }
 html.theme-light .dash-spotlight-guide {
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 52%, #dbeafe 100%);
-  border-color: #0284c7;
-  color: #0f172a;
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-primary);
 }
 html.theme-light .dash-spotlight-guide .spotlight-badge {
-  background: rgba(2, 132, 199, 0.14);
-  border-color: rgba(2, 132, 199, 0.42);
-  color: #0369a1;
+  background: var(--badge-bg);
+  border-color: color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  color: var(--accent-primary);
 }
 
 .dash-spotlight-ai {
-  background: linear-gradient(135deg, #020617 0%, rgba(30, 27, 75, 0.92) 52%, rgba(2, 44, 34, 0.88) 100%);
-  border-color: rgba(52, 211, 153, 0.7);
-  color: #ffffff;
+  background: var(--bg-card);
+  border-color: color-mix(in srgb, #8b5cf6 52%, var(--border-color));
+  color: var(--text-primary);
 }
 .dash-spotlight-ai .spotlight-badge {
-  background: rgba(52, 211, 153, 0.2);
-  border-color: rgba(52, 211, 153, 0.4);
-  color: #6ee7b7;
+  background: var(--badge-bg);
+  border-color: color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  color: var(--accent-primary);
 }
 html.theme-light .dash-spotlight-ai {
-  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 52%, #eef2ff 100%);
-  border-color: #059669;
-  color: #0f172a;
+  background: var(--bg-card);
+  border-color: color-mix(in srgb, #7c3aed 45%, var(--border-color));
+  color: var(--text-primary);
 }
 html.theme-light .dash-spotlight-ai .spotlight-badge {
-  background: rgba(5, 150, 105, 0.14);
-  border-color: rgba(5, 150, 105, 0.42);
-  color: #047857;
+  background: var(--badge-bg);
+  border-color: color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  color: var(--accent-primary);
 }
 
 /* Dedicated signature typography & color for Website Name ("GOALBEAM" / "Goalbeam") */
@@ -1320,35 +1324,15 @@ html.theme-light .nav-3d-button-inactive {
   animation: none;
 }
 
-/* Stationary 3D Depth Buttons (Guide, CBSE Resources, Day Streak, Flex Card, Theme) */
-.btn-3d-cyan-move {
-  box-shadow: 0 3px 0 #0e7490, 0 4px 12px rgba(6, 182, 212, 0.26);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
-}
-
-.btn-3d-blue-move {
-  box-shadow: 0 3px 0 #1d4ed8, 0 4px 12px rgba(59, 130, 246, 0.28);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
-}
-
-.btn-3d-amber-move {
-  box-shadow: 0 3px 0 #b45309, 0 4px 12px rgba(245, 158, 11, 0.28);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.btn-3d-emerald-move {
-  box-shadow: 0 3px 0 #047857, 0 4px 12px rgba(16, 185, 129, 0.28);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.btn-3d-viral-flex {
-  box-shadow: 0 4px 0 #be123c, 0 6px 18px rgba(244, 63, 94, 0.45);
-  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
-}
-
+/* Calm Tactile Depth Buttons (Guide, CBSE Resources, Day Streak, Flex Card, Theme) */
+.btn-3d-cyan-move,
+.btn-3d-blue-move,
+.btn-3d-amber-move,
+.btn-3d-emerald-move,
+.btn-3d-viral-flex,
 .btn-3d-theme-move {
-  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.85), 0 4px 10px rgba(56, 189, 248, 0.18);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.18);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 .resource-book-icon-move {
@@ -2279,21 +2263,19 @@ html.theme-transitioning.theme-vt-cyberpunk::view-transition-new(mode-portal-ray
   left: 50%;
   bottom: 0;
   width: min(92vw, 720px);
-  height: 2px;
+  height: 1px;
   transform: translateX(-50%) scaleX(0.9);
   border-radius: 9999px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(6, 182, 212, 0.35) 20%,
-    rgba(34, 211, 238, 0.85) 50%,
-    rgba(245, 158, 11, 0.35) 80%,
+    color-mix(in srgb, var(--accent-primary) 28%, transparent) 25%,
+    color-mix(in srgb, var(--accent-primary) 65%, transparent) 50%,
+    color-mix(in srgb, var(--accent-primary) 28%, transparent) 75%,
     transparent 100%
   );
-  box-shadow:
-    0 0 12px rgba(6, 182, 212, 0.32),
-    0 -3px 16px rgba(6, 182, 212, 0.14);
-  opacity: 0.45;
+  box-shadow: none;
+  opacity: 0.35;
   transition:
     transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.28s ease,

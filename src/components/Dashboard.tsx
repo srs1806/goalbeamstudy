@@ -16,10 +16,9 @@ import {
   BookOpen,
   Award,
   Lock,
-  ChevronDown,
-  ChevronUp,
   Film,
   Cloud,
+  Wrench,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import confetti from 'canvas-confetti';
@@ -29,9 +28,9 @@ import { YouTubeChannelButton } from './YouTubeChannelButton';
 import { getT } from '../utils/translations';
 import { PRIORITY_ZONE_META } from '../data/priorityZones';
 import { ExpandableText } from './ui/ResponsiveTextControls';
+import { SubTabs } from './ui/SubTabs';
 
 const LEGACY_EXTRAS_STORAGE_KEY = 'goalbeam_dash_extras_open';
-const EXTRAS_IDLE_AUTO_HIDE_MS = 60_000;
 
 interface DashboardProps {
   profile: Profile;
@@ -84,12 +83,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   }, []);
 
   const [showCertificateModal, setShowCertificateModal] = useState<boolean>(false);
-  const [showExtrasShelf, setShowExtrasShelf] = useState<boolean>(false);
+  const [activeDashTab, setActiveDashTab] = useState<'targets' | 'tools'>(
+    forceExpandExtras ? 'tools' : 'targets'
+  );
   const prevForceExpandExtrasRef = useRef<boolean>(forceExpandExtras);
-  const extrasIdleTimerRef = useRef<number | null>(null);
-  const lastExtrasActivityResetRef = useRef<number>(0);
 
-  // Ensure any previously saved open flag is cleared so page refresh always starts hidden
+  // Ensure any previously saved open flag is cleared cleanly
   useEffect(() => {
     try {
       localStorage.removeItem(LEGACY_EXTRAS_STORAGE_KEY);
@@ -98,61 +97,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   }, []);
 
-  const clearExtrasIdleTimer = useCallback(() => {
-    if (extrasIdleTimerRef.current !== null) {
-      window.clearTimeout(extrasIdleTimerRef.current);
-      extrasIdleTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleExtrasIdleTimer = useCallback(() => {
-    clearExtrasIdleTimer();
-    if (!showExtrasShelf || forceExpandExtras || showCertificateModal) return;
-    extrasIdleTimerRef.current = window.setTimeout(() => {
-      extrasIdleTimerRef.current = null;
-      setShowExtrasShelf(false);
-    }, EXTRAS_IDLE_AUTO_HIDE_MS);
-  }, [clearExtrasIdleTimer, showExtrasShelf, forceExpandExtras, showCertificateModal]);
-
-  const handleExtrasActivity = useCallback(
-    (throttled = false) => {
-      if (!showExtrasShelf) return;
-      const now = Date.now();
-      if (throttled && now - lastExtrasActivityResetRef.current < 2000) return;
-      lastExtrasActivityResetRef.current = now;
-      scheduleExtrasIdleTimer();
-    },
-    [showExtrasShelf, scheduleExtrasIdleTimer]
-  );
-
-  // Start / clear 1-minute inactivity auto-hide timer whenever shelf open state changes
-  useEffect(() => {
-    if (showExtrasShelf && !forceExpandExtras && !showCertificateModal) {
-      lastExtrasActivityResetRef.current = Date.now();
-      scheduleExtrasIdleTimer();
-    } else {
-      clearExtrasIdleTimer();
-    }
-    return clearExtrasIdleTimer;
-  }, [
-    showExtrasShelf,
-    forceExpandExtras,
-    showCertificateModal,
-    scheduleExtrasIdleTimer,
-    clearExtrasIdleTimer,
-  ]);
-
-  const toggleExtrasShelf = () => {
-    setShowExtrasShelf((prev) => !prev);
-  };
-
   useEffect(() => {
     const wasForced = prevForceExpandExtrasRef.current;
     prevForceExpandExtrasRef.current = forceExpandExtras;
     if (forceExpandExtras) {
-      setShowExtrasShelf(true);
+      setActiveDashTab('tools');
     } else if (wasForced) {
-      setShowExtrasShelf(false);
+      setActiveDashTab('targets');
     }
   }, [forceExpandExtras]);
 
@@ -193,31 +144,31 @@ export const Dashboard: React.FC<DashboardProps> = ({
     dailyTotalStageGoal,
   } = getOverallStats(profile);
 
-  // Dynamic visual modes and color gradient for the circular completion button
+  // Calm theme-aligned velocity indicator for the circular completion ring
   const velocityMode = useMemo(() => {
     if (overallPercent >= 75) {
       return {
         name: 'Elite Velocity',
         gradientId: 'dash-grad-emerald',
-        stroke1: '#10b981',
-        stroke2: '#06b6d4',
-        glowClass: 'shadow-[0_0_24px_rgba(16,185,129,0.35)]',
+        stroke1: 'var(--status-green)',
+        stroke2: 'var(--accent-primary)',
+        glowClass: '',
       };
     } else if (overallPercent >= 35) {
       return {
         name: 'Momentum Velocity',
         gradientId: 'dash-grad-amber',
-        stroke1: '#f59e0b',
-        stroke2: '#ea580c',
-        glowClass: 'shadow-[0_0_24px_rgba(245,158,11,0.35)]',
+        stroke1: 'var(--accent-primary)',
+        stroke2: 'var(--accent-primary)',
+        glowClass: '',
       };
     } else {
       return {
         name: 'Starter Velocity',
         gradientId: 'dash-grad-cyan',
-        stroke1: '#06b6d4',
-        stroke2: '#3b82f6',
-        glowClass: 'shadow-[0_0_24px_rgba(6,182,212,0.35)]',
+        stroke1: 'var(--accent-primary)',
+        stroke2: 'var(--accent-primary)',
+        glowClass: '',
       };
     }
   }, [overallPercent]);
@@ -257,31 +208,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
     streakCount > 0 && profile.streak?.lastActiveDate === getLocalStudyDateKey();
 
   return (
-    <div className="space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
-      {/* Dedicated Single-Row Website Guide Bar */}
+    <div className="space-y-4 sm:space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
+      {/* Compact Website Guide Bar */}
       {onOpenGuide && (
         <div
           data-scroll-skip="true"
-          className="entrance-reveal-node entrance-delay-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/70 px-3.5 sm:px-5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
+          className="entrance-reveal-node entrance-delay-3 rounded-2xl bg-[var(--bg-card)] border border-sky-500/45 hover:border-sky-400/75 px-3.5 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
               <Film className="w-4 h-4" />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs sm:text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
                 Interactive Website Guide
-              </div>
-              <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                AI Voice-First Guided Tour in Hindi, English &amp; Hinglish with Live Spotlight
-              </p>
+              </span>
+              <InfoTooltip
+                text="AI Voice-First Guided Tour in Hindi, English & Hinglish with Live Spotlight across every study workspace."
+                label="Website Guide details"
+              />
             </div>
           </div>
 
           <button
             type="button"
             onClick={onOpenGuide}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-all"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-opacity"
           >
             <Film className="w-3.5 h-3.5 shrink-0" />
             <span>Website Guide</span>
@@ -290,16 +242,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions (Resources & Day Streak) */}
+      {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions */}
       <div
         data-guide-target="hero-welcome"
         data-scroll-skip="true"
-        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--bg-card)] via-[var(--bg-elevated)] to-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-xl"
+        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-sm"
       >
-        <div className="hero-ambient-glow absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
           <div className="flex items-center gap-3 sm:gap-5 min-w-0 w-full sm:w-auto">
-            {/* Circular Completion Button with Animated Velocity Arc around Logo */}
+            {/* Circular Completion Button with Clean Velocity Arc around Logo */}
             <button
               type="button"
               onClick={isGuestLocked ? () => onNavigate('onboarding') : handleFlexProgress}
@@ -326,7 +277,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   r="52"
                   fill="transparent"
                   stroke="var(--text-muted)"
-                  strokeOpacity="0.16"
+                  strokeOpacity="0.18"
                   strokeWidth="5"
                 />
                 <circle
@@ -360,12 +311,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 {isGuestLocked ? (
                   <div className="space-y-1.5">
                     <p className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap leading-snug">
-                      <span className="shrink-0 select-none">👋</span>
                       <span className="shrink-0">Welcome back,</span>
                       <button
                         type="button"
                         onClick={() => onNavigate('onboarding')}
-                        className="text-left text-[var(--status-amber)] hover:text-[var(--accent-primary)] underline font-black cursor-pointer transition-colors"
+                        className="text-left text-[var(--accent-primary)] hover:underline font-black cursor-pointer transition-colors"
                         title="Click on me to unlock for free"
                       >
                         Click on me to unlock for free
@@ -376,9 +326,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <button
                           type="button"
                           onClick={onOpenSignIn}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
                         >
-                          <Cloud className="w-3.5 h-3.5 shrink-0" />
+                          <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                           <span>Already synced? Sign In with Google</span>
                         </button>
                       </div>
@@ -386,8 +336,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
-                      <span className="text-lg sm:text-2xl select-none">👋</span>
+                    <p className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap">
                       <span>Welcome back, </span>
                       <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
                     </p>
@@ -395,11 +344,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate('settings')}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold hover:bg-emerald-500/25 cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] text-[11px] font-semibold cursor-pointer transition-colors"
                         title="Cross-device cloud sync active — manage in Profile & Settings"
                       >
-                        <Cloud className="w-3 h-3 shrink-0" />
-                        <span>{profile.username}</span>
+                        <Cloud className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="truncate max-w-[160px]">{profile.username}</span>
                       </button>
                     )}
                   </div>
@@ -409,22 +358,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Core Daily Actions (Resources + Day Streak) */}
-          <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2.5 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
+          {/* Core Daily Actions (Resources + Day Streak + 95+ Hub) */}
+          <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
             <button
               type="button"
               onClick={() => onNavigate('resources')}
-              className="btn-3d-blue-move dash-btn-resources w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="dash-btn-resources w-full h-10 px-3.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               title="Browse CBSE & NCERT Verified Resources"
             >
-              <span className="inline-flex">
-                <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
-              </span>
+              <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
               <span>{t('dash.resourcesBtn')}</span>
             </button>
 
             <div
-              className={`btn-3d-amber-move dash-streak-pill w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-center gap-2 select-none ${
+              className={`dash-streak-pill w-full h-10 px-3.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 select-none ${
                 streakCount > 0 ? 'is-active' : ''
               }`}
               title={
@@ -437,7 +384,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span className="dash-streak-count font-black text-sm tabular-nums">
                 {streakCount}
               </span>
-              <span className="dash-streak-label font-extrabold">
+              <span className="dash-streak-label font-semibold">
                 Day Streak
               </span>
             </div>
@@ -453,14 +400,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   onClick={() =>
                     onOpenBoardMastery ? onOpenBoardMastery() : onNavigate('practice')
                   }
-                  className="btn-3d-emerald-move dash-btn-mastery w-full h-10 px-3.5 rounded-xl border font-extrabold text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  className="dash-btn-mastery w-full h-10 px-3.5 rounded-xl border font-bold text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   title="Open 95+ Board Exam Hub: Sample Paper /80 Score Tracker & 3-Hr Mocks"
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <Target className="w-4 h-4 shrink-0" />
+                    <Target className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                     <span className="truncate">95+ Exam Hub</span>
                   </span>
-                  <span className="dash-mastery-meta px-1.5 py-0.5 rounded-md border text-[10px] font-mono tabular-nums font-black shrink-0 flex items-center gap-1">
+                  <span className="dash-mastery-meta px-1.5 py-0.5 rounded-md border text-[10px] font-mono tabular-nums font-bold shrink-0 flex items-center gap-1">
                     <span>{subSummary}</span>
                     <ArrowRight className="w-3 h-3 shrink-0" />
                   </span>
@@ -477,62 +424,62 @@ export const Dashboard: React.FC<DashboardProps> = ({
         data-scroll-skip="true"
         className="entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
       >
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-sky-500/45 p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
               <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
               1st Paper Target Date
             </span>
-            <span className="font-mono tabular-nums bg-[var(--bg-elevated)] px-2 py-0.5 rounded text-[var(--text-primary)]">
+            <span className="font-mono tabular-nums bg-[var(--bg-elevated)] border border-[var(--border-color)] px-2 py-0.5 rounded text-[var(--text-primary)]">
               {profile.firstPaperDate}
             </span>
           </div>
           <div className="my-2.5">
-            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-[var(--accent-primary)]">
+            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-[var(--text-primary)]">
               {daysRemaining}{' '}
               <span className="text-base font-semibold text-[var(--text-secondary)]">Days Left</span>
             </div>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
+          <div className="text-[11px] text-[var(--text-muted)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
             <span>Daily Rollover</span>
-            <span className="text-emerald-400 font-semibold">5:00 AM</span>
+            <span className="text-[var(--text-primary)] font-semibold">5:00 AM</span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-amber-500/45 p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <Target className="w-4 h-4 text-amber-400 shrink-0" />
+              <Target className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
               Daily Study Target
             </span>
-            <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold tabular-nums">
+            <span className="bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] px-2 py-0.5 rounded font-bold tabular-nums">
               {dailyTotalStageGoal} Stages / Day
             </span>
           </div>
           <div className="my-2.5">
-            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-amber-400">
+            <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-[var(--text-primary)]">
               {dailyTotalStageGoal}{' '}
               <span className="text-base font-semibold text-[var(--text-secondary)]">stages daily</span>
             </div>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
+          <div className="text-[11px] text-[var(--text-muted)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between flex-wrap gap-1 tabular-nums">
             <span>Stages Remaining: {stagesRemaining}</span>
             <span className="text-[var(--text-primary)] font-semibold">Goal: {profile.dailyHourGoal} hrs/day</span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-emerald-500/45 p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
-              <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
+              <TrendingUp className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
               Overall Syllabus Progress
             </span>
-            <span className="text-emerald-400 font-black text-sm tabular-nums">{overallPercent}%</span>
+            <span className="text-[var(--accent-primary)] font-black text-sm tabular-nums">{overallPercent}%</span>
           </div>
           <div className="my-2.5">
-            <div className="w-full bg-[var(--bg-elevated)] h-3 rounded-full overflow-hidden mb-2">
+            <div className="w-full bg-[var(--bg-elevated)] h-2.5 rounded-full overflow-hidden mb-2 border border-[var(--border-color)]">
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+                className="h-full bg-[var(--accent-primary)] transition-all duration-500"
                 style={{ width: `${overallPercent}%` }}
               />
             </div>
@@ -541,184 +488,40 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span>{completedStages} / {totalStages} stages</span>
             </div>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between">
-            <span>Readiness:</span>
-            <span className="text-cyan-400 font-bold">
-              {overallPercent >= 80 ? 'Mastery Level 🌟' : overallPercent >= 40 ? 'On Track 👍' : 'In Progress 🚀'}
+          <div className="text-[11px] text-[var(--text-muted)] border-t border-[var(--border-color)] pt-2 flex items-center justify-between">
+            <span>Readiness</span>
+            <span className="text-[var(--text-primary)] font-semibold">
+              {overallPercent >= 80 ? 'Mastery Level' : overallPercent >= 40 ? 'On Track' : 'In Progress'}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Curiosity Vault (Extras, Community & Achievements) below the 3 KPI Cards */}
-      <section
-        data-guide-target="extras-vault"
-        data-scroll-skip="true"
-        onPointerDown={() => handleExtrasActivity(false)}
-        onTouchStart={() => handleExtrasActivity(false)}
-        onKeyDown={() => handleExtrasActivity(false)}
-        onFocusCapture={() => handleExtrasActivity(false)}
-        onMouseMove={() => handleExtrasActivity(true)}
-        className="entrance-reveal-node entrance-delay-3 relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-card)] to-amber-500/10 border border-cyan-500/45 shadow-[0_0_20px_rgba(6,182,212,0.12)] hover:border-cyan-400/75 transition-all"
-      >
-        <button
-          type="button"
-          onClick={toggleExtrasShelf}
-          className="w-full px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-elevated)]/40 transition-colors cursor-pointer"
-          aria-expanded={showExtrasShelf}
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 animate-pulse" />
-              <h2 className="text-xs sm:text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
-                Extras, Community &amp; Achievements
-              </h2>
-            </div>
-            <p className="text-[11px] sm:text-xs font-semibold text-[var(--accent-primary)] mt-0.5 line-clamp-2 sm:truncate leading-snug">
-              📜 16:9 Certificate · ✨ Master AI Studio · ▶ YouTube
-            </p>
-          </div>
+      {/* Sub-Tab Workspace Switcher below KPIs */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <SubTabs
+          ariaLabel="Home workspace views"
+          activeTab={activeDashTab}
+          onChange={setActiveDashTab}
+          tabs={[
+            {
+              id: 'targets',
+              label: "Today's Targets",
+              icon: CheckCircle2,
+              badge: sectionTargets.length > 0 ? sectionTargets.length : undefined,
+            },
+            {
+              id: 'tools',
+              label: 'Tools & Community',
+              icon: Wrench,
+              dataGuideTarget: 'extras-vault',
+            },
+          ]}
+        />
+      </div>
 
-          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 text-slate-950 text-[11px] font-black shrink-0 whitespace-nowrap shadow-[0_0_12px_rgba(34,211,238,0.3)]">
-            <span>{showExtrasShelf ? 'Hide' : 'Peek Inside'}</span>
-            {showExtrasShelf ? (
-              <ChevronUp className="w-3.5 h-3.5 stroke-[2.5]" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
-            )}
-          </span>
-        </button>
-
-        {showExtrasShelf && (
-          <div
-            onClick={() => handleExtrasActivity(false)}
-            className="px-3.5 sm:px-5 pb-3.5 pt-2.5 border-t border-cyan-500/25 space-y-2.5 animate-in fade-in"
-          >
-            {/* Compact 2-Col Vault Tools (Master AI Studio + 16:9 Certificate) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-
-              {/* 2. Goalbeam Master AI Studio */}
-              {(() => {
-                const auraCard = (
-                  <div className="dash-spotlight-ai rounded-xl border p-3 flex flex-col justify-between gap-2.5 h-full">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 flex items-center justify-center shrink-0">
-                        <Sparkles className="w-4 h-4 text-slate-950" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span className="text-xs font-black tracking-tight truncate">
-                            Master AI Studio
-                          </span>
-                          <InfoTooltip
-                            text="Deep-dive Class 10 course chapter overviews, flashcards, board scoring tips, and doubt solver."
-                            label="Goalbeam AI Studio info"
-                          />
-                        </div>
-                        <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                          AI doubts, notes &amp; voice
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('aura-ai')}
-                      className="w-full py-1.5 px-3 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
-                    >
-                      <span>Open Studio</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-
-                return isGuestLocked ? (
-                  <LockedFeatureOverlay
-                    featureLabel="Goalbeam AI Studio"
-                    onCompleteProfile={() => onNavigate('onboarding')}
-                  >
-                    {auraCard}
-                  </LockedFeatureOverlay>
-                ) : (
-                  auraCard
-                );
-              })()}
-
-              {/* 3. Flex 16:9 Academic Certificate */}
-              <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-3 flex flex-col justify-between gap-2.5">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0">
-                    <Award className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
-                      16:9 Certificate
-                    </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      Flex your streak &amp; score
-                    </p>
-                  </div>
-                </div>
-                {isGuestLocked ? (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('onboarding')}
-                    className="w-full py-1.5 px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-amber-400/80 text-[var(--text-primary)] font-black text-[10px] flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Lock className="w-3 h-3 text-amber-400 shrink-0" />
-                    <span>Unlock Free</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleFlexProgress}
-                    className="btn-3d-viral-flex keep-dark-surface w-full py-1.5 px-2.5 rounded-lg bg-gradient-to-r from-amber-400 via-rose-500 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center gap-1.5 cursor-pointer border border-amber-300/70 whitespace-nowrap"
-                  >
-                    <span>FLEX PROGRESS 📜</span>
-                  </button>
-                )}
-              </div>
-
-            </div>
-
-            {/* YouTube Channel Subscription Link */}
-            <YouTubeChannelButton
-              variant="card"
-              className="w-full rounded-xl bg-[var(--bg-elevated)] p-3"
-            />
-
-            {/* Compact Single-Line Live Global Activity Strip */}
-            <div className="dash-live-banner rounded-xl border px-3 py-2 shadow-sm flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                <p className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate">
-                  🌍 <span className="text-emerald-400 font-extrabold">Live Activity:</span> Over{' '}
-                  <strong className="text-emerald-300 font-extrabold tabular-nums">
-                    {communityCount.toLocaleString()}+
-                  </strong>{' '}
-                  chapters completed today across India on{' '}
-                  <span className="brand-wordmark text-[11px]">GOALBEAM</span>
-                </p>
-              </div>
-              {onOpenGuide && (
-                <button
-                  type="button"
-                  onClick={onOpenGuide}
-                  className="text-[11px] font-black text-cyan-300 hover:underline shrink-0 cursor-pointer whitespace-nowrap"
-                >
-                  🎬 Guide ↗
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* TIER 2: PRIMARY FOCUS ANCHOR — Today's Target First */}
-      {sectionTargets.length > 0 && (() => {
+      {/* SUB-TAB 1: Today's Targets */}
+      {activeDashTab === 'targets' && sectionTargets.length > 0 && (() => {
         const targetsPanel = (
           <div
             data-guide-target="today-targets"
@@ -726,10 +529,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5 [text-wrap:balance]">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                <span>Today&apos;s Target — Section-Wise Priority Focus</span>
-              </h2>
+                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[var(--text-primary)] [text-wrap:balance]">
+                  Today&apos;s Target — Section-Wise Priority Focus
+                </h2>
+                <InfoTooltip
+                  text="Highest-priority next stage from each active subject section. Tap any card to jump straight to that chapter and stage."
+                  label="Today target explanation"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigate('chapters')}
@@ -748,21 +557,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <div
                     key={cardKey}
                     onClick={() => handleTargetCardClick(item)}
-                    className={`p-3.5 rounded-xl bg-gradient-to-br ${item.gradientClass} border-2 ${
+                    style={{ borderLeftWidth: '3px', borderLeftColor: item.hexPrimary }}
+                    className={`p-3.5 rounded-xl bg-[var(--bg-elevated)] border flex flex-col justify-between transition-colors cursor-pointer group relative ${
                       isAnimating
-                        ? 'border-cyan-300 ring-2 ring-cyan-400 shadow-[0_0_24px_rgba(34,211,238,0.5)] animate-target-card-tap'
-                        : item.borderClass
-                    } hover:border-cyan-400/80 hover:shadow-lg flex flex-col justify-between transition-all shadow-sm cursor-pointer group relative`}
+                        ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40 animate-target-card-tap'
+                        : 'border-[var(--border-color)] hover:border-[var(--accent-primary)]/60'
+                    }`}
                     title={`Click to open ${item.chapterName} in Chapters & focus target stage`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${item.badgeBgClass}`}>
-                          {item.colorEmoji} {item.subjectName}
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-primary)]">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: item.hexPrimary }}
+                          />
+                          <span>{item.subjectName}</span>
                         </span>
                         {item.priorityZone ? (
                           <span
-                            className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
                               PRIORITY_ZONE_META[item.priorityZone].badgeClass
                             }`}
                           >
@@ -771,18 +585,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </span>
                         ) : (
                           item.highYield && (
-                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500 text-white shrink-0">
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-rose-500/35 text-rose-400 shrink-0">
                               High-Yield
                             </span>
                           )
                         )}
                       </div>
 
-                      <div className={`text-[10px] font-extrabold uppercase tracking-wide ${item.textAccentClass} break-words`}>
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)] break-words">
                         Section: {item.sectionName}
                       </div>
 
-                      <h3 className="text-xs sm:text-sm font-black text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors leading-snug">
+                      <h3 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors leading-snug">
                         <ExpandableText
                           text={`${item.chapterPrefix} ${item.chapterNo}: ${item.chapterName}`}
                           maxChars={72}
@@ -791,16 +605,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                       <div className="pt-1 text-[11px] text-[var(--text-secondary)] flex items-center justify-between flex-wrap gap-1 tabular-nums">
                         <span>
-                          Target Stage: <strong className={item.textAccentClass}>{item.nextStageLabel}</strong>
+                          Target: <strong className="text-[var(--accent-primary)]">{item.nextStageLabel}</strong>
                         </span>
-                        <span className="font-mono text-[10px]">
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
                           {item.completedStagesCount}/{item.totalStagesCount} Done
                         </span>
                       </div>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-[var(--border-color)]/60 flex items-center justify-between text-xs font-bold text-[var(--accent-primary)]">
-                      <span className="flex items-center gap-1 text-[11px] sm:text-xs font-extrabold">
+                    <div className="mt-3 pt-2.5 border-t border-[var(--border-color)]/60 flex items-center justify-between text-xs font-semibold text-[var(--accent-primary)]">
+                      <span className="flex items-center gap-1 text-[11px] sm:text-xs font-bold">
                         <span>Open Chapter</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </span>
@@ -811,7 +625,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             e.stopPropagation();
                             onNavigateToResources(item.subjectId);
                           }}
-                          className="px-2 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 text-[10px] font-extrabold text-[var(--accent-primary)] border border-cyan-400/35 transition-colors cursor-pointer"
+                          className="px-2 py-1 rounded-md bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[10px] font-semibold text-[var(--text-primary)] border border-[var(--border-color)] transition-colors cursor-pointer"
                           title="Open verified study resources for this subject"
                         >
                           Resources ↗
@@ -841,8 +655,142 @@ export const Dashboard: React.FC<DashboardProps> = ({
         );
       })()}
 
-      {/* Bottom TIER 3 cards moved cleanly into the Extras, Community & Achievements Vault above */}
+      {/* SUB-TAB 2: Tools & Community (Extras Vault) */}
+      {activeDashTab === 'tools' && (
+        <section
+          data-guide-target="extras-vault"
+          data-scroll-skip="true"
+          className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5 animate-in fade-in"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[var(--text-primary)] truncate">
+                Tools, Achievements &amp; Community
+              </h2>
+              <InfoTooltip
+                text="Quick access to Goalbeam Master AI Studio, your downloadable 16:9 Academic Certificate, official YouTube updates, and live student activity."
+                label="Tools and community info"
+              />
+            </div>
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Goalbeam Master AI Studio */}
+            {(() => {
+              const auraCard = (
+                <div className="dash-spotlight-ai rounded-xl border p-3.5 flex flex-col justify-between gap-3 h-full">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="text-xs sm:text-sm font-bold tracking-tight truncate">
+                          Master AI Studio
+                        </span>
+                        <InfoTooltip
+                          text="Deep-dive Class 10 course chapter overviews, flashcards, board scoring tips, and doubt solver."
+                          label="Goalbeam AI Studio info"
+                        />
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        AI doubts, notes &amp; voice
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('aura-ai')}
+                    className="w-full py-2 px-3 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
+                  >
+                    <span>Open Studio</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+
+              return isGuestLocked ? (
+                <LockedFeatureOverlay
+                  featureLabel="Goalbeam AI Studio"
+                  onCompleteProfile={() => onNavigate('onboarding')}
+                >
+                  {auraCard}
+                </LockedFeatureOverlay>
+              ) : (
+                auraCard
+              );
+            })()}
+
+            {/* Flex 16:9 Academic Certificate */}
+            <div className="rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 p-3.5 flex flex-col justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <Award className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
+                    16:9 Certificate
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    Download &amp; share your progress
+                  </p>
+                </div>
+              </div>
+              {isGuestLocked ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('onboarding')}
+                  className="w-full py-2 px-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                  <span>Unlock Free</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleFlexProgress}
+                  className="w-full py-2 px-3 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-[var(--border-color)] whitespace-nowrap transition-colors"
+                >
+                  <Award className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                  <span>View 16:9 Certificate</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <YouTubeChannelButton
+            variant="card"
+            className="w-full rounded-xl bg-[var(--bg-elevated)] p-3"
+          />
+
+          <div className="dash-live-banner rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <p className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] truncate">
+                <span className="text-[var(--text-primary)] font-semibold">Live Activity:</span> Over{' '}
+                <strong className="text-[var(--text-primary)] font-bold tabular-nums">
+                  {communityCount.toLocaleString()}+
+                </strong>{' '}
+                chapters completed today across India on{' '}
+                <span className="font-bold text-[var(--text-primary)]">GOALBEAM</span>
+              </p>
+            </div>
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="text-[11px] font-bold text-[var(--accent-primary)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                Open Guide ↗
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 16:9 Official Class 10 Academic Certificate Modal */}
       <FlexCertificateModal

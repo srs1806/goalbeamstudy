@@ -328,9 +328,15 @@ function formatFirebaseAuthError(err: any, fallbackMessage: string): {
     };
   }
   if (code === 'auth/unauthorized-domain') {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : '';
     return {
       statusCode: 403,
-      message: 'This website domain is not yet authorized in Firebase Authentication settings.',
+      message: host
+        ? `This website domain (${host}) is not yet authorized in Firebase Authentication → Settings → Authorized domains.`
+        : 'This website domain is not yet authorized in Firebase Authentication settings.',
     };
   }
   if (isPermissionDeniedError(err)) {

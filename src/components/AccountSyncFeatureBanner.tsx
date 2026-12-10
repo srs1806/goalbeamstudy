@@ -72,20 +72,18 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
       role="dialog"
       aria-modal="false"
       aria-labelledby="account-sync-banner-title"
-      className={`fixed bottom-[78px] sm:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-[95] sm:w-[400px] rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-emerald-500/50 shadow-2xl overflow-hidden text-[var(--text-primary)] ${
+      className={`fixed bottom-[78px] sm:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-[95] sm:w-[400px] rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)] ${
         isClosing ? 'toaster-grade-exit' : 'toaster-grade-enter'
       }`}
     >
       <div
         aria-hidden="true"
-        className="relative h-1 w-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-500 overflow-hidden"
-      >
-        <div className="toaster-accent-shimmer absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent" />
-      </div>
+        className="h-1 w-full bg-[var(--accent-primary)]"
+      />
       <div className="p-3.5 sm:p-4 space-y-3">
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 overflow-hidden flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] overflow-hidden flex items-center justify-center shrink-0">
               <img
                 src={logoImg256}
                 alt="Goalbeam"
@@ -93,7 +91,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+              <div className="flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                 <Cloud className="w-3 h-3 shrink-0" />
                 <span>Live Cross-Device Sync</span>
               </div>
@@ -112,7 +110,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
             onClick={() => triggerExit(onDismissForever || onDismiss)}
             title="Not interested — dismiss"
             aria-label="Not interested — dismiss"
-            className="min-w-[36px] min-h-[36px] rounded-lg bg-[var(--bg-elevated)] hover:bg-rose-500/15 hover:text-rose-400 text-[var(--text-secondary)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+            className="min-w-[36px] min-h-[36px] rounded-lg bg-[var(--bg-elevated)] hover:text-rose-400 text-[var(--text-secondary)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -123,15 +121,15 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
         </p>
 
         {savedNotice ? (
-          <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-2">
+          <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{savedNotice}</span>
           </div>
         ) : (
           <div className="space-y-2.5">
             {error && (
-              <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <div className="text-[11px] text-rose-400 font-semibold flex items-start gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
@@ -149,7 +147,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
                 type="button"
                 disabled={busy || isClosing}
                 onClick={handleGoogleConnect}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--text-inverse)] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
               >
                 {busy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
