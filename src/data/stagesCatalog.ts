@@ -219,3 +219,46 @@ export function getProfileStages(profile?: { selectedStages?: StageDefinition[] 
   }
   return DEFAULT_STAGES_CONFIG;
 }
+
+/**
+ * Global Stage-Wise Study Priority Order (Board Exam Impact):
+ * 1. NCERT Textbook (mandatory foundation across all chapters & subjects)
+ * 2. Reference Books (concept reinforcement & extra solved examples)
+ * 3. PYQs -> CBQ -> Exemplar -> Worksheets -> Sample Papers -> One-Shot -> Mind Maps
+ *    -> Mock Tests -> Error Notebook -> Pre-Boards -> Toppers Answers -> Flashcards -> Lab Manual
+ */
+export const STAGE_IMPORTANCE_ORDER: readonly string[] = [
+  'ncert',
+  'ref_book',
+  'pyq',
+  'cbq',
+  'exemplar',
+  'worksheet',
+  'cbse_sqp',
+  'oneshot_lecture',
+  'mindmap_formula',
+  'mock_test',
+  'mistake_notebook',
+  'preboard_sets',
+  'topper_answers',
+  'flashcards',
+  'lab_practical',
+];
+
+export function getStagePriorityRank(stageKey: string, fallbackIndex = 0): number {
+  const idx = STAGE_IMPORTANCE_ORDER.indexOf(stageKey);
+  return idx !== -1 ? idx : 100 + fallbackIndex;
+}
+
+export function sortStagesByPriority(stages: StageDefinition[]): StageDefinition[] {
+  return stages
+    .map((stage, index) => ({ stage, index }))
+    .sort((a, b) => {
+      const rankDiff =
+        getStagePriorityRank(a.stage.key, a.index) -
+        getStagePriorityRank(b.stage.key, b.index);
+      return rankDiff !== 0 ? rankDiff : a.index - b.index;
+    })
+    .map((entry) => entry.stage);
+}
+

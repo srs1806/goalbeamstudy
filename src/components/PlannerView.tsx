@@ -211,7 +211,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               />
             </div>
           </div>
-          <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] px-3.5 py-2 text-center shrink-0 self-start sm:self-auto">
+          <div className="rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 px-3.5 py-2 text-center shrink-0 self-start sm:self-auto">
             <div className="text-lg font-black font-mono tabular-nums text-[var(--accent-primary)]">
               {completedTodayCount} / {timetableSlots.length}
             </div>
@@ -269,7 +269,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-4 space-y-3"
             >
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                     Start Time
                   </label>
@@ -278,10 +278,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     value={slotStart}
                     onChange={(e) => setSlotStart(e.target.value)}
                     required
-                    className="w-full px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                     End Time
                   </label>
@@ -290,10 +290,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     value={slotEnd}
                     onChange={(e) => setSlotEnd(e.target.value)}
                     required
-                    className="w-full px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                     Subject
                   </label>
@@ -303,7 +303,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       setSlotSubjectId(e.target.value);
                       setSlotChapterId('');
                     }}
-                    className="w-full px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]"
                   >
                     {enrolledSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -312,14 +312,14 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] mb-1">
                     Activity
                   </label>
                   <select
                     value={slotTaskType}
                     onChange={(e) => setSlotTaskType(e.target.value as TimetableSlot['taskType'])}
-                    className="w-full px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]"
                   >
                     <option value="study">NCERT Study</option>
                     <option value="mcq">10-MCQ Sprint</option>
@@ -429,7 +429,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           onNavigate('chapters');
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 text-xs font-bold text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-xs font-bold text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
                     >
                       <span>Open</span>
                       <ArrowRight className="w-3 h-3 shrink-0" />
@@ -440,7 +440,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         type="button"
                         onClick={() => handleDeleteSlot(slot.id)}
                         aria-label="Delete study slot"
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-[var(--bg-card)] cursor-pointer transition-colors"
+                        className="p-1.5 rounded-lg border border-rose-500/70 text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -474,7 +474,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetDateSheet}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-rose-500/75 text-xs font-bold text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
                 title="Reset dates relative to 1st Paper Target Date"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -531,7 +531,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     disabled={isGuestPreview}
                     onChange={(e) => handleExamDateChange(sub.id, e.target.value)}
                     aria-label={`Exam date for ${sub.name}`}
-                    className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] disabled:opacity-60 shrink-0"
+                    className="w-full min-w-0 max-w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/55 text-xs font-mono text-[var(--text-primary)] disabled:opacity-60 shrink-0"
                   />
                 </div>
               );

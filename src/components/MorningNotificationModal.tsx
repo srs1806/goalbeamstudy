@@ -114,19 +114,19 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
           </div>
 
           {/* Strictly ONLY Two Footer Options: Start Notification & No, I will think later */}
-          <div className="px-4 py-3 bg-[var(--bg-elevated)] border-t border-[var(--border-color)] grid grid-cols-2 gap-2.5 shrink-0">
+          <div className="px-4 py-3 bg-[var(--bg-elevated)] border-t border-[var(--border-color)] grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
             <button
               type="button"
               disabled={isStarting}
               onClick={handleConfirmStart}
-              className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-md transition-colors text-center"
+              className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 border border-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-md transition-colors text-center"
             >
               {isStarting ? 'Starting...' : 'Start Notification'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="py-2.5 px-3 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-colors text-center"
+              className="py-2.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/75 hover:border-rose-400 text-rose-400 font-bold text-xs sm:text-sm cursor-pointer transition-colors text-center"
             >
               No, I will think later
             </button>
@@ -174,7 +174,8 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all cursor-pointer"
+              aria-label="Close Notification Modal"
+              className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/80 hover:border-rose-400 text-rose-400 hover:text-rose-300 transition-all cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -309,11 +310,11 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
                           onOpenSubjectChapter(item.subjectId);
                           onClose();
                         }}
-                        className="py-2 px-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer transition-colors"
+                        className="py-2 px-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer transition-colors"
                         title="Open Chapter View"
                       >
                         <span>Open</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <ExternalLink className="w-3 h-3 text-blue-400" />
                       </button>
                     </div>
                   </div>
@@ -352,7 +353,7 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
                     className={`p-2 rounded-xl text-left border text-xs transition-all flex items-center justify-between gap-2 cursor-pointer ${
                       isSelected
                         ? 'bg-amber-500/15 border-amber-500 text-amber-300'
-                        : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -372,7 +373,7 @@ export const MorningNotificationModal: React.FC<MorningNotificationModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-black text-xs cursor-pointer shadow-md transition-colors"
+            className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 border border-emerald-400 text-[var(--text-inverse)] font-black text-xs cursor-pointer shadow-md transition-colors"
           >
             Start Today's Study Session ⚡
           </button>

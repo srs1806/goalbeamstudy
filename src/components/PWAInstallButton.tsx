@@ -98,7 +98,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   type="button"
                   onClick={() => setShowGuideModal(false)}
                   aria-label="Close install dialog"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-rose-500/70 text-rose-400 hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} />
                 </button>
@@ -204,7 +204,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     type="button"
                     onClick={handlePrepareOffline}
                     disabled={isPreparingOffline}
-                    className="w-full min-h-[44px] sm:min-h-[38px] py-2 px-3 rounded-xl bg-[var(--bg-card)] hover:border-[var(--status-green)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                    className="w-full min-h-[44px] sm:min-h-[38px] py-2 px-3 rounded-xl bg-[var(--bg-card)] hover:border-[var(--status-green)] border border-emerald-500/65 text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
                   >
                     <HardDriveDownload className="w-3.5 h-3.5 text-[var(--status-green)] shrink-0" strokeWidth={1.65} />
                     <span>
@@ -277,7 +277,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           type="button"
           onClick={handleActionClick}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${className}`}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-blue-500/65 text-[var(--text-primary)] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${className}`}
           title="Install Goalbeam App on Mobile or Desktop for Offline Use"
         >
           <Download className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" strokeWidth={1.65} />
@@ -294,7 +294,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           type="button"
           onClick={handleActionClick}
-          className={`min-h-[36px] inline-flex items-center justify-center gap-1 py-1 px-2 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer leading-none whitespace-nowrap ${className}`}
+          className={`min-h-[36px] inline-flex items-center justify-center gap-1 py-1 max-[360px]:px-1.5 px-2 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer leading-none whitespace-nowrap ${className}`}
           title="Install App to Home Screen & Offline"
         >
           <Download className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" strokeWidth={1.65} />
@@ -344,7 +344,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       <button
         type="button"
         onClick={handleActionClick}
-        className={`group min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] transition-colors cursor-pointer shrink-0 whitespace-nowrap ${className}`}
+        className={`group min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] transition-colors cursor-pointer shrink-0 whitespace-nowrap ${className}`}
         title="Install Goalbeam as an Offline App on Desktop or Mobile"
       >
         <Download className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" strokeWidth={1.65} />

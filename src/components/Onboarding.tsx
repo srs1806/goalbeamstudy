@@ -724,7 +724,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       setShowSignInRestore(false);
                       setGoogleSyncError(null);
                     }}
-                    className="w-full py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer"
+                    className="w-full py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-colors"
                   >
                     Back to New Setup
                   </button>
@@ -818,7 +818,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:gap-3 shrink-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 shrink-0">
                 <div>
                   <label className="block text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1 truncate">
                     Target Score
@@ -887,13 +887,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-cyan-400 text-xs text-[var(--text-primary)] focus:outline-none"
                     />
                   </div>
-                  <div className="relative sm:col-span-2">
+                  <div className="relative sm:col-span-2 min-w-0">
                     <select
                       value={currentLanguage || 'en'}
                       onChange={(e) => {
                         if (onLanguageChange) onLanguageChange(e.target.value as LanguageMode);
                       }}
-                      className="w-full appearance-none px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border-2 border-[var(--border-color)] hover:border-cyan-400 focus:border-cyan-400 text-xs sm:text-sm font-bold text-[var(--text-primary)] cursor-pointer transition-all shadow-sm pr-8 focus:outline-none"
+                      className="w-full min-w-0 max-w-full appearance-none px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border-2 border-[var(--border-color)] hover:border-cyan-400 focus:border-cyan-400 text-xs sm:text-sm font-bold text-[var(--text-primary)] cursor-pointer transition-all shadow-sm pr-8 focus:outline-none"
                     >
                       {SUPPORTED_LANGUAGES.filter((lang) => {
                         if (!mediumSearchQuery.trim()) return true;
@@ -915,8 +915,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] bg-[var(--bg-elevated)]/60 px-2.5 py-1 rounded-lg border border-[var(--border-color)]">
-                  <span className="text-sm">{SUPPORTED_LANGUAGES.find((l) => l.code === (currentLanguage || 'en'))?.flag}</span>
+                <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] bg-[var(--bg-elevated)]/60 px-2.5 py-1 rounded-lg border border-[var(--border-color)] min-w-0">
+                  <span className="text-sm shrink-0">{SUPPORTED_LANGUAGES.find((l) => l.code === (currentLanguage || 'en'))?.flag}</span>
                   <span className="font-bold text-[var(--text-primary)] truncate">
                     {SUPPORTED_LANGUAGES.find((l) => l.code === (currentLanguage || 'en'))?.name}
                   </span>
@@ -928,12 +928,12 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             </div>
 
-            <div className="shrink-0 flex items-center gap-2 pt-1">
+            <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
               {onSkipToExplore && (
                 <button
                   type="button"
                   onClick={onSkipToExplore}
-                  className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/50 border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-all shrink-0"
+                  className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-all shrink-0"
                 >
                   Skip Setup
                 </button>
@@ -944,10 +944,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   setGoogleSyncError(null);
                   setPhase('date');
                 }}
-                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
+                className="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-blue-500/70 hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
               >
                 <span>Next: Target Exam Date</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>
               </>
@@ -1031,7 +1031,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowCalendarModal(false)}
-                        className="p-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                        className="p-1.5 rounded-lg bg-[var(--bg-elevated)] border border-rose-500/75 hover:border-rose-400 text-rose-400 cursor-pointer transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1239,14 +1239,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
             <div className="shrink-0 flex items-center gap-2.5 pt-1">
               <button
+                type="button"
                 onClick={() => setPhase('details')}
-                className="px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
+                className="px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Back
               </button>
               <button
+                type="button"
                 onClick={() => setPhase('subjects')}
-                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
+                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-blue-500/70 hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
               >
                 <span>Next: Select Subjects</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1477,7 +1479,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     <button
                       type="button"
                       onClick={() => setChapterModalSubject(null)}
-                      className="p-1.5 rounded-lg bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                      className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-rose-500/75 hover:border-rose-400 text-rose-400 cursor-pointer shrink-0 transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1487,7 +1489,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     <span className="font-extrabold text-[var(--accent-primary)]">
                       {modalTempChapterIds.length} Chapters Checked
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -1495,14 +1497,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                             chapterModalSubject.groups.flatMap((g) => g.chapters.map((c) => c.id))
                           )
                         }
-                        className="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold text-[11px] cursor-pointer"
+                        className="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/65 hover:border-emerald-400 font-bold text-[11px] cursor-pointer"
                       >
                         Select All
                       </button>
                       <button
                         type="button"
                         onClick={() => setModalTempChapterIds([])}
-                        className="px-2 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold text-[11px] cursor-pointer"
+                        className="px-2 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/80 hover:border-rose-400 font-bold text-[11px] cursor-pointer"
                       >
                         Deselect All
                       </button>
@@ -1510,7 +1512,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                         href={getOnlineSyllabusSearchUrl('', chapterModalSubject)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2 py-1 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-1 rounded bg-cyan-500/15 text-cyan-300 border border-blue-500/65 hover:border-blue-400 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                       >
                         <ExternalLink className="w-3 h-3" />
                         <span>Web Syllabus</span>
@@ -1566,11 +1568,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     ))}
                   </div>
 
-                  <div className="p-3.5 border-t border-[var(--border-color)] bg-[var(--bg-elevated)] flex items-center justify-between gap-2">
+                  <div className="p-3.5 border-t border-[var(--border-color)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setChapterModalSubject(null)}
-                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] text-xs font-bold cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1578,10 +1580,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       type="button"
                       disabled={modalTempChapterIds.length === 0}
                       onClick={handleConfirmSubjectChaptersModal}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 border border-emerald-500/70 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 max-w-full whitespace-normal text-center"
                     >
                       <span>Next: Save & Add Subject ({modalTempChapterIds.length} Ch)</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   </div>
                 </div>
@@ -1590,8 +1592,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
             <div className="shrink-0 flex items-center gap-2.5 pt-1">
               <button
+                type="button"
                 onClick={() => setPhase('date')}
-                className="px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
+                className="px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Back
               </button>
@@ -1691,22 +1694,22 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             </div>
 
             {/* Select / Deselect All */}
-            <div className="shrink-0 flex items-center justify-between bg-[var(--bg-elevated)] px-2.5 py-1.5 rounded-xl text-[11px]">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-elevated)] px-2.5 py-1.5 rounded-xl text-[11px]">
               <span className="font-semibold text-[var(--text-secondary)]">
                 {syllabusSelection[currentSyllabusSubject.id]?.length || 0} Chapters Selected
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => selectAllChaptersForSubject(currentSyllabusSubject.id, true)}
-                  className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] font-bold text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
+                  className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)] border border-emerald-500/65 hover:border-emerald-400 font-bold text-emerald-400 transition-colors cursor-pointer"
                 >
                   Select All
                 </button>
                 <button
                   type="button"
                   onClick={() => selectAllChaptersForSubject(currentSyllabusSubject.id, false)}
-                  className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)] border border-rose-500/80 hover:border-rose-400 font-bold text-rose-400 transition-colors cursor-pointer"
                 >
                   Deselect All
                 </button>
@@ -1788,7 +1791,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     setPhase('subjects');
                   }
                 }}
-                className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold cursor-pointer shrink-0"
+                className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer shrink-0 transition-colors"
               >
                 {syllabusSubjectIndex === 0 ? '← Subjects' : '← Prev'}
               </button>
@@ -1884,7 +1887,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsAddCustomStageOpen(false)}
-                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="p-1 rounded-lg border border-rose-500/75 text-rose-400 hover:border-rose-400 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1959,7 +1962,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsAddCustomStageOpen(false)}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] text-[var(--text-secondary)] text-xs font-bold hover:text-[var(--text-primary)] cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -2089,7 +2092,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               <button
                 type="button"
                 onClick={() => setPhase('syllabus')}
-                className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
+                className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Back
               </button>
@@ -2210,11 +2213,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             )}
 
-            <div className="shrink-0 flex items-center gap-2 pt-1">
+            <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setPhase('stages')}
-                className="px-3 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold cursor-pointer shrink-0"
+                className="px-3 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer shrink-0 transition-colors"
               >
                 Back
               </button>
@@ -2227,7 +2230,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     setPhase('videotour');
                   }
                 }}
-                className="px-3 py-2.5 sm:py-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0"
+                className="px-3 py-2.5 sm:py-3 rounded-xl bg-cyan-500/15 border border-blue-500/65 text-cyan-300 hover:bg-cyan-500/25 text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Play className="w-3.5 h-3.5 fill-cyan-300" />
                 <span>Guide</span>
@@ -2236,7 +2239,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 type="button"
                 disabled={googleSyncBusy}
                 onClick={handleFinish}
-                className="flex-1 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
+                className="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-emerald-500/70 hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
               >
                 <span>Launch Dashboard 🚀</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />

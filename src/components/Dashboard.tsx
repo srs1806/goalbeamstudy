@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Profile, ActiveScreen, LanguageMode } from '../types/tracker';
-import { getOverallStats, getMsUntilNext5am } from '../utils/planner';
+import {
+  getOverallStats,
+  getMsUntilNext5am,
+  getCurrentStagePriorityPhase,
+} from '../utils/planner';
 import { getLocalStudyDateKey } from '../utils/storage';
 import { buildSectionWiseMorningPayload } from '../utils/notifications';
 import { Logo } from './Logo';
@@ -175,6 +179,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const morningPayload = buildSectionWiseMorningPayload(profile, language);
   const sectionTargets = morningPayload.sectionTargets;
+  const stagePriorityPhase = useMemo(
+    () => getCurrentStagePriorityPhase(profile),
+    [profile]
+  );
 
   const [animatingCardKey, setAnimatingCardKey] = useState<string | null>(null);
 
@@ -529,13 +537,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                 <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[var(--text-primary)] [text-wrap:balance]">
                   Today&apos;s Target — Section-Wise Priority Focus
                 </h2>
+                {stagePriorityPhase.stage && (
+                  <span className="text-[11px] font-semibold text-[var(--accent-primary)] whitespace-nowrap">
+                    · Stage {stagePriorityPhase.phaseNumber}/{stagePriorityPhase.totalPhases}:{' '}
+                    {stagePriorityPhase.stage.shortLabel} ({stagePriorityPhase.completedChapters}/
+                    {stagePriorityPhase.totalChapters})
+                  </span>
+                )}
                 <InfoTooltip
-                  text="Highest-priority next stage from each active subject section. Tap any card to jump straight to that chapter and stage."
+                  text="Stage-wise priority order: completes NCERT across all chapters of all subjects first, then moves to Reference Books, followed by remaining stages ranked by board-exam importance."
                   label="Today target explanation"
                 />
               </div>

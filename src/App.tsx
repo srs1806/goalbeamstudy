@@ -371,7 +371,24 @@ export default function App() {
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
   const [resetNonce, setResetNonce] = useState<number>(0);
   const [modeTransition, setModeTransition] = useState<ActiveModeTransition | null>(null);
-  const modeTransitionTimerRef = useRef<number | null>(null);
+  const modeTransitionTimersRef = useRef<number[]>([]);
+  const modeTransitionTokenRef = useRef<number>(0);
+
+  const clearModeTransitionTimers = useCallback(() => {
+    modeTransitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+    modeTransitionTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearModeTransitionTimers();
+      if (typeof document !== 'undefined') {
+        const root = document.documentElement;
+        root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
+        root.removeAttribute('data-theme-logo-anchor');
+      }
+    };
+  }, [clearModeTransitionTimers]);
 
   // Resource View Filter Props (passed when jumping from Chapters)
   const [resourcesSubjectFilter, setResourcesSubjectFilter] = useState<string>('all');
@@ -958,7 +975,66 @@ export default function App() {
     };
   }, [entrancePhase, transitionState?.isOpen, currentScreen]);
 
-  // 5-World Spatial Optical Wavefront & View Transition Orchestrator
+  const measureBrandLogoAnchor = (
+    preferredBaseSize?: number
+  ): {
+    kind: 'hero' | 'header';
+    dx: number;
+    dy: number;
+    scale: number;
+    baseSize: number;
+  } => {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const cx = vw * 0.5;
+    const cy = vh * 0.5;
+    const defaultBase = Math.min(112, Math.max(84, Math.round(Math.min(vw, vh) * 0.16)));
+
+    if (typeof document === 'undefined') {
+      const base = preferredBaseSize ?? defaultBase;
+      return { kind: 'header', dx: 0, dy: -cy + 36, scale: 36 / base, baseSize: base };
+    }
+
+    const heroEl = document.querySelector<HTMLElement>('[data-brand-logo-target="hero"]');
+    if (heroEl) {
+      const rect = heroEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const visW = Math.max(0, Math.min(vw, rect.right) - Math.max(0, rect.left));
+        const visH = Math.max(0, Math.min(vh, rect.bottom) - Math.max(0, rect.top));
+        const visibleRatio = (visW * visH) / (rect.width * rect.height);
+        if (visibleRatio >= 0.45) {
+          const base = preferredBaseSize ?? Math.max(84, Math.round(rect.width));
+          return {
+            kind: 'hero',
+            dx: rect.left + rect.width * 0.5 - cx,
+            dy: rect.top + rect.height * 0.5 - cy,
+            scale: rect.width / base,
+            baseSize: base,
+          };
+        }
+      }
+    }
+
+    const headerEl = document.querySelector<HTMLElement>('[data-brand-logo-target="header"]');
+    if (headerEl) {
+      const rect = headerEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const base = preferredBaseSize ?? defaultBase;
+        return {
+          kind: 'header',
+          dx: rect.left + rect.width * 0.5 - cx,
+          dy: rect.top + rect.height * 0.5 - cy,
+          scale: rect.width / base,
+          baseSize: base,
+        };
+      }
+    }
+
+    const base = preferredBaseSize ?? defaultBase;
+    return { kind: 'header', dx: 0, dy: -cy + 36, scale: 36 / base, baseSize: base };
+  };
+
+  // Slow, Seamless ~2.5s Center-Logo Star Mode Transition & 1050ms Palette Melt
   const runOpticalThemeTransition = (
     newTheme: ThemeMode,
     options?: {
@@ -977,18 +1053,13 @@ export default function App() {
       : trackerState.theme;
     if (newTheme === currentEffective && persist) return;
 
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
-    const x = options?.origin?.x ?? vw - 72;
-    const y = options?.origin?.y ?? 28;
+    clearModeTransitionTimers();
+    modeTransitionTokenRef.current += 1;
+    const runToken = modeTransitionTokenRef.current;
+
     const prefersReduced =
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-
-    if (modeTransitionTimerRef.current) {
-      window.clearTimeout(modeTransitionTimerRef.current);
-      modeTransitionTimerRef.current = null;
-    }
 
     const applyStateUpdate = () => {
       if (isGuidePreview) {
@@ -1003,6 +1074,12 @@ export default function App() {
     };
 
     if (prefersReduced || typeof document === 'undefined') {
+      if (typeof document !== 'undefined') {
+        const root = document.documentElement;
+        root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
+        root.removeAttribute('data-theme-logo-anchor');
+      }
+      setModeTransition(null);
       applyStateUpdate();
       return;
     }
@@ -1012,78 +1089,94 @@ export default function App() {
     }
 
     const root = document.documentElement;
-    const maxDx = Math.max(x, vw - x);
-    const maxDy = Math.max(y, vh - y);
-    const maxRadius = Math.ceil(Math.hypot(maxDx, maxDy)) + 24;
-    const maxManhattan = Math.ceil(maxDx + maxDy) + 40;
-    const octRadius = Math.ceil(maxRadius * 1.12);
-    const baseRadius = Math.max(110, Math.min(vw, vh) * 0.42);
-    const cx = vw * 0.5;
-    const cy = vh * 0.5;
+    root.classList.remove('theme-logo-returning', 'theme-palette-melt');
 
-    root.style.setProperty('--vt-x', `${x.toFixed(1)}px`);
-    root.style.setProperty('--vt-y', `${y.toFixed(1)}px`);
-    root.style.setProperty('--vt-r', `${maxRadius}px`);
-    root.style.setProperty('--vt-oct', `${octRadius}px`);
-    root.style.setProperty('--vt-d', `${maxManhattan}px`);
-    root.style.setProperty('--vt-dx', `${(x - cx).toFixed(2)}px`);
-    root.style.setProperty('--vt-dy', `${(y - cy).toFixed(2)}px`);
-    root.style.setProperty('--vt-scale-r', Math.max(1.2, maxRadius / baseRadius).toFixed(4));
-    root.style.setProperty('--vt-scale-oct', Math.max(1.3, octRadius / baseRadius).toFixed(4));
-    root.style.setProperty('--vt-scale-d', Math.max(1.4, maxManhattan / baseRadius).toFixed(4));
+    const launchAnchor = measureBrandLogoAnchor();
+    root.setAttribute('data-theme-logo-anchor', launchAnchor.kind);
+    root.classList.add('theme-logo-hidden');
 
-    const transitionPayload: ActiveModeTransition = {
-      key: Date.now(),
+    setModeTransition({
+      key: runToken,
+      fromTheme: currentEffective,
       targetTheme: newTheme,
-      x,
-      y,
-      radius: maxRadius,
-      manhattan: maxManhattan,
-      vw,
-      vh,
-      usesFallback: false,
+      phase: 'launching',
+      isCrossFaded: false,
+      baseSize: launchAnchor.baseSize,
+      startDx: launchAnchor.dx,
+      startDy: launchAnchor.dy,
+      startScale: launchAnchor.scale,
+      endDx: launchAnchor.dx,
+      endDy: launchAnchor.dy,
+      endScale: launchAnchor.scale,
+    });
+
+    const schedule = (delayMs: number, fn: () => void) => {
+      const id = window.setTimeout(() => {
+        if (modeTransitionTokenRef.current !== runToken) return;
+        fn();
+      }, delayMs);
+      modeTransitionTimersRef.current.push(id);
     };
 
-    const vtClasses = [
-      'theme-transitioning',
-      'theme-vt-dark',
-      'theme-vt-light',
-      'theme-vt-gold',
-      'theme-vt-matrix',
-      'theme-vt-cyberpunk',
-    ];
-    root.classList.remove(...vtClasses);
-    root.classList.add('theme-transitioning', `theme-vt-${newTheme}`);
+    // Phase 2 (~580ms): Center star shine unfolds (~940ms)
+    schedule(580, () => {
+      setModeTransition((prev) =>
+        prev && prev.key === runToken ? { ...prev, phase: 'shine' } : prev
+      );
+    });
 
-    if ('startViewTransition' in document && typeof (document as any).startViewTransition === 'function') {
-      try {
-        const vt = (document as any).startViewTransition(() => {
-          flushSync(() => {
-            applyStateUpdate();
-            setModeTransition(transitionPayload);
-          });
-        });
-        Promise.resolve(vt?.finished)
-          .catch(() => {})
-          .finally(() => {
-            flushSync(() => {
-              setModeTransition(null);
-            });
-            root.classList.remove(...vtClasses);
-          });
-        return;
-      } catch {
-        root.classList.remove(...vtClasses);
-      }
-    }
+    // Enable 1050ms continuous palette melt right before theme swap
+    schedule(890, () => {
+      root.classList.add('theme-palette-melt');
+    });
 
-    // Fallback for browsers without native View Transitions API
-    applyStateUpdate();
-    setModeTransition({ ...transitionPayload, usesFallback: true });
-    root.classList.remove(...vtClasses);
-    modeTransitionTimerRef.current = window.setTimeout(() => {
+    // Phase 3 (~340ms into star shine = 920ms): Zero-blink theme melt + dual-layer overlay cross-fade (~940ms)
+    schedule(920, () => {
+      applyStateUpdate();
+      setModeTransition((prev) =>
+        prev && prev.key === runToken ? { ...prev, isCrossFaded: true } : prev
+      );
+    });
+
+    // Phase 4a (~1520ms): Transformed settle hold (~280ms)
+    schedule(1520, () => {
+      setModeTransition((prev) =>
+        prev && prev.key === runToken ? { ...prev, phase: 'settle' } : prev
+      );
+    });
+
+    // Phase 4b (~1800ms): Smooth return glide (~540ms) to current visible anchor slot
+    schedule(1800, () => {
+      const returnAnchor = measureBrandLogoAnchor(launchAnchor.baseSize);
+      root.setAttribute('data-theme-logo-anchor', returnAnchor.kind);
+      setModeTransition((prev) =>
+        prev && prev.key === runToken
+          ? {
+              ...prev,
+              phase: 'returning',
+              endDx: returnAnchor.dx,
+              endDy: returnAnchor.dy,
+              endScale: returnAnchor.scale,
+            }
+          : prev
+      );
+    });
+
+    // Phase 4c (~2340ms): Cross-dissolve overlay out (~200ms) while fading real page logo back in (~220ms)
+    schedule(2340, () => {
+      root.classList.remove('theme-logo-hidden');
+      root.classList.add('theme-logo-returning');
+      setModeTransition((prev) =>
+        prev && prev.key === runToken ? { ...prev, phase: 'handoff' } : prev
+      );
+    });
+
+    // Final cleanup (~2560ms)
+    schedule(2560, () => {
       setModeTransition(null);
-    }, 880);
+      root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
+      root.removeAttribute('data-theme-logo-anchor');
+    });
   };
 
   const handleThemeChange = (newTheme: ThemeMode, origin?: { x: number; y: number }) => {
@@ -1571,9 +1664,18 @@ export default function App() {
     <div
       data-entrance-phase={entrancePhase}
       data-entrance-target={landingTarget}
-      className="h-dvh w-full max-w-full overflow-hidden flex flex-col bg-[var(--bg-main)] text-[var(--text-primary)] antialiased selection:bg-cyan-500 selection:text-black"
+      className="relative h-dvh w-full max-w-full overflow-hidden flex flex-col bg-[var(--bg-main)] text-[var(--text-primary)] antialiased selection:bg-cyan-500 selection:text-black"
     >
-      {/* 5-Mode Quantum Aperture Portal Overlay */}
+      {/* Top Radial Ambient Glow Backdrop (smooth opacity cross-fade across all 5 modes) */}
+      <div className="app-ambient-backdrop" aria-hidden="true">
+        <div className="ambient-glow-layer ambient-glow-dark" />
+        <div className="ambient-glow-layer ambient-glow-light" />
+        <div className="ambient-glow-layer ambient-glow-gold" />
+        <div className="ambient-glow-layer ambient-glow-matrix" />
+        <div className="ambient-glow-layer ambient-glow-cyberpunk" />
+      </div>
+
+      {/* Center-Logo Star Mode Transition Overlay */}
       <ThemeTransitionOverlay transition={modeTransition} />
 
       {/* Crawlable Semantic SEO Directory & Internal Anchor Links */}

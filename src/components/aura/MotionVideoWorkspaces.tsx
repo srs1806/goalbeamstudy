@@ -265,7 +265,7 @@ export const SceneReelStudio: React.FC = () => {
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-4">
+    <div className="p-3.5 sm:p-5 space-y-4 min-w-0 max-w-full overflow-x-hidden">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2.5">
         <AutoGrowPromptInput
           value={prompt}
@@ -278,7 +278,7 @@ export const SceneReelStudio: React.FC = () => {
           type="button"
           disabled={!prompt.trim() || isGenerating}
           onClick={() => handleGenerate()}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 disabled:opacity-40 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 border border-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
         >
           <Film className="w-4 h-4" />
           <span>{isGenerating ? 'Directing...' : 'Build Motion Reel'}</span>
@@ -286,16 +286,16 @@ export const SceneReelStudio: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(['16:9', '9:16'] as const).map((ratio) => (
             <button
               key={ratio}
               type="button"
               onClick={() => setAspect(ratio)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                 aspect === ratio
                   ? 'bg-amber-500/20 border-amber-400 text-amber-300'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
               }`}
             >
               {ratio === '16:9' ? '16:9 Landscape' : '9:16 Vertical'}
@@ -303,13 +303,13 @@ export const SceneReelStudio: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setIsPlaying((p) => !p)}
-            className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {isPlaying ? <Pause className="w-3.5 h-3.5 text-blue-400" /> : <Play className="w-3.5 h-3.5 text-blue-400" />}
             <span>{isPlaying ? 'Pause' : 'Play'}</span>
           </button>
 
@@ -317,7 +317,7 @@ export const SceneReelStudio: React.FC = () => {
             type="button"
             disabled={isExporting}
             onClick={handleRecordWebm}
-            className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 border border-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{isExporting ? 'Recording 6.5s WebM...' : 'Export WebM Video'}</span>
@@ -491,12 +491,12 @@ export const KinetiPicStudio: React.FC = () => {
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-4">
+    <div className="p-3.5 sm:p-5 space-y-4 min-w-0 max-w-full overflow-x-hidden">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="px-4 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:brightness-110 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="px-4 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:brightness-110 border border-rose-400 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
         >
           <Upload className="w-4 h-4" />
           <span>{imageSrc ? 'Replace Source Image' : 'Upload Photo or Diagram'}</span>
@@ -525,10 +525,10 @@ export const KinetiPicStudio: React.FC = () => {
               key={m.id}
               type="button"
               onClick={() => setMotionPreset(m.id)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                 motionPreset === m.id
                   ? 'bg-rose-500/20 border-rose-400 text-rose-300'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
               }`}
             >
               {m.label}
@@ -536,16 +536,16 @@ export const KinetiPicStudio: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(['16:9', '9:16'] as const).map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => setAspect(r)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                 aspect === r
                   ? 'bg-rose-500/20 border-rose-400 text-rose-300'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
               }`}
             >
               {r}
@@ -557,16 +557,17 @@ export const KinetiPicStudio: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] cursor-pointer"
+                className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 cursor-pointer transition-colors"
+                title={isPlaying ? 'Pause' : 'Play'}
               >
-                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {isPlaying ? <Pause className="w-3.5 h-3.5 text-blue-400" /> : <Play className="w-3.5 h-3.5 text-blue-400" />}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   tickRef.current = 0;
                 }}
-                className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] cursor-pointer"
+                className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/75 hover:border-rose-400 text-rose-400 cursor-pointer transition-colors"
                 title="Restart Loop"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -575,7 +576,7 @@ export const KinetiPicStudio: React.FC = () => {
                 type="button"
                 disabled={isExporting}
                 onClick={handleExportVideo}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 border border-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isExporting ? 'Exporting...' : 'Export WebM'}</span>

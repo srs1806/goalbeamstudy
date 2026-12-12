@@ -400,7 +400,7 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
               </span>
               <span className="hidden sm:inline">Choose Stages</span>
             </button>
-            <div className={`flex-1 h-0.5 ${currentStep >= 2 ? 'bg-cyan-500' : 'bg-white/10'}`} />
+            <div className={`flex-1 h-0.5 ${currentStep >= 2 ? 'bg-cyan-500' : 'bg-[var(--border-color)]'}`} />
             <button
               type="button"
               disabled={selectedStageKeys.length === 0}
@@ -411,14 +411,14 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
             >
               <span
                 className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
-                  currentStep >= 2 ? 'bg-cyan-500 text-slate-950' : 'bg-white/10 text-[var(--text-muted)]'
+                  currentStep >= 2 ? 'bg-cyan-500 text-slate-950' : 'bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-muted)]'
                 }`}
               >
                 2
               </span>
               <span className="hidden sm:inline">Choose Chapters</span>
             </button>
-            <div className={`flex-1 h-0.5 ${currentStep >= 3 ? 'bg-cyan-500' : 'bg-white/10'}`} />
+            <div className={`flex-1 h-0.5 ${currentStep >= 3 ? 'bg-cyan-500' : 'bg-[var(--border-color)]'}`} />
             <button
               type="button"
               disabled={selectedChapterIds.length === 0}
@@ -429,7 +429,7 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
             >
               <span
                 className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
-                  currentStep === 3 ? 'bg-cyan-500 text-slate-950' : 'bg-white/10 text-[var(--text-muted)]'
+                  currentStep === 3 ? 'bg-cyan-500 text-slate-950' : 'bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-muted)]'
                 }`}
               >
                 3
@@ -755,7 +755,11 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
                               <button
                                 type="button"
                                 onClick={() => handleToggleMatrixRow(ch.id)}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] hover:bg-[var(--border-color)]/40 border border-[var(--border-color)] text-[var(--text-secondary)] font-bold cursor-pointer"
+                                className={`text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] hover:bg-[var(--border-color)]/40 border font-bold cursor-pointer ${
+                                  allRowDone
+                                    ? 'border-rose-500/75 text-rose-400'
+                                    : 'border-blue-500/65 text-[var(--text-secondary)]'
+                                }`}
                                 title="Toggle all stages for this chapter"
                               >
                                 {allRowDone ? 'Reset' : 'All'}
@@ -773,14 +777,14 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
         </div>
 
         {/* MODAL FOOTER CONTROLS */}
-        <div className="p-3 sm:p-4 border-t border-[var(--border-color)] bg-[var(--bg-elevated)]/70 flex items-center justify-between gap-2">
+        <div className="p-3 sm:p-4 border-t border-[var(--border-color)] bg-[var(--bg-elevated)]/70 flex flex-wrap items-center justify-between gap-2">
           {viewMode === 'wizard' ? (
             <>
               {currentStep > 1 ? (
                 <button
                   type="button"
                   onClick={() => setCurrentStep((prev) => (prev - 1) as 1 | 2)}
-                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Back</span>
@@ -789,7 +793,7 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
@@ -836,7 +840,7 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               >
                 Cancel
               </button>

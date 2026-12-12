@@ -271,7 +271,7 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
   const activeSlide = studioPackage?.slides[currentSlideIndex] || null;
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-4">
+    <div className="p-3.5 sm:p-5 space-y-4 min-w-0 max-w-full overflow-x-hidden">
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {SAMPLE_TOPICS.map((item, idx) => (
@@ -286,7 +286,7 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
               className={`px-2.5 py-1.5 rounded-lg text-xs font-bold text-left break-words transition-all cursor-pointer border ${
                 selectedTopic === item.topic
                   ? 'bg-indigo-500/20 text-indigo-300 border-indigo-400'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-indigo-500/55 hover:border-indigo-400 hover:text-[var(--text-primary)]'
               }`}
             >
               <span className="text-[10px] text-indigo-400 font-mono">[{item.subject}]</span>{' '}
@@ -324,18 +324,18 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
       </div>
 
       {studioPackage && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <div className="lg:col-span-7 rounded-2xl bg-slate-950 border border-[var(--border-color)] p-5 flex flex-col justify-between min-h-[340px]">
-            <div className="flex items-center justify-between text-xs border-b border-white/10 pb-3">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-indigo-300 font-extrabold">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-w-0">
+          <div className="keep-dark-surface lg:col-span-7 min-w-0 rounded-2xl bg-slate-950 border border-[var(--border-color)] p-4 sm:p-5 flex flex-col justify-between min-h-[320px] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 text-xs border-b border-white/10 pb-3">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-indigo-300 font-extrabold min-w-0 truncate">
                 Whiteboard Slide {currentSlideIndex + 1} / {studioPackage.slides.length}
               </span>
-              <div className="flex items-center gap-1 text-[11px] text-slate-400">
+              <div className="flex items-center gap-1 text-[11px] text-slate-400 shrink-0">
                 <button
                   type="button"
                   disabled={currentSlideIndex <= 0}
                   onClick={() => setCurrentSlideIndex((p) => Math.max(0, p - 1))}
-                  className="p-1 rounded bg-white/5 hover:bg-white/15 disabled:opacity-30 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-blue-500/60 hover:border-blue-400 disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -345,7 +345,7 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
                   onClick={() =>
                     setCurrentSlideIndex((p) => Math.min(studioPackage.slides.length - 1, p + 1))
                   }
-                  className="p-1 rounded bg-white/5 hover:bg-white/15 disabled:opacity-30 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-blue-500/60 hover:border-blue-400 disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -353,24 +353,24 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
             </div>
 
             {activeSlide && (
-              <div className="py-4 space-y-3">
+              <div className="py-4 space-y-3 min-w-0">
                 <div>
-                  <h3 className="text-lg sm:text-xl font-black text-white">{activeSlide.title}</h3>
-                  <p className="text-xs text-indigo-300 font-semibold mt-0.5">{activeSlide.subtitle}</p>
+                  <h3 className="text-lg sm:text-xl font-black text-white break-words">{activeSlide.title}</h3>
+                  <p className="text-xs text-indigo-300 font-semibold mt-0.5 break-words">{activeSlide.subtitle}</p>
                 </div>
 
                 <div className="space-y-2 bg-white/5 p-3.5 rounded-xl border border-white/10">
                   {activeSlide.bullets.map((b, idx) => (
-                    <div key={idx} className="flex items-start gap-2 text-xs text-slate-200">
-                      <span className="text-indigo-400 font-bold">•</span>
-                      <span>{b}</span>
+                    <div key={idx} className="flex items-start gap-2 text-xs text-slate-200 min-w-0">
+                      <span className="text-indigo-400 font-bold shrink-0">•</span>
+                      <span className="break-words [overflow-wrap:anywhere]">{b}</span>
                     </div>
                   ))}
                 </div>
 
                 {activeSlide.formulaOrKey && (
-                  <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-xs font-mono font-bold flex items-center justify-between">
-                    <span>Key: {activeSlide.formulaOrKey}</span>
+                  <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-xs font-mono font-bold flex items-center justify-between gap-2 min-w-0">
+                    <span className="break-words [overflow-wrap:anywhere] min-w-0">Key: {activeSlide.formulaOrKey}</span>
                     <Award className="w-4 h-4 text-indigo-400 shrink-0" />
                   </div>
                 )}
@@ -382,29 +382,29 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
               <button
                 type="button"
                 onClick={() => copyToClipboard(JSON.stringify(activeSlide, null, 2), 'slide')}
-                className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer font-bold shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-blue-500/65 hover:border-blue-400 text-indigo-300 hover:text-indigo-200 flex items-center gap-1 cursor-pointer font-bold shrink-0 transition-colors"
               >
-                {copiedStatus === 'slide' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedStatus === 'slide' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedStatus === 'slide' ? 'Copied' : 'Copy Notes'}</span>
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-5 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-4 flex flex-col justify-between space-y-3">
+          <div className="lg:col-span-5 min-w-0 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-4 flex flex-col justify-between space-y-3">
             <div>
-              <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-2.5">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] pb-2.5">
                 <h4 className="text-xs font-black uppercase tracking-wider">Dual-Host Narration</h4>
-                <span className="text-[11px] font-mono text-indigo-400 font-bold">Aarav &amp; Diya</span>
+                <span className="text-[11px] font-mono text-indigo-400 font-bold shrink-0">Aarav &amp; Diya</span>
               </div>
 
-              <div className="py-2.5 flex items-center justify-between gap-2 border-b border-[var(--border-color)]/60">
+              <div className="py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)]/60">
                 <button
                   type="button"
                   onClick={handleTogglePlayAudio}
-                  className={`px-3 py-1.5 rounded-xl font-black text-xs flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl font-black text-xs flex items-center gap-1.5 cursor-pointer border ${
                     isPlayingAudio
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                      ? 'bg-amber-500 border-amber-400 text-slate-950'
+                      : 'bg-emerald-500 hover:bg-emerald-400 border-emerald-400 text-slate-950'
                   }`}
                 >
                   {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -416,9 +416,9 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
                     type="button"
                     disabled={currentTurnIndex <= 0}
                     onClick={handlePrevTurn}
-                    className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] disabled:opacity-40 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-4 h-4 text-blue-400" />
                   </button>
                   <span className="text-[11px] font-mono font-bold px-2">
                     {currentTurnIndex + 1}/{studioPackage.dialogue.length}
@@ -427,9 +427,9 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
                     type="button"
                     disabled={currentTurnIndex >= studioPackage.dialogue.length - 1}
                     onClick={handleNextTurn}
-                    className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] disabled:opacity-40 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-4 h-4 text-blue-400" />
                   </button>
                 </div>
               </div>

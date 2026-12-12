@@ -1,513 +1,395 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { ThemeMode } from '../types/tracker';
+import { getThemeIdentity } from '../data/themesCatalog';
+import { Logo } from './Logo';
+
+export type ModeTransitionPhase =
+  | 'launching'
+  | 'shine'
+  | 'settle'
+  | 'returning'
+  | 'handoff';
 
 export interface ActiveModeTransition {
   key: number;
+  fromTheme: ThemeMode;
   targetTheme: ThemeMode;
-  x: number;
-  y: number;
-  radius: number;
-  manhattan: number;
-  vw: number;
-  vh: number;
-  usesFallback?: boolean;
+  phase: ModeTransitionPhase;
+  isCrossFaded: boolean;
+  baseSize: number;
+  startDx: number;
+  startDy: number;
+  startScale: number;
+  endDx: number;
+  endDy: number;
+  endScale: number;
 }
 
 interface ThemeTransitionOverlayProps {
   transition: ActiveModeTransition | null;
 }
 
-const MODE_CLASS: Record<ThemeMode, string> = {
-  dark: 'theme-fx-dusk',
-  light: 'theme-fx-pearl',
-  gold: 'theme-fx-amber',
-  matrix: 'theme-fx-jade',
-  cyberpunk: 'theme-fx-prism',
-};
-
-const OCTAGON_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
-
-function buildPolygonPoints(
-  cx: number,
-  cy: number,
-  r: number,
-  anglesDeg: number[]
-): string {
-  return anglesDeg
-    .map((deg) => {
-      const rad = (deg * Math.PI) / 180;
-      return `${(cx + Math.cos(rad) * r).toFixed(2)},${(cy + Math.sin(rad) * r).toFixed(2)}`;
-    })
-    .join(' ');
-}
-
 export const ThemeTransitionOverlay: React.FC<ThemeTransitionOverlayProps> = ({ transition }) => {
   const uid = useId().replace(/:/g, '');
+  const [hasLaunchedFrame, setHasLaunchedFrame] = useState(false);
+
+  useEffect(() => {
+    if (!transition) {
+      setHasLaunchedFrame(false);
+      return;
+    }
+    setHasLaunchedFrame(false);
+    let innerRaf = 0;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        setHasLaunchedFrame(true);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf) window.cancelAnimationFrame(innerRaf);
+    };
+  }, [transition?.key]);
+
   if (!transition) return null;
 
-  const { targetTheme, x, y, radius, manhattan, vw, vh, usesFallback } = transition;
-  const modeClass = MODE_CLASS[targetTheme] || MODE_CLASS.dark;
-  const fallbackClass = usesFallback ? 'theme-fx-fallback' : '';
+  const {
+    fromTheme,
+    targetTheme,
+    phase,
+    isCrossFaded,
+    baseSize,
+    startDx,
+    startDy,
+    startScale,
+    endDx,
+    endDy,
+    endScale,
+  } = transition;
 
-  const safeW = Math.max(320, vw || 1280);
-  const safeH = Math.max(320, vh || 720);
-  const cx = safeW * 0.5;
-  const cy = safeH * 0.5;
-  // Base radius guaranteed completely inside [0..safeW, 0..safeH] so snapshots never clip edges
-  const baseRadius = Math.max(110, Math.min(safeW, safeH) * 0.42);
-  const scaleRadius = Math.max(1.2, radius / baseRadius);
-  const scaleOctagon = Math.max(1.3, (radius * 1.12) / baseRadius);
-  const scaleDiamond = Math.max(1.4, manhattan / baseRadius);
+  const fromOpt = getThemeIdentity(fromTheme).optical;
+  const toOpt = getThemeIdentity(targetTheme).optical;
 
-  const rootVars = {
-    '--fx-x': `${x}px`,
-    '--fx-y': `${y}px`,
-    '--fx-dx': `${(x - cx).toFixed(2)}px`,
-    '--fx-dy': `${(y - cy).toFixed(2)}px`,
-    '--fx-scale-r': scaleRadius.toFixed(4),
-    '--fx-scale-oct': scaleOctagon.toFixed(4),
-    '--fx-scale-d': scaleDiamond.toFixed(4),
-  } as React.CSSProperties;
+  const isRisingOrAtCenter =
+    phase === 'launching' || phase === 'shine' || phase === 'settle';
+  const isStarMounted =
+    phase === 'shine' || phase === 'settle' || phase === 'returning' || phase === 'handoff';
 
-  // Precompute Jade octagon geometry
-  const octOuter = buildPolygonPoints(cx, cy, baseRadius, OCTAGON_ANGLES);
-  const octInner = buildPolygonPoints(cx, cy, baseRadius * 0.87, OCTAGON_ANGLES);
-  const octCore = buildPolygonPoints(cx, cy, baseRadius * 0.71, [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5]);
+  // Backdrop veil visibility: fades in during launch (~580ms), fades out smoothly on return (~540ms)
+  const veilVisible = hasLaunchedFrame && isRisingOrAtCenter;
+  const veilTransition =
+    phase === 'returning' || phase === 'handoff'
+      ? 'opacity 540ms ease-out'
+      : 'opacity 580ms ease-out';
 
-  // Precompute Prism diamond geometry
-  const diaOuter = `${(cx + baseRadius).toFixed(2)},${cy.toFixed(2)} ${cx.toFixed(2)},${(cy + baseRadius).toFixed(2)} ${(cx - baseRadius).toFixed(2)},${cy.toFixed(2)} ${cx.toFixed(2)},${(cy - baseRadius).toFixed(2)}`;
-  const diaMid = `${(cx + baseRadius * 0.94).toFixed(2)},${cy.toFixed(2)} ${cx.toFixed(2)},${(cy + baseRadius * 0.94).toFixed(2)} ${(cx - baseRadius * 0.94).toFixed(2)},${cy.toFixed(2)} ${cx.toFixed(2)},${(cy - baseRadius * 0.94).toFixed(2)}`;
-  const diaInner = `${(cx + baseRadius * 0.84).toFixed(2)},${cy.toFixed(2)} ${cx.toFixed(2)},${(cy + baseRadius * 0.84).toFixed(2)} ${(cx - baseRadius * 0.84).toFixed(2)},${cy.toFixed(2)} ${cx.toFixed(2)},${(cy - baseRadius * 0.84).toFixed(2)}`;
+  // Compute exact logo transform + easing for each stage
+  let logoTransform = `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)})`;
+  let logoTransition = 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1)';
 
-  // Precompute Amber 24-tick solar astrolabe spokes
-  const astrolabeTicks = Array.from({ length: 24 }, (_, idx) => {
-    const deg = idx * 15;
-    const rad = (deg * Math.PI) / 180;
-    const isCardinal = idx % 6 === 0;
-    const r0 = baseRadius * (isCardinal ? 0.78 : 0.88);
-    const r1 = baseRadius * 0.985;
-    return {
-      key: deg,
-      isCardinal,
-      x1: cx + Math.cos(rad) * r0,
-      y1: cy + Math.sin(rad) * r0,
-      x2: cx + Math.cos(rad) * r1,
-      y2: cy + Math.sin(rad) * r1,
-    };
-  });
+  if (phase === 'launching') {
+    if (hasLaunchedFrame) {
+      logoTransform = 'translate3d(0px, 0px, 0) scale(1.16)';
+    }
+    logoTransition = 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1)';
+  } else if (phase === 'shine') {
+    logoTransform = 'translate3d(0px, 0px, 0) scale(1.24)';
+    logoTransition = 'transform 940ms ease-in-out';
+  } else if (phase === 'settle') {
+    logoTransform = 'translate3d(0px, 0px, 0) scale(1.18)';
+    logoTransition = 'transform 280ms ease-in-out';
+  } else if (phase === 'returning' || phase === 'handoff') {
+    logoTransform = `translate3d(${endDx.toFixed(2)}px, ${endDy.toFixed(2)}px, 0) scale(${endScale.toFixed(4)})`;
+    logoTransition = 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)';
+  }
 
-  // Precompute Prism 12 dispersion rays
-  const prismRays = Array.from({ length: 12 }, (_, idx) => {
-    const deg = idx * 30 + 15;
-    const rad = (deg * Math.PI) / 180;
-    const colors = ['#22d3ee', '#e879f9', '#fb7185', '#fde047'];
-    return {
-      key: deg,
-      color: colors[idx % colors.length],
-      x1: cx + Math.cos(rad) * (baseRadius * 0.16),
-      y1: cy + Math.sin(rad) * (baseRadius * 0.16),
-      x2: cx + Math.cos(rad) * (baseRadius * 0.98),
-      y2: cy + Math.sin(rad) * (baseRadius * 0.98),
-    };
-  });
-
-  // Precompute Dusk starlight meridian points
-  const duskStars = Array.from({ length: 16 }, (_, idx) => {
-    const deg = idx * 22.5 + 11.25;
-    const rad = (deg * Math.PI) / 180;
-    const rDist = baseRadius * (idx % 2 === 0 ? 0.92 : 0.78);
-    return {
-      key: deg,
-      px: cx + Math.cos(rad) * rDist,
-      py: cy + Math.sin(rad) * rDist,
-      size: idx % 4 === 0 ? 3.4 : 2.1,
-    };
-  });
-
-  // Precompute Pearl diagonal sunbeam blade coordinates inside [0..safeW, 0..safeH]
-  const pearlTopX = safeW * 0.225;
-  const pearlBotX = safeW * 0.775;
-  const pearlSlopeDx = pearlBotX - pearlTopX; // +0.55 * safeW matches polygon clip-path slope!
+  const rootOpacity = phase === 'handoff' ? 0 : 1;
 
   return (
     <div
       key={transition.key}
       aria-hidden="true"
-      className={`theme-fx-root fixed inset-0 z-[2147483647] pointer-events-none overflow-hidden ${modeClass} ${fallbackClass}`}
-      style={rootVars}
+      className="theme-star-overlay fixed inset-0 z-[2147483647] pointer-events-none overflow-hidden flex items-center justify-center"
+      style={{
+        opacity: rootOpacity,
+        transition: 'opacity 200ms ease-out',
+      }}
     >
-      {/* Layer 1: Atmospheric Glow Wash */}
-      <div className="theme-fx-glow-layer fixed inset-0 pointer-events-none" />
-
-      {/* Layer 2: Primary Wavefront Crest (pixel-locked to View Transition boundary) */}
-      <div className="theme-fx-ring-layer fixed inset-0 pointer-events-none">
-        <svg
-          width={safeW}
-          height={safeH}
-          viewBox={`0 0 ${safeW} ${safeH}`}
-          fill="none"
-          className="w-full h-full block"
-        >
-          <defs>
-            <filter id={`${uid}-softGlow`} x="-35%" y="-35%" width="170%" height="170%">
-              <feGaussianBlur stdDeviation="5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <linearGradient id={`${uid}-pearlBeam`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="rgba(186,230,253,0)" />
-              <stop offset="32%" stopColor="rgba(224,242,254,0.45)" />
-              <stop offset="50%" stopColor="rgba(255,255,255,0.96)" />
-              <stop offset="68%" stopColor="rgba(253,230,138,0.48)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-            </linearGradient>
-            <linearGradient id={`${uid}-duskCorona`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="50%" stopColor="#818cf8" />
-              <stop offset="100%" stopColor="#22d3ee" />
-            </linearGradient>
-            <linearGradient id={`${uid}-amberRim`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fef08a" />
-              <stop offset="50%" stopColor="#f59e0b" />
-              <stop offset="100%" stopColor="#fde047" />
-            </linearGradient>
-            <linearGradient id={`${uid}-jadeRim`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#86efac" />
-              <stop offset="50%" stopColor="#10b981" />
-              <stop offset="100%" stopColor="#34d399" />
-            </linearGradient>
-            <linearGradient id={`${uid}-prismCyan`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#22d3ee" />
-              <stop offset="50%" stopColor="#38bdf8" />
-              <stop offset="100%" stopColor="#e879f9" />
-            </linearGradient>
-          </defs>
-
-          {targetTheme === 'dark' && (
-            <g filter={`url(#${uid}-softGlow)`}>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius}
-                stroke={`url(#${uid}-duskCorona)`}
-                strokeWidth="3.5"
-                strokeOpacity="0.95"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.965}
-                stroke="#38bdf8"
-                strokeWidth="12"
-                strokeOpacity="0.16"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.91}
-                stroke="#a5b4fc"
-                strokeWidth="1.3"
-                strokeDasharray="10 18"
-                strokeOpacity="0.6"
-              />
-            </g>
-          )}
-
-          {targetTheme === 'light' && (
-            <g>
-              {/* Broad soft daylight caustic ribbon */}
-              <polygon
-                points={`${(pearlTopX - 110).toFixed(1)},0 ${(pearlTopX + 95).toFixed(1)},0 ${(pearlBotX + 95).toFixed(1)},${safeH} ${(pearlBotX - 110).toFixed(1)},${safeH}`}
-                fill={`url(#${uid}-pearlBeam)`}
-                opacity="0.72"
-              />
-              {/* Crisp white optical edge right on the moving curtain */}
-              <line
-                x1={pearlTopX}
-                y1={0}
-                x2={pearlBotX}
-                y2={safeH}
-                stroke="#ffffff"
-                strokeWidth="4"
-                strokeOpacity="0.95"
-                filter={`url(#${uid}-softGlow)`}
-              />
-              {/* Fine opal-cyan secondary reflection */}
-              <line
-                x1={pearlTopX - pearlSlopeDx * 0.06}
-                y1={0}
-                x2={pearlBotX - pearlSlopeDx * 0.06}
-                y2={safeH}
-                stroke="#7dd3fc"
-                strokeWidth="1.6"
-                strokeOpacity="0.65"
-              />
-            </g>
-          )}
-
-          {targetTheme === 'gold' && (
-            <g filter={`url(#${uid}-softGlow)`}>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius}
-                stroke={`url(#${uid}-amberRim)`}
-                strokeWidth="3.6"
-                strokeOpacity="0.96"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.955}
-                stroke="#fbbf24"
-                strokeWidth="14"
-                strokeOpacity="0.18"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.87}
-                stroke="#fde68a"
-                strokeWidth="1.4"
-                strokeDasharray="4 10"
-                strokeOpacity="0.65"
-              />
-            </g>
-          )}
-
-          {targetTheme === 'matrix' && (
-            <g filter={`url(#${uid}-softGlow)`}>
-              <polygon
-                points={octOuter}
-                stroke={`url(#${uid}-jadeRim)`}
-                strokeWidth="3.6"
-                strokeLinejoin="round"
-                strokeOpacity="0.96"
-              />
-              <polygon
-                points={octOuter}
-                stroke="#4ade80"
-                strokeWidth="12"
-                strokeLinejoin="round"
-                strokeOpacity="0.18"
-              />
-              <polygon
-                points={octInner}
-                stroke="#86efac"
-                strokeWidth="1.35"
-                strokeDasharray="12 10"
-                strokeLinejoin="round"
-                strokeOpacity="0.62"
-              />
-            </g>
-          )}
-
-          {targetTheme === 'cyberpunk' && (
-            <g filter={`url(#${uid}-softGlow)`}>
-              <polygon
-                points={diaOuter}
-                stroke={`url(#${uid}-prismCyan)`}
-                strokeWidth="4"
-                strokeLinejoin="miter"
-                strokeOpacity="0.98"
-              />
-              <polygon
-                points={diaOuter}
-                stroke="#22d3ee"
-                strokeWidth="14"
-                strokeOpacity="0.22"
-              />
-              <polygon
-                points={diaMid}
-                stroke="#e879f9"
-                strokeWidth="2.2"
-                strokeOpacity="0.78"
-              />
-            </g>
-          )}
-        </svg>
+      {/* 1. Ambient Backdrop Veil with Gentle Blur (dual stacked opacity layers) */}
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          opacity: veilVisible ? 1 : 0,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          transition: veilTransition,
+        }}
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background: fromOpt.veilBg,
+            opacity: isCrossFaded ? 0 : 1,
+            transition: 'opacity 940ms ease-in-out',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background: toOpt.veilBg,
+            opacity: isCrossFaded ? 1 : 0,
+            transition: 'opacity 940ms ease-in-out',
+          }}
+        />
       </div>
 
-      {/* Layer 3: Counter-Rotating Optical Refraction / Dispersion Layer */}
-      <div className="theme-fx-refract-layer fixed inset-0 pointer-events-none">
-        <svg
-          width={safeW}
-          height={safeH}
-          viewBox={`0 0 ${safeW} ${safeH}`}
-          fill="none"
-          className="w-full h-full block"
+      {/* 2. Soft Borderless Outward Radial Mist During Theme Melt */}
+      {isCrossFaded && (
+        <div
+          className="theme-star-mist-active fixed pointer-events-none rounded-full"
+          style={{
+            width: Math.max(280, baseSize * 3.1),
+            height: Math.max(280, baseSize * 3.1),
+          }}
         >
-          {targetTheme === 'dark' && (
-            <g>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.85}
-                stroke="#6366f1"
-                strokeWidth="1.5"
-                strokeDasharray="36 22 8 22"
-                strokeOpacity="0.68"
-              />
-              {duskStars.map((star) => (
-                <circle
-                  key={star.key}
-                  cx={star.px}
-                  cy={star.py}
-                  r={star.size}
-                  fill={star.key % 45 === 11.25 ? '#e0f2fe' : '#818cf8'}
-                  fillOpacity="0.88"
-                />
-              ))}
-            </g>
-          )}
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background: fromOpt.mistBg,
+              opacity: isCrossFaded ? 0.12 : 0.9,
+              transition: 'opacity 940ms ease-in-out',
+            }}
+          />
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background: toOpt.mistBg,
+              opacity: isCrossFaded ? 0.95 : 0,
+              transition: 'opacity 940ms ease-in-out',
+            }}
+          />
+        </div>
+      )}
 
-          {targetTheme === 'light' && (
-            <g>
-              {/* Soft frosted pearl-rose refraction band trailing the main blade */}
-              <polygon
-                points={`${(pearlTopX + 20).toFixed(1)},0 ${(pearlTopX + 165).toFixed(1)},0 ${(pearlBotX + 165).toFixed(1)},${safeH} ${(pearlBotX + 20).toFixed(1)},${safeH}`}
-                fill="#e0f2fe"
-                fillOpacity="0.26"
-              />
-              <line
-                x1={pearlTopX + 75}
-                y1={0}
-                x2={pearlBotX + 75}
-                y2={safeH}
-                stroke="#bae6fd"
-                strokeWidth="2"
-                strokeOpacity="0.58"
-              />
-              <line
-                x1={pearlTopX - 42}
-                y1={0}
-                x2={pearlBotX - 42}
-                y2={safeH}
-                stroke="#fde68a"
-                strokeWidth="1.8"
-                strokeOpacity="0.45"
-              />
-            </g>
-          )}
-
-          {targetTheme === 'gold' && (
-            <g>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.93}
-                stroke="#fbbf24"
-                strokeWidth="1.3"
-                strokeDasharray="20 14"
-                strokeOpacity="0.72"
-              />
-              {astrolabeTicks.map((t) => (
-                <line
-                  key={t.key}
-                  x1={t.x1}
-                  y1={t.y1}
-                  x2={t.x2}
-                  y2={t.y2}
-                  stroke={t.isCardinal ? '#fef08a' : '#f59e0b'}
-                  strokeWidth={t.isCardinal ? 2.6 : 1.4}
-                  strokeOpacity={t.isCardinal ? 0.92 : 0.65}
-                  strokeLinecap="round"
-                />
-              ))}
-            </g>
-          )}
-
-          {targetTheme === 'matrix' && (
-            <g>
-              <polygon
-                points={octCore}
-                stroke="#34d399"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-                strokeOpacity="0.75"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={baseRadius * 0.56}
-                stroke="#6ee7b7"
-                strokeWidth="1.4"
-                strokeDasharray="8 14"
-                strokeOpacity="0.58"
-              />
-            </g>
-          )}
-
-          {targetTheme === 'cyberpunk' && (
-            <g>
-              {/* Spectral RGB / Rose-Violet-Gold trailing dispersion diamond */}
-              <polygon
-                points={diaInner}
-                stroke="#fb7185"
-                strokeWidth="3.2"
-                strokeOpacity="0.86"
-              />
-              <polygon
-                points={diaMid}
-                stroke="#fde047"
-                strokeWidth="1.6"
-                strokeDasharray="16 14"
-                strokeOpacity="0.72"
-              />
-            </g>
-          )}
-        </svg>
-      </div>
-
-      {/* Layer 4: Radial Dispersion Rays & Origin Spark */}
-      <div className="theme-fx-rays-layer fixed inset-0 pointer-events-none">
-        <svg
-          width={safeW}
-          height={safeH}
-          viewBox={`0 0 ${safeW} ${safeH}`}
-          fill="none"
-          className="w-full h-full block"
+      {/* 3. Centered Animated Logo Stage (launches from anchor -> center -> returns to anchor) */}
+      <div
+        className="relative flex items-center justify-center"
+        style={{
+          width: baseSize,
+          height: baseSize,
+          transform: logoTransform,
+          transformOrigin: 'center center',
+          transition: logoTransition,
+          willChange: 'transform',
+        }}
+      >
+        {/* 3a. Outer Halo Bloom (dual stacked opacity layers) */}
+        <div
+          className="absolute pointer-events-none rounded-full"
+          style={{
+            inset: '-58%',
+            opacity: veilVisible ? 1 : 0,
+            transition: veilTransition,
+          }}
         >
-          {targetTheme === 'cyberpunk' &&
-            prismRays.map((ray) => (
-              <line
-                key={ray.key}
-                x1={ray.x1}
-                y1={ray.y1}
-                x2={ray.x2}
-                y2={ray.y2}
-                stroke={ray.color}
-                strokeWidth="1.8"
-                strokeOpacity="0.62"
-                strokeLinecap="round"
-              />
-            ))}
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background: fromOpt.haloBg,
+              opacity: isCrossFaded ? 0 : 1,
+              transition: 'opacity 940ms ease-in-out',
+            }}
+          />
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background: toOpt.haloBg,
+              opacity: isCrossFaded ? 1 : 0,
+              transition: 'opacity 940ms ease-in-out',
+            }}
+          />
+        </div>
 
-          {(targetTheme === 'gold' || targetTheme === 'dark' || targetTheme === 'matrix') &&
-            astrolabeTicks
-              .filter((_, i) => i % 2 === 0)
-              .map((t) => (
-                <line
-                  key={t.key}
-                  x1={cx + (t.x1 - cx) * 0.35}
-                  y1={cy + (t.y1 - cy) * 0.35}
-                  x2={t.x2}
-                  y2={t.y2}
-                  stroke={
-                    targetTheme === 'gold'
-                      ? '#fde047'
-                      : targetTheme === 'matrix'
-                      ? '#4ade80'
-                      : '#38bdf8'
-                  }
-                  strokeWidth="1.2"
-                  strokeOpacity="0.34"
-                  strokeLinecap="round"
-                />
-              ))}
-        </svg>
+        {/* 3b. Counter-Rotating Tinted Star Corona Behind Logo */}
+        {isStarMounted && (
+          <div
+            className="theme-star-corona-active absolute pointer-events-none flex items-center justify-center"
+            style={{ inset: '-86%' }}
+          >
+            <svg
+              viewBox="0 0 100 100"
+              className="absolute inset-0 w-full h-full overflow-visible"
+              style={{
+                filter: 'blur(2.4px)',
+                opacity: isCrossFaded ? 0 : 0.85,
+                transition: 'opacity 940ms ease-in-out',
+              }}
+            >
+              <defs>
+                <radialGradient id={`${uid}-coronaOld`} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={fromOpt.coronaColor} stopOpacity="0.92" />
+                  <stop offset="45%" stopColor={fromOpt.coronaSecondary} stopOpacity="0.56" />
+                  <stop offset="100%" stopColor={fromOpt.coronaSecondary} stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <path
+                d="M50 2 L53.6 44.5 L84 16 L55.5 46.4 L98 50 L55.5 53.6 L84 84 L53.6 55.5 L50 98 L46.4 55.5 L16 84 L44.5 53.6 L2 50 L44.5 46.4 L16 16 L46.4 44.5 Z"
+                fill={`url(#${uid}-coronaOld)`}
+              />
+            </svg>
+            <svg
+              viewBox="0 0 100 100"
+              className="absolute inset-0 w-full h-full overflow-visible"
+              style={{
+                filter: 'blur(2.4px)',
+                opacity: isCrossFaded ? 0.9 : 0,
+                transition: 'opacity 940ms ease-in-out',
+              }}
+            >
+              <defs>
+                <radialGradient id={`${uid}-coronaNew`} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={toOpt.coronaColor} stopOpacity="0.94" />
+                  <stop offset="45%" stopColor={toOpt.coronaSecondary} stopOpacity="0.58" />
+                  <stop offset="100%" stopColor={toOpt.coronaSecondary} stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <path
+                d="M50 2 L53.6 44.5 L84 16 L55.5 46.4 L98 50 L55.5 53.6 L84 84 L53.6 55.5 L50 98 L46.4 55.5 L16 84 L44.5 53.6 L2 50 L44.5 46.4 L16 16 L46.4 44.5 Z"
+                fill={`url(#${uid}-coronaNew)`}
+              />
+            </svg>
+          </div>
+        )}
+
+        {/* 3c. Website's Own Existing Circular Logo with Dual-Layer Border Glow, Inner Prism Tint & Diagonal Sheen */}
+        <div className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-slate-950 shadow-xl">
+          <Logo size="2xl" eager borderless className="w-full h-full rounded-full" />
+
+          {/* Dual Stacked Inner Prism Tint Layers */}
+          <div
+            className="absolute inset-0 rounded-full pointer-events-none"
+            style={{
+              background: fromOpt.prismTint,
+              opacity: isRisingOrAtCenter && !isCrossFaded ? 0.85 : 0,
+              mixBlendMode: 'screen',
+              transition: 'opacity 940ms ease-in-out',
+            }}
+          />
+          <div
+            className="absolute inset-0 rounded-full pointer-events-none"
+            style={{
+              background: toOpt.prismTint,
+              opacity: isRisingOrAtCenter && isCrossFaded ? 0.85 : 0,
+              mixBlendMode: 'screen',
+              transition: 'opacity 940ms ease-in-out',
+            }}
+          />
+
+          {/* Silky Diagonal Light Sheen Gliding Smoothly Across Logo Surface */}
+          {isStarMounted && (
+            <div
+              className="theme-star-sheen-active absolute pointer-events-none"
+              style={{
+                inset: '-35%',
+                background:
+                  'linear-gradient(90deg, transparent 22%, rgba(255,255,255,0.14) 40%, rgba(255,255,255,0.68) 50%, rgba(255,255,255,0.14) 60%, transparent 78%)',
+              }}
+            />
+          )}
+        </div>
+
+        {/* Dual Stacked Logo Border Glow Rings */}
+        <div
+          className="absolute inset-0 rounded-full pointer-events-none"
+          style={{
+            border: `2px solid ${fromOpt.borderColor}`,
+            boxShadow: fromOpt.borderGlow,
+            opacity: veilVisible && !isCrossFaded ? 1 : 0,
+            transition: 'opacity 940ms ease-in-out',
+          }}
+        />
+        <div
+          className="absolute inset-0 rounded-full pointer-events-none"
+          style={{
+            border: `2px solid ${toOpt.borderColor}`,
+            boxShadow: toOpt.borderGlow,
+            opacity: veilVisible && isCrossFaded ? 1 : 0,
+            transition: 'opacity 940ms ease-in-out',
+          }}
+        />
+
+        {/* 3d. Soft Radial Light Core Glowing Outward Across Center */}
+        {isStarMounted && (
+          <div
+            className="theme-star-core-active absolute pointer-events-none rounded-full"
+            style={{
+              inset: '-26%',
+              background:
+                'radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.28) 32%, transparent 70%)',
+              mixBlendMode: 'screen',
+            }}
+          />
+        )}
+
+        {/* 3e. Crisp 8-Point White Optical Star Slowly Expanding & Rotating Smoothly */}
+        {isStarMounted && (
+          <div
+            className="theme-star-white-active absolute pointer-events-none flex items-center justify-center"
+            style={{ inset: '-78%' }}
+          >
+            <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
+              <defs>
+                <radialGradient id={`${uid}-whiteStar`} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                  <stop offset="32%" stopColor="#ffffff" stopOpacity="0.88" />
+                  <stop offset="72%" stopColor="#ffffff" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              {/* 4 Major Cardinal Needle Points + 4 Minor Diagonal Points */}
+              <path
+                d="M50 0 L52 46.5 L77 23 L53.5 48 L100 50 L53.5 52 L77 77 L52 53.5 L50 100 L48 53.5 L23 77 L46.5 52 L0 50 L46.5 48 L23 23 L48 46.5 Z"
+                fill={`url(#${uid}-whiteStar)`}
+              />
+              <circle cx="50" cy="50" r="6.5" fill="#ffffff" fillOpacity="0.92" />
+            </svg>
+          </div>
+        )}
+
+        {/* 3f. Three Small Corner Sparkle Glints Twinkling Gently Along Logo Edges */}
+        {isStarMounted && (
+          <>
+            <svg
+              viewBox="0 0 24 24"
+              className="theme-star-sparkle-a absolute pointer-events-none"
+              style={{ width: 20, height: 20, top: '-4%', left: '8%' }}
+            >
+              <path
+                d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z"
+                fill="#ffffff"
+              />
+            </svg>
+            <svg
+              viewBox="0 0 24 24"
+              className="theme-star-sparkle-b absolute pointer-events-none"
+              style={{ width: 17, height: 17, top: '14%', right: '-6%' }}
+            >
+              <path
+                d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z"
+                fill={isCrossFaded ? toOpt.sparkleColor : fromOpt.sparkleColor}
+              />
+            </svg>
+            <svg
+              viewBox="0 0 24 24"
+              className="theme-star-sparkle-c absolute pointer-events-none"
+              style={{ width: 18, height: 18, bottom: '-2%', left: '14%' }}
+            >
+              <path
+                d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z"
+                fill="#ffffff"
+              />
+            </svg>
+          </>
+        )}
       </div>
     </div>
   );

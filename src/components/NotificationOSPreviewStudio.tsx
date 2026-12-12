@@ -180,14 +180,14 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
       {/* Device & Scenario Option Controls */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-1">
         {/* Device Selector: Mobile / Tablet / Desktop */}
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+        <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
           <button
             type="button"
             onClick={() => handleSelectDevice('mobile')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
               device === 'mobile'
-                ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--accent-primary)] border-blue-400 text-[var(--text-inverse)] shadow-sm'
+                : 'border-blue-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Smartphone className="w-3.5 h-3.5 shrink-0" />
@@ -196,10 +196,10 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
           <button
             type="button"
             onClick={() => handleSelectDevice('tablet')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
               device === 'tablet'
-                ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--accent-primary)] border-blue-400 text-[var(--text-inverse)] shadow-sm'
+                : 'border-blue-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Tablet className="w-3.5 h-3.5 shrink-0" />
@@ -208,10 +208,10 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
           <button
             type="button"
             onClick={() => handleSelectDevice('pc')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
               device === 'pc'
-                ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--accent-primary)] border-blue-400 text-[var(--text-inverse)] shadow-sm'
+                : 'border-blue-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Monitor className="w-3.5 h-3.5 shrink-0" />
@@ -220,14 +220,14 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
         </div>
 
         {/* Action Scenario Selector: What you can do with the notification */}
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+        <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
           <button
             type="button"
             onClick={() => handleSelectScenario('arrive')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
               scenario === 'arrive'
-                ? 'bg-emerald-500 text-slate-950 font-extrabold'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-extrabold'
+                : 'border-emerald-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             How It Arrives
@@ -235,10 +235,10 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
           <button
             type="button"
             onClick={() => handleSelectScenario('mark_done')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
               scenario === 'mark_done'
-                ? 'bg-emerald-500 text-slate-950 font-extrabold'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-extrabold'
+                : 'border-emerald-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Tap Mark Done
@@ -246,10 +246,10 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
           <button
             type="button"
             onClick={() => handleSelectScenario('open_target')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
               scenario === 'open_target'
-                ? 'bg-emerald-500 text-slate-950 font-extrabold'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-extrabold'
+                : 'border-emerald-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Tap View Target
@@ -276,13 +276,13 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
       </div>
 
       {/* Compact Video Playback & Phase Bar */}
-      <div className="shrink-0 flex items-center gap-2.5 px-1">
+      <div className="shrink-0 flex flex-wrap items-center gap-2.5 px-1">
         <button
           type="button"
           onClick={() => setIsPlaying((p) => !p)}
-          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[11px] font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
         >
-          {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+          {isPlaying ? <Pause className="w-3 h-3 text-blue-400" /> : <Play className="w-3 h-3 text-blue-400" />}
           <span>{isPlaying ? 'Pause' : 'Play'}</span>
         </button>
         <button
@@ -292,7 +292,7 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
             setProgress(0);
             setIsPlaying(true);
           }}
-          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1 cursor-pointer shrink-0"
+          className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/75 hover:border-rose-400 text-[11px] font-bold text-rose-400 flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
           title="Replay animation"
           aria-label="Replay animation"
         >

@@ -207,7 +207,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
               type="button"
               onClick={() => startCuratedDsrTest(selectedStream)}
               disabled={loadingLive}
-              className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-blue-500/70 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-normal text-center max-w-full"
             >
               <PlayCircle className="w-4 h-4 shrink-0" />
               <span>Start Instant DSR SST Test</span>
@@ -217,7 +217,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
               type="button"
               onClick={startLiveFreshDsrTest}
               disabled={loadingLive}
-              className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400/60 border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-normal text-center max-w-full"
             >
               {loadingLive ? (
                 <Loader2 className="w-4 h-4 animate-spin shrink-0 text-cyan-400" />
@@ -376,12 +376,12 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-color)]/60">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-color)]/60">
               <button
                 type="button"
                 disabled={currentIdx === 0}
                 onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
               >
                 Previous
               </button>
@@ -390,7 +390,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setCurrentIdx((i) => i + 1)}
-                  className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-cyan-300/70 text-slate-950 font-black text-xs cursor-pointer"
                 >
                   Next Question
                 </button>
@@ -398,7 +398,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
                 <button
                   type="button"
                   onClick={handleSubmitTest}
-                  className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 border border-emerald-300/70 text-slate-950 font-black text-xs cursor-pointer whitespace-normal text-center max-w-full"
                 >
                   Submit DSR Test ({Object.keys(answers).length}/{questions.length})
                 </button>
@@ -408,7 +408,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
         ) : (
           <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 sm:p-6 shadow-sm space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-color)]">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--text-secondary)]">
                   DIGRAJ SINGH RAJPUT test · Completed
                 </p>
@@ -421,7 +421,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => startCuratedDsrTest(selectedStream)}
-                  className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-rose-500/80 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                   <span>Retake DSR Test</span>

@@ -733,13 +733,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Compact Action Strip: Profile Switcher Dropdown + Add New + Reset */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {profiles.length > 1 && onSelectProfile && (
               <div className="relative" ref={profileMenuRef}>
                 <button
                   type="button"
                   onClick={() => setIsProfileMenuOpen((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-normal text-center max-w-full"
                 >
                   <Users className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   <span>Switch ({profiles.length})</span>
@@ -788,7 +788,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onNewProfile}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-normal text-center max-w-full"
               >
                 <Plus className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                 <span>Add Profile</span>
@@ -798,7 +798,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setShowProfileResetConfirm(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] hover:border-rose-500/50 hover:text-rose-400 border border-[var(--border-color)] text-[var(--text-secondary)] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] hover:border-rose-400 border border-rose-500/80 text-rose-400 flex items-center gap-1.5 cursor-pointer transition-colors whitespace-normal text-center max-w-full"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               <span>Reset</span>
@@ -821,7 +821,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProfileResetConfirm(false)}
-                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                className="p-1.5 rounded-lg text-rose-400 border border-rose-500/75 hover:border-rose-400 hover:bg-rose-500/15 cursor-pointer transition-colors"
                 aria-label="Close reset options"
               >
                 <X className="w-4 h-4" />
@@ -836,9 +836,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setShowProfileResetConfirm(false);
                   onResetTracker();
                 }}
-                className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-rose-500/55 hover:border-rose-400 transition-colors cursor-pointer flex items-start gap-3"
+                className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-rose-500/80 hover:border-rose-400 transition-colors cursor-pointer flex items-start gap-3"
               >
-                <div className="w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-rose-500/50 text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
                   <User className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -859,9 +859,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onResetActivities?.();
                   showToast('Chapter activities cleared! All In Progress & Completed marks reset ✓');
                 }}
-                className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-amber-500/55 hover:border-amber-400 transition-colors cursor-pointer flex items-start gap-3"
+                className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-amber-500/75 hover:border-amber-400 transition-colors cursor-pointer flex items-start gap-3"
               >
-                <div className="w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-amber-500/50 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -885,9 +885,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     onResetTracker();
                   }
                 }}
-                className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--accent-primary)]/55 hover:border-[var(--accent-primary)] transition-colors cursor-pointer flex items-start gap-3"
+                className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/70 hover:border-blue-400 transition-colors cursor-pointer flex items-start gap-3"
               >
-                <div className="w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-blue-500/50 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
                   <LogOut className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -907,7 +907,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProfileResetConfirm(false)}
-                className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1002,7 +1002,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       disabled={cloudBusy}
                       onClick={handleManualCloudPush}
-                      className="px-3.5 py-2 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-opacity"
+                      className="px-3.5 py-2 rounded-lg bg-[var(--accent-primary)] border border-blue-500/70 hover:opacity-90 disabled:opacity-60 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-opacity"
                     >
                       {cloudBusy ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -1016,7 +1016,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       disabled={cloudBusy}
                       onClick={handleManualCloudPull}
-                      className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] disabled:opacity-60 text-[var(--text-primary)] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 disabled:opacity-60 text-[var(--text-primary)] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors max-w-full whitespace-normal text-left"
                     >
                       <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                       <span>Restore Latest from Cloud</span>
@@ -1026,7 +1026,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       disabled={cloudBusy}
                       onClick={handleCloudSignOut}
-                      className="ml-auto px-3 py-2 rounded-lg bg-[var(--bg-elevated)] hover:border-rose-500/50 hover:text-rose-400 border border-[var(--border-color)] text-[var(--text-secondary)] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="sm:ml-auto px-3 py-2 rounded-lg bg-[var(--bg-elevated)] hover:border-rose-400 text-rose-400 border border-rose-500/80 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <LogOut className="w-3.5 h-3.5 shrink-0" />
                       <span>Sign Out</span>
@@ -1183,18 +1183,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                   <button
                     type="button"
                     onClick={handleSelectCoreSubjects}
-                    className="text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] bg-[var(--bg-elevated)] px-2.5 py-1 rounded-md border border-[var(--border-color)] cursor-pointer whitespace-nowrap"
+                    className="text-[11px] font-semibold text-[var(--text-primary)] hover:border-blue-400 bg-[var(--bg-elevated)] px-2.5 py-1 rounded-md border border-blue-500/65 cursor-pointer whitespace-normal text-center transition-colors"
                   >
                     5 Core
                   </button>
                   <button
                     type="button"
                     onClick={handleSelectAllSubjects}
-                    className="text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] bg-[var(--bg-elevated)] px-2.5 py-1 rounded-md border border-[var(--border-color)] cursor-pointer whitespace-nowrap"
+                    className="text-[11px] font-semibold text-[var(--text-primary)] hover:border-blue-400 bg-[var(--bg-elevated)] px-2.5 py-1 rounded-md border border-blue-500/65 cursor-pointer whitespace-normal text-center transition-colors"
                   >
                     All {CLASS_10_SUBJECTS.length}
                   </button>
@@ -1202,9 +1202,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     href={getWebSyllabusSearchUrl(settingsSubjectSearch)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] font-semibold text-[var(--accent-primary)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] px-2.5 py-1 rounded-md border border-[var(--border-color)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="text-[11px] font-semibold text-[var(--accent-primary)] bg-[var(--bg-elevated)] hover:border-blue-400 px-2.5 py-1 rounded-md border border-blue-500/65 inline-flex items-center gap-1 cursor-pointer whitespace-normal text-center transition-colors"
                   >
-                    <ExternalLink className="w-3 h-3" />
+                    <ExternalLink className="w-3 h-3 shrink-0" />
                     <span>Web Syllabus</span>
                   </a>
                 </div>
@@ -1274,7 +1274,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         onClick={() => handleSettingsGoogleCatalogSearch('subjects', settingsSubjectSearch)}
                         disabled={catalogSearchLoading}
-                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--accent-primary)] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
                       >
                         <Globe className="w-3 h-3" />
                         <span>{catalogSearchLoading ? '...' : 'PDFs'}</span>
@@ -1409,7 +1409,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     setModalChapterSearch('');
                                     handleEditChaptersOnly(e, sub);
                                   }}
-                                  className="text-[10px] font-bold text-[var(--accent-primary)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] px-2 py-0.5 rounded border border-[var(--border-color)] cursor-pointer whitespace-nowrap"
+                                  className="text-[10px] font-bold text-[var(--accent-primary)] bg-[var(--bg-card)] hover:border-blue-400 px-2 py-0.5 rounded border border-blue-500/65 cursor-pointer whitespace-nowrap transition-colors"
                                 >
                                   Edit Ch
                                 </button>
@@ -1481,7 +1481,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsAddCustomStageOpen((v) => !v)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--accent-primary)] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Custom</span>
@@ -1697,7 +1697,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => playCustomMorningNotificationSound(opt.id)}
-                                className="p-1.5 rounded bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--accent-primary)] border border-[var(--border-color)] cursor-pointer"
+                                className="p-1.5 rounded bg-[var(--bg-card)] hover:border-blue-400 text-[var(--accent-primary)] border border-blue-500/65 cursor-pointer transition-colors"
                                 title={`Test ${opt.name}`}
                               >
                                 <Volume2 className="w-3.5 h-3.5" />
@@ -1791,7 +1791,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       onClick={() => handleSettingsGoogleCatalogSearch('languages')}
                       disabled={catalogSearchLoading}
-                      className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--accent-primary)] font-bold text-[11px] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-bold text-[11px] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                     >
                       {catalogSearchLoading ? '...' : 'Verify'}
                     </button>
@@ -1914,7 +1914,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenVideoTour}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-[var(--accent-primary)] border border-[var(--border-color)] flex items-center justify-center shrink-0">
@@ -1982,7 +1982,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setChapterPickerSubject(null)}
-                className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)] cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-rose-400 border border-rose-500/80 hover:border-rose-400 hover:bg-rose-500/15 cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2023,24 +2023,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </a>
               </div>
 
-              <div className="flex items-center justify-between text-xs tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                 <span className="font-extrabold text-[var(--accent-primary)]">
                   {tempSelectedChapterIds.length} of{' '}
                   {chapterPickerSubject.groups.reduce((acc, g) => acc + g.chapters.length, 0)} Chapters Checked
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={handleSelectAllChaptersInModal}
-                    className="text-[11px] font-bold text-emerald-500 hover:underline cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-emerald-400 text-[11px] font-bold text-emerald-400 cursor-pointer transition-colors"
                   >
                     Select All
                   </button>
-                  <span className="text-[var(--text-muted)]">·</span>
                   <button
                     type="button"
                     onClick={handleDeselectAllChaptersInModal}
-                    className="text-[11px] font-bold text-rose-400 hover:underline cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-rose-500/80 hover:border-rose-400 text-[11px] font-bold text-rose-400 cursor-pointer transition-colors"
                   >
                     Deselect All
                   </button>
@@ -2114,21 +2113,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Modal Footer: Cancel and Save button */}
-            <div className="p-3 sm:p-4 border-t border-[var(--border-color)] bg-[var(--bg-elevated)] flex items-center justify-between gap-2">
+            <div className="p-3 sm:p-4 border-t border-[var(--border-color)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setChapterPickerSubject(null)}
-                className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveChaptersAndEnable}
-                className="px-5 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-black text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-opacity"
+                className="px-5 py-2 rounded-xl bg-[var(--accent-primary)] border border-emerald-500/70 hover:opacity-90 text-[var(--text-inverse)] font-black text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-opacity max-w-full whitespace-normal text-center"
               >
                 <span>Save &amp; Enable ({tempSelectedChapterIds.length})</span>
-                <Check className="w-4 h-4 stroke-[3]" />
+                <Check className="w-4 h-4 stroke-[3] shrink-0" />
               </button>
             </div>
           </div>

@@ -295,10 +295,10 @@ export const VoxPulseLive: React.FC = () => {
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-5">
+    <div className="p-3.5 sm:p-5 space-y-5 min-w-0 max-w-full overflow-x-hidden">
       {/* Voice & Role Configuration */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
+        <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5 min-w-0">
           <div className="text-xs font-black uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
             <Volume2 className="w-3.5 h-3.5" />
             <span>Select Mentor Voice</span>
@@ -310,10 +310,10 @@ export const VoxPulseLive: React.FC = () => {
                 type="button"
                 disabled={status !== 'idle'}
                 onClick={() => setSelectedVoice(v)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer disabled:opacity-50 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer disabled:opacity-50 transition-colors ${
                   selectedVoice === v
                     ? 'bg-sky-500 text-slate-950 border-sky-400'
-                    : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--bg-card)] border-blue-500/55 hover:border-sky-400 text-[var(--text-secondary)]'
                 }`}
               >
                 {v}
@@ -322,7 +322,7 @@ export const VoxPulseLive: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5">
+        <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5 min-w-0">
           <div className="text-xs font-black uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5" />
             <span>Session Style</span>
@@ -334,10 +334,10 @@ export const VoxPulseLive: React.FC = () => {
                 type="button"
                 disabled={status !== 'idle'}
                 onClick={() => setPersonaId(p.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer disabled:opacity-50 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer disabled:opacity-50 text-left transition-colors ${
                   personaId === p.id
                     ? 'bg-sky-500/20 border-sky-400 text-sky-300'
-                    : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--bg-card)] border-blue-500/55 hover:border-sky-400 text-[var(--text-secondary)]'
                 }`}
               >
                 {p.label}
@@ -352,12 +352,12 @@ export const VoxPulseLive: React.FC = () => {
         <button
           type="button"
           onClick={status === 'idle' || status === 'error' ? startLiveSession : cleanupSession}
-          className={`w-20 h-20 rounded-full flex items-center justify-center shadow-2xl transition-colors cursor-pointer ${
+          className={`w-20 h-20 rounded-full border-2 flex items-center justify-center shadow-2xl transition-colors cursor-pointer ${
             status === 'live'
-              ? 'bg-rose-500 hover:bg-rose-400 text-white'
+              ? 'bg-rose-500 hover:bg-rose-400 border-rose-300 text-white'
               : status === 'connecting'
-              ? 'bg-amber-500 text-slate-950'
-              : 'bg-gradient-to-br from-sky-500 to-indigo-600 hover:brightness-110 text-white'
+              ? 'bg-amber-500 border-amber-300 text-slate-950'
+              : 'bg-gradient-to-br from-sky-500 to-indigo-600 border-blue-400 hover:brightness-110 text-white'
           }`}
         >
           {status === 'live' || status === 'connecting' ? (
@@ -400,10 +400,10 @@ export const VoxPulseLive: React.FC = () => {
             transcripts.map((line) => (
               <div
                 key={line.id}
-                className={`p-2.5 rounded-lg text-xs ${
+                className={`p-2.5 rounded-lg text-xs break-words [overflow-wrap:anywhere] ${
                   line.speaker === 'You'
-                    ? 'bg-sky-500/15 border border-sky-400/30 ml-4 sm:ml-8'
-                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] mr-4 sm:mr-8'
+                    ? 'bg-sky-500/15 border border-sky-400/30 ml-2 sm:ml-8'
+                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] mr-2 sm:mr-8'
                 }`}
               >
                 <span className="font-black text-sky-400 block mb-0.5">{line.speaker}</span>

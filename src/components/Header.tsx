@@ -5,7 +5,6 @@ import { ThemeMode, LanguageMode } from '../types/tracker';
 import { THEME_IDENTITIES, getThemeIdentity } from '../data/themesCatalog';
 import { Palette, ChevronDown, Check, Globe, ExternalLink } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
-import { LazyImage } from './ui/LazyImage';
 
 interface HeaderProps {
   currentTheme: ThemeMode;
@@ -16,6 +15,22 @@ interface HeaderProps {
   currentLanguage?: LanguageMode;
   onLanguageChange?: (lang: LanguageMode) => void;
 }
+
+const ThemeSwatchStrip: React.FC<{ swatches: [string, string, string]; size?: 'sm' | 'md' }> = ({
+  swatches,
+  size = 'md',
+}) => (
+  <span
+    aria-hidden="true"
+    className={`inline-flex rounded-[5px] overflow-hidden border border-[color-mix(in_srgb,var(--text-primary)_22%,var(--border-color))] shrink-0 ${
+      size === 'sm' ? 'h-3.5 w-6 sm:h-4 sm:w-[26px]' : 'h-4 w-7'
+    }`}
+  >
+    <span className="flex-1 h-full" style={{ backgroundColor: swatches[0] }} />
+    <span className="flex-1 h-full" style={{ backgroundColor: swatches[1] }} />
+    <span className="flex-1 h-full" style={{ backgroundColor: swatches[2] }} />
+  </span>
+);
 
 export const Header: React.FC<HeaderProps> = ({
   currentTheme,
@@ -75,25 +90,11 @@ export const Header: React.FC<HeaderProps> = ({
                 : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <LazyImage
-                src={theme.imageUrl}
-                placeholderSrc={theme.placeholderUrl}
-                alt={theme.name}
-                width={20}
-                height={20}
-                wrapperClassName="w-5 h-5 rounded-md shrink-0 border border-[var(--border-color)]"
-                className="w-full h-full object-cover block"
-              />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ThemeSwatchStrip swatches={theme.swatches} size="md" />
               <span className="truncate">{theme.name}</span>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span
-                aria-hidden="true"
-                className={`w-2.5 h-2.5 rounded-full ${theme.swatchClass}`}
-              />
-              {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={1.75} />}
-            </div>
+            {isSelected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
           </button>
         );
       })}
@@ -101,13 +102,13 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   return (
-    <header className="entrance-header-chrome sticky top-0 z-50 shrink-0 w-full backdrop-blur-md bg-[var(--bg-card)]/90 border-b border-[var(--border-color)] px-2.5 sm:px-6 py-1.5 sm:py-2.5">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 min-h-[44px]">
+    <header className="entrance-header-chrome sticky top-0 z-50 shrink-0 w-full backdrop-blur-md bg-[var(--bg-card)]/90 border-b border-[var(--border-color)] px-2 sm:px-6 py-1.5 sm:py-2.5">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-4 min-h-[44px]">
         {/* Left: Brand Lockup (Main Logo Preserved) */}
         <button
           type="button"
           onClick={onBrandClick}
-          className="flex items-center gap-2 sm:gap-3 text-left group transition-opacity hover:opacity-90 focus:outline-none min-w-0 cursor-pointer shrink"
+          className="flex items-center gap-1.5 sm:gap-3 text-left group transition-opacity hover:opacity-90 focus:outline-none min-w-0 cursor-pointer shrink"
           title="GOALBEAM Study Tracker - Go to Dashboard"
         >
           <div
@@ -134,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Right Controls: Strictly Single Row on Every Viewport */}
         <div
           data-guide-target="header-controls"
-          className="entrance-reveal-node entrance-delay-1 flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap"
+          className="entrance-reveal-node entrance-delay-1 flex items-center gap-1 sm:gap-2 shrink-0 flex-nowrap"
         >
           <PWAInstallButton variant="header-mobile" className="sm:hidden" />
           <PWAInstallButton variant="header-desktop" className="hidden sm:inline-flex" />
@@ -146,24 +147,12 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => {
                 setIsThemeOpen(!isThemeOpen);
               }}
-              className="group min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap"
+              className="group min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 sm:gap-2 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap"
               title="Select Theme"
               aria-expanded={isThemeOpen}
             >
-              <LazyImage
-                src={currentThemeObj.imageUrl}
-                placeholderSrc={currentThemeObj.placeholderUrl}
-                alt={currentThemeObj.name}
-                width={16}
-                height={16}
-                wrapperClassName="w-4 h-4 rounded shrink-0"
-                className="w-full h-full object-cover block"
-              />
+              <ThemeSwatchStrip swatches={currentThemeObj.swatches} size="sm" />
               <span className="font-semibold max-[340px]:hidden">{currentThemeObj.name}</span>
-              <span
-                aria-hidden="true"
-                className={`w-2 h-2 rounded-full shrink-0 ${currentThemeObj.swatchClass}`}
-              />
               <ChevronDown className="w-3 h-3 text-[var(--text-muted)] shrink-0" strokeWidth={1.65} />
             </button>
 
@@ -175,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
             href="https://srshub.ai.studio/"
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0 no-underline"
+            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-amber-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0 no-underline"
             title="SRS Hub (Other Websites by Shahid Shaikh)"
           >
             <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" strokeWidth={1.75} />

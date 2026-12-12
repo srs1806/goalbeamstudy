@@ -10,7 +10,7 @@ import {
   PRIORITY_ZONE_PDF_URL,
 } from '../data/priorityZones';
 import { getSuggestedTopicsForChapter } from '../data/chapterTopicsMap';
-import { DEFAULT_SELECTED_SUBJECT_IDS, getLocalStudyDateKey } from '../utils/storage';
+import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import {
   TrendingUp,
   Layers,
@@ -21,7 +21,6 @@ import {
   Target,
   ChevronDown,
   ArrowRight,
-  CalendarCheck,
   Sparkles,
 } from 'lucide-react';
 import { getLocalizedSubjectName } from '../utils/chapterTranslations';
@@ -92,86 +91,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     () => CLASS_10_SUBJECTS.filter((s) => enrolledIds.includes(s.id)),
     [enrolledIds]
   );
-
-  // Compute "Done Today" metrics inside the active 5:00 AM study cycle
-  const doneToday = useMemo(() => {
-    const todayKey = getLocalStudyDateKey();
-    let chaptersUpdatedToday = 0;
-    let chaptersFinishedToday = 0;
-    let stagesCompletedInTodayChapters = 0;
-    const subjectsTouchedToday = new Set<string>();
-
-    enrolledSubjects.forEach((sub) => {
-      const allowed = profile?.examSyllabus?.[sub.id];
-      const subProg = profile?.progress?.[sub.id] || {};
-      sub.groups.forEach((g) => {
-        g.chapters.forEach((ch) => {
-          if (Array.isArray(allowed) && allowed.length > 0 && !allowed.includes(ch.id)) return;
-          const cp = subProg[ch.id];
-          if (!cp?.lastUpdated) return;
-          const updatedKey = getLocalStudyDateKey(new Date(cp.lastUpdated));
-          if (updatedKey === todayKey) {
-            const doneCount = STAGES_CONFIG.filter((st) => cp.stages?.[st.key] === 'done').length;
-            const inProgCount = STAGES_CONFIG.filter((st) => cp.stages?.[st.key] === 'in_progress').length;
-            if (doneCount > 0 || inProgCount > 0 || cp.completed) {
-              chaptersUpdatedToday++;
-              subjectsTouchedToday.add(sub.id);
-              stagesCompletedInTodayChapters += doneCount;
-              if (cp.completed || doneCount === STAGES_CONFIG.length) {
-                chaptersFinishedToday++;
-              }
-            }
-          }
-        });
-      });
-    });
-
-    const quizzesToday = (profile.quizHistory || []).filter((q) => {
-      if (!q.completedAt) return false;
-      return getLocalStudyDateKey(new Date(q.completedAt)) === todayKey;
-    }).length;
-
-    const mocksToday = (profile.mockPaperAttempts || []).filter((m) => {
-      if (!m.completedAt) return false;
-      return getLocalStudyDateKey(new Date(m.completedAt)) === todayKey;
-    }).length;
-
-    const flashcardsToday = Object.values(profile.flashcardProgress || {}).filter(
-      (fp) => fp?.lastReviewedDate === todayKey
-    ).length;
-
-    const timetableSlotsDoneToday = (profile.dailyTimetable || []).filter(
-      (slot) => slot?.completedDate === todayKey
-    ).length;
-
-    const totalTodayUnits =
-      stagesCompletedInTodayChapters +
-      quizzesToday +
-      mocksToday * 2 +
-      timetableSlotsDoneToday +
-      (flashcardsToday >= 5 ? 1 : 0);
-
-    const recommendedDailyUnits = Math.max(2, Math.ceil(stats.dailyTotalStageGoal || 3));
-    const todayProgressPct = Math.min(
-      100,
-      Math.round((totalTodayUnits / recommendedDailyUnits) * 100)
-    );
-
-    const isStreakActiveToday = profile?.streak?.lastActiveDate === todayKey;
-
-    return {
-      chaptersUpdatedToday,
-      chaptersFinishedToday,
-      stagesCompletedInTodayChapters,
-      testsToday: quizzesToday + mocksToday,
-      flashcardsToday,
-      subjectsTouchedCount: subjectsTouchedToday.size,
-      totalTodayUnits,
-      recommendedDailyUnits,
-      todayProgressPct,
-      isStreakActiveToday,
-    };
-  }, [enrolledSubjects, profile, stats.dailyTotalStageGoal]);
 
   // Compute exact Improvement Subjects & Exact Topics to Improve per subject (for Right Panel)
   const improvementGroups = useMemo<SubjectImprovementGroup[]>(() => {
@@ -543,7 +462,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         percent: pct,
         doneCount: Math.round((pct / 100) * (stats.totalStages || 1)),
         totalCount: stats.totalStages || 1,
-        color: '#22d3ee',
+        color: 'var(--accent-primary)',
         x: coord.x,
         y: coord.y,
       });
@@ -572,9 +491,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold shrink-0 self-start sm:self-auto whitespace-nowrap">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 text-xs font-bold shrink-0 self-start sm:self-auto max-w-full whitespace-nowrap">
             <Clock className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-            <span className="tabular-nums">{daysLeft} Days to 1st Paper</span>
+            <span className="tabular-nums truncate">{daysLeft} Days to 1st Paper</span>
           </div>
         </div>
 
@@ -609,127 +528,25 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
       <div data-guide-target="insights-panels" className="space-y-4 min-w-0">
         {activeTab === 'overview' && (
           <div className="space-y-4 min-w-0">
-            {/* Done Today Card */}
-            {(() => {
-              const doneTodayCard = (
-                <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="p-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] shrink-0">
-                        <CalendarCheck className="w-4 h-4" />
-                      </div>
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
-                          Done Today &amp; Syllabus Progress
-                        </h2>
-                        <InfoTooltip
-                          text={
-                            doneToday.isStreakActiveToday
-                              ? 'Today’s study streak is locked in — keep momentum going.'
-                              : 'Complete a chapter stage, quiz, or revision slot to log today’s progress.'
-                          }
-                          label="Today progress info"
-                        />
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-[var(--accent-primary)]">
-                        {doneToday.todayProgressPct}%
-                      </span>
-                      <div className="text-[10px] font-bold text-[var(--text-muted)]">
-                        Today’s Goal
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Done Today Progress Bar */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-[var(--text-secondary)]">Today’s Output</span>
-                      <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                        {doneToday.totalTodayUnits} / {doneToday.recommendedDailyUnits} daily tasks
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500 bg-[var(--accent-primary)]"
-                        style={{ width: `${doneToday.todayProgressPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Compact 3-Metric Strip */}
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
-                    <div className="rounded-xl bg-[var(--bg-elevated)] border border-sky-500/45 p-2.5 sm:p-3 min-w-0">
-                      <div className="text-[10px] sm:text-[11px] font-bold text-[var(--text-muted)] truncate">
-                        Chapters Today
-                      </div>
-                      <div className="text-base sm:text-lg font-black font-mono tabular-nums text-[var(--text-primary)] mt-0.5">
-                        {doneToday.chaptersUpdatedToday}
-                      </div>
-                      <div className="text-[10px] text-[var(--text-secondary)] truncate">
-                        {doneToday.stagesCompletedInTodayChapters} stages done
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 p-2.5 sm:p-3 min-w-0">
-                      <div className="text-[10px] sm:text-[11px] font-bold text-[var(--text-muted)] truncate">
-                        Tests Today
-                      </div>
-                      <div className="text-base sm:text-lg font-black font-mono tabular-nums text-[var(--accent-primary)] mt-0.5">
-                        {doneToday.testsToday}
-                      </div>
-                      <div className="text-[10px] text-[var(--text-secondary)] truncate">
-                        {doneToday.flashcardsToday} cards today
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/45 p-2.5 sm:p-3 min-w-0">
-                      <div className="text-[10px] sm:text-[11px] font-bold text-[var(--text-muted)] truncate">
-                        Total Syllabus
-                      </div>
-                      <div className="text-base sm:text-lg font-black font-mono tabular-nums text-emerald-500 mt-0.5">
-                        {stats.overallPercent}%
-                      </div>
-                      <div className="text-[10px] text-[var(--text-secondary)] truncate">
-                        {stats.completedChapters}/{stats.totalChapters} Ch done
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-
-              return isGuestLocked ? (
-                <LockedFeatureOverlay
-                  featureLabel="Done Today & Syllabus Completion"
-                  onCompleteProfile={triggerCompleteProfile}
-                >
-                  {doneTodayCard}
-                </LockedFeatureOverlay>
-              ) : (
-                doneTodayCard
-              );
-            })()}
-
             {/* Calm Theme-Adaptive Trajectory Graph */}
-            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3">
+            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--border-color)]">
-                <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                <div className="flex items-center gap-1.5 flex-wrap text-xs max-w-full">
                   <button
                     type="button"
                     onClick={() => setHighlightedSubject(null)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 max-w-full ${
                       highlightedSubject === null
                         ? 'bg-[var(--accent-primary)] text-slate-950 border-[var(--accent-primary)] font-extrabold'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/60 hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full ${
+                      className={`w-2 h-2 rounded-full shrink-0 ${
                         highlightedSubject === null ? 'bg-slate-950' : 'bg-[var(--accent-primary)]'
                       }`}
                     />
-                    <span className="tabular-nums">Overall ({stats.overallPercent}%)</span>
+                    <span className="tabular-nums truncate">Overall ({stats.overallPercent}%)</span>
                   </button>
 
                   {subjectCurves.map((sc) => {
@@ -741,17 +558,17 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                         onClick={() =>
                           setHighlightedSubject(isSelected ? null : sc.subjectId)
                         }
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 max-w-full ${
                           isSelected
                             ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40 font-extrabold'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/50 hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: sc.color }}
                         />
-                        <span className="tabular-nums">
+                        <span className="tabular-nums truncate">
                           {getLocalizedSubjectName(sc.subjectId, sc.name, language)} ({sc.overallPct}%)
                         </span>
                       </button>
@@ -1005,9 +822,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
                 {hoveredPoint && (
                   <div
-                    className="absolute pointer-events-none z-20 px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-xs shadow-lg -translate-x-1/2 -translate-y-full mb-2 max-w-[180px] sm:max-w-none"
+                    className="absolute pointer-events-none z-20 px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] border border-blue-500/60 text-xs shadow-lg -translate-x-1/2 -translate-y-full mb-2 max-w-[calc(100vw-3rem)] sm:max-w-none"
                     style={{
-                      left: `${Math.min(80, Math.max(20, (hoveredPoint.x / chartWidth) * 100))}%`,
+                      left: `${Math.min(78, Math.max(22, (hoveredPoint.x / chartWidth) * 100))}%`,
                       top: `${Math.max(28, (hoveredPoint.y / chartHeight) * 100)}%`,
                     }}
                   >
@@ -1156,7 +973,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                       href={PRIORITY_ZONE_PDF_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] font-bold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[11px] font-bold text-[var(--accent-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
                     >
                       <span>Zone PDF</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
@@ -1168,7 +985,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                       aria-label="Choose priority zone to inspect"
                       value={selectedZone}
                       onChange={(e) => setSelectedZone(e.target.value as '' | PriorityZone)}
-                      className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 focus:border-[var(--accent-primary)] text-xs sm:text-sm font-bold text-[var(--text-primary)] cursor-pointer outline-none"
+                      className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/55 hover:border-[var(--accent-primary)] focus:border-[var(--accent-primary)] text-xs sm:text-sm font-bold text-[var(--text-primary)] cursor-pointer outline-none"
                     >
                       <option value="">Choose a Zone (Red, Yellow, or Green)...</option>
                       <option value="red">Red Zone — High Weightage &amp; Tough</option>
@@ -1312,7 +1129,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigateToSubject(group.subjectId)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/60 text-[11px] font-bold text-[var(--accent-primary)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-[11px] font-bold text-[var(--accent-primary)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                             >
                               <span>Study</span>
                               <ArrowRight className="w-3 h-3 shrink-0" />
@@ -1325,7 +1142,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                                 key={`${t.chapterId}-${t.topicName}-${idx}`}
                                 type="button"
                                 onClick={() => onNavigateToSubject(group.subjectId)}
-                                className="w-full text-left rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 px-3 py-2 transition-colors cursor-pointer space-y-0.5 min-w-0"
+                                className="w-full text-left rounded-lg bg-[var(--bg-card)] border border-blue-500/45 hover:border-[var(--accent-primary)] px-3 py-2 transition-colors cursor-pointer space-y-0.5 min-w-0"
                               >
                                 <div className="text-xs font-extrabold text-[var(--text-primary)] break-words [overflow-wrap:anywhere] leading-snug">
                                   {t.topicName}

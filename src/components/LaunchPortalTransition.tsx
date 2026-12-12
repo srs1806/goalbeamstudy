@@ -19,27 +19,9 @@ interface LaunchPortalTransitionProps {
   autoDurationMs?: number;
 }
 
-type EntranceStage = 'thought' | 'video' | 'transforming' | 'gliding';
+type EntranceStage = 'preloading' | 'video' | 'transforming' | 'gliding';
 
 const ENTRANCE_SQUARE_VIDEO_URL = getAppAssetUrl('assets/goalbeam-entrance-square.mp4?v=2');
-
-const BOOT_THOUGHTS = [
-  'Consistency in quiet hours turns big goals into calm exam mornings.',
-  'Focus on mastering one concept deeply today — small steps build unstoppable momentum.',
-  'Success in boards is built through steady daily effort, never all at once.',
-  'Read to understand, practice to retain, and trust the work you put in every day.',
-  'Every chapter you finish today makes tomorrow feel lighter and clearer.',
-];
-
-function getInitialBootThought(): string {
-  if (typeof window !== 'undefined') {
-    const bootThought = (window as unknown as { __goalbeamBootThought?: string }).__goalbeamBootThought;
-    if (typeof bootThought === 'string' && bootThought.trim().length > 0) {
-      return bootThought.trim();
-    }
-  }
-  return BOOT_THOUGHTS[0];
-}
 
 export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   mode,
@@ -50,13 +32,11 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   onComplete,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [stage, setStage] = useState<EntranceStage>(() =>
-    mode === 'welcome-launch' ? 'thought' : 'video'
-  );
-  const [bootThought] = useState<string>(getInitialBootThought);
-  const [thoughtFadingOut, setThoughtFadingOut] = useState<boolean>(false);
+  const [stage, setStage] = useState<EntranceStage>('preloading');
   const [activeBeat, setActiveBeat] = useState<number>(1);
   const [isPainted, setIsPainted] = useState<boolean>(false);
+  const [preloadProgress, setPreloadProgress] = useState<number>(6);
+  const [preloadedVideoUrl, setPreloadedVideoUrl] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState<boolean>(false);
   const [videoFailed, setVideoFailed] = useState<boolean>(false);
   const [isLogoReady, setIsLogoReady] = useState<boolean>(false);
@@ -68,6 +48,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   const emblemRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const logoImgRef = useRef<HTMLImageElement>(null);
+  const objectUrlRef = useRef<string | null>(null);
   const isLogoReadyRef = useRef<boolean>(false);
   const onBeforeMeasureRef = useRef(onBeforeMeasure);
   const onGlideStartRef = useRef(onGlideStart);
@@ -101,10 +82,9 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     };
   }, []);
 
-  const hasEnteredVideoStage = stage !== 'thought';
-
+  // Preload entrance video completely before switching into playback so it runs uninterrupted
   useEffect(() => {
-    if (stage !== 'thought') return;
+    if (!isPainted) return;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -115,22 +95,145 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       return;
     }
 
-    const fadeTimer = window.setTimeout(() => {
-      setThoughtFadingOut(true);
-    }, 1750);
+    let cancelled = false;
+    const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let progressIntervalId = 0;
 
-    const enterTimer = window.setTimeout(() => {
-      setStage('video');
-    }, 2100);
+    const finishPreloadFallback = () => {
+      if (cancelled) return;
+      setPreloadProgress(100);
+      setPreloadedVideoUrl((prev) => prev || ENTRANCE_SQUARE_VIDEO_URL);
+      setStage((cur) => (cur === 'preloading' ? 'video' : cur));
+    };
+
+    // Smooth visual progress floor while headers/stream arrive
+    progressIntervalId = window.setInterval(() => {
+      setPreloadProgress((prev) => (prev < 82 ? Math.min(82, prev + 3) : prev));
+    }, 180);
+
+    // 9s slow-network safety guard so startup never stalls indefinitely
+    const maxPreloadTimerId = window.setTimeout(() => {
+      abortCtrl?.abort();
+      finishPreloadFallback();
+    }, 9000);
+
+    const preloadVideoStream = async () => {
+      try {
+        const res = await fetch(ENTRANCE_SQUARE_VIDEO_URL, {
+          signal: abortCtrl?.signal,
+          cache: 'force-cache',
+        });
+        if (!res.ok) {
+          throw new Error(`Video HTTP ${res.status}`);
+        }
+
+        const totalBytes = Number(res.headers.get('content-length') || 0);
+        let blob: Blob;
+
+        if (res.body && typeof res.body.getReader === 'function') {
+          const reader = res.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let loadedBytes = 0;
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (cancelled) return;
+            if (done) break;
+            if (value) {
+              chunks.push(value);
+              loadedBytes += value.byteLength;
+              if (totalBytes > 0) {
+                const pct = Math.max(10, Math.min(98, Math.round((loadedBytes / totalBytes) * 100)));
+                setPreloadProgress(pct);
+              } else {
+                setPreloadProgress((prev) => Math.min(94, prev + 4));
+              }
+            }
+          }
+          blob = new Blob(chunks as BlobPart[], {
+            type: res.headers.get('content-type') || 'video/mp4',
+          });
+        } else {
+          blob = await res.blob();
+        }
+
+        if (cancelled) return;
+        window.clearInterval(progressIntervalId);
+        window.clearTimeout(maxPreloadTimerId);
+
+        if (blob.size > 0 && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          const objUrl = URL.createObjectURL(blob);
+          objectUrlRef.current = objUrl;
+          setPreloadProgress(100);
+          setPreloadedVideoUrl(objUrl);
+        } else {
+          finishPreloadFallback();
+        }
+      } catch {
+        if (!cancelled) {
+          window.clearInterval(progressIntervalId);
+          window.clearTimeout(maxPreloadTimerId);
+          finishPreloadFallback();
+        }
+      }
+    };
+
+    void preloadVideoStream();
 
     return () => {
-      window.clearTimeout(fadeTimer);
-      window.clearTimeout(enterTimer);
+      cancelled = true;
+      window.clearInterval(progressIntervalId);
+      window.clearTimeout(maxPreloadTimerId);
+      abortCtrl?.abort();
     };
-  }, [stage]);
+  }, [isPainted]);
+
+  // Revoke object URL on unmount
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current && typeof URL !== 'undefined') {
+        try {
+          URL.revokeObjectURL(objectUrlRef.current);
+        } catch {}
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Once the buffered <video> is decoded & ready (canplaythrough), transition smoothly into video playback
+  useEffect(() => {
+    if (stage !== 'preloading' || !preloadedVideoUrl) return;
+    if (videoFailed) {
+      setStage('video');
+      return;
+    }
+
+    const v = videoRef.current;
+    let active = true;
+
+    const enterVideoStage = () => {
+      if (!active) return;
+      setVideoReady(true);
+      setPreloadProgress(100);
+      setStage('video');
+    };
+
+    if (v && v.readyState >= 3) {
+      enterVideoStage();
+      return () => {
+        active = false;
+      };
+    }
+
+    const waitCap = window.setTimeout(enterVideoStage, 1200);
+    return () => {
+      active = false;
+      window.clearTimeout(waitCap);
+    };
+  }, [stage, preloadedVideoUrl, videoReady, videoFailed]);
 
   useEffect(() => {
-    if (!isPainted || !hasEnteredVideoStage) return;
+    if (!isPainted || stage === 'preloading') return;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -336,7 +439,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       rafId = window.requestAnimationFrame(syncTimelineFromVideo);
     };
 
-    // Guard against sluggish video buffering so the app never stalls indefinitely
+    // Guard against sluggish video decoding so the app never stalls indefinitely
     stallCheckTimerId = window.setTimeout(() => {
       if (cancelled || finishingStarted) return;
       const v = videoRef.current;
@@ -365,7 +468,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       window.clearTimeout(stallCheckTimerId);
       window.clearTimeout(maxCeilingTimer);
     };
-  }, [isPainted, hasEnteredVideoStage, mode, targetPercentage, videoFailed]);
+  }, [isPainted, stage === 'preloading', mode, targetPercentage, videoFailed]);
 
   const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -381,7 +484,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     markLogoReady();
   };
 
-  const isThoughtStage = stage === 'thought';
+  const isPreloading = stage === 'preloading';
   const isTransforming = stage === 'transforming';
   const isGliding = stage === 'gliding';
   const showSettledLogo = isTransforming || isGliding || videoFailed;
@@ -406,295 +509,311 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         aria-hidden="true"
         className="absolute inset-0"
         style={{
-          backgroundColor: isThoughtStage ? '#0b0f17' : 'var(--bg-main)',
+          backgroundColor: 'var(--bg-main)',
           opacity: isGliding ? 0 : 1,
-          transition: 'opacity 660ms cubic-bezier(0.16, 1, 0.3, 1), background-color 420ms ease-out',
+          transition: 'opacity 660ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        {!isThoughtStage && (
-          <>
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(circle 54vmax at 50% 42%, var(--accent-glow) 0%, transparent 64%)',
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(circle 36vmax at 62% 54%, rgba(251, 191, 36, 0.08) 0%, transparent 62%)',
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundImage: 'radial-gradient(var(--text-primary) 1px, transparent 1px)',
-                backgroundSize: '28px 28px',
-                opacity: 0.07,
-                WebkitMaskImage:
-                  'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
-                maskImage:
-                  'radial-gradient(circle 44vmax at 50% 42%, rgba(0,0,0,0.85) 0%, transparent 72%)',
-              }}
-            />
-          </>
-        )}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle 54vmax at 50% 42%, var(--accent-glow) 0%, transparent 64%)',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle 36vmax at 62% 54%, rgba(251, 191, 36, 0.08) 0%, transparent 62%)',
+          }}
+        />
       </div>
 
-      {/* Pre-Entrance Study Thought & Starting Screen */}
-      {isThoughtStage && (
-        <div
-          className="relative z-20 w-full max-w-[520px] flex flex-col items-center justify-center text-center px-2"
-          style={{
-            opacity: thoughtFadingOut ? 0 : 1,
-            transform: thoughtFadingOut ? 'translate3d(0, -6px, 0)' : 'translate3d(0, 0, 0)',
-            transition: 'opacity 340ms ease-out, transform 340ms ease-out',
-          }}
-        >
-          <span className="text-xs font-semibold tracking-[0.22em] text-slate-400">
-            GOALBEAM
-          </span>
-          <div aria-hidden="true" className="w-10 h-px bg-slate-400/30 my-4" />
-          <blockquote className="text-lg sm:text-2xl font-medium leading-relaxed text-slate-100 [text-wrap:balance]">
-            “{bootThought}”
-          </blockquote>
-          <div aria-hidden="true" className="w-10 h-px bg-slate-400/30 my-5" />
-          <p className="text-sm sm:text-base font-bold text-white tracking-wide">
-            The website is starting, please wait.
-          </p>
-          <div
-            aria-hidden="true"
-            className="w-44 h-0.5 mt-4 rounded-full bg-slate-400/20 overflow-hidden relative"
-          >
-            <div
-              className="h-full w-2/5 rounded-full bg-sky-400 portal-bar-shimmer"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Centered 1:1 Square Animated Logo Stage (preloads cleanly in background during Thought stage) */}
-      <div
-        aria-hidden={isThoughtStage}
-        className={`relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible transition-opacity duration-300 ${
-          isThoughtStage ? 'opacity-0 pointer-events-none absolute inset-0 m-auto' : 'opacity-100'
-        }`}
-      >
-        <div
-          ref={emblemRef}
-          className="relative flex items-center justify-center overflow-visible"
-          style={{
-            width: 'clamp(12rem, 42vmin, 18.5rem)',
-            height: 'clamp(12rem, 42vmin, 18.5rem)',
-            borderRadius: isGliding ? '9999px' : '1.5rem',
-            transform: glideTransform,
-            transformOrigin: 'center center',
-            transition: isGliding
-              ? 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 520ms ease-out'
-              : 'border-radius 400ms ease-out',
-            willChange: 'transform',
-          }}
-        >
-          {/* Subtle Architectural Corner Frame While Square Animation Plays */}
-          <div
-            aria-hidden="true"
-            className="absolute -inset-2 pointer-events-none"
-            style={{
-              borderRadius: isGliding ? '9999px' : '1.75rem',
-              border: '1px solid rgba(56, 189, 248, 0.24)',
-              opacity: isGliding ? 0 : 1,
-              transition: 'opacity 320ms ease-out',
-            }}
-          />
-
-          {isTransforming && (
-            <div
-              aria-hidden="true"
-              className="absolute -inset-1.5 rounded-3xl pointer-events-none logo-fusion-ring"
-              style={{
-                border: '1.5px solid rgba(56, 189, 248, 0.78)',
-                boxShadow: '0 0 24px rgba(56, 189, 248, 0.45)',
-              }}
-            />
-          )}
-
-          {/* Square Obsidian Frame Matching Cropped 1:1 Video */}
-          <div
-            className="keep-dark-surface relative w-full h-full aspect-square overflow-hidden"
-            style={{
-              backgroundColor: '#050811',
-              borderRadius: isGliding ? '9999px' : '1.5rem',
-              border: isGliding
-                ? '1px solid rgba(56, 189, 248, 0.25)'
-                : isTransforming
-                ? '2px solid rgba(103, 232, 249, 0.85)'
-                : '1.5px solid rgba(56, 189, 248, 0.42)',
-              boxShadow: isGliding
-                ? '0 0 12px rgba(6, 182, 212, 0.16)'
-                : isTransforming
-                ? '0 0 42px rgba(56, 189, 248, 0.46), 0 0 24px rgba(251, 191, 36, 0.28)'
-                : '0 22px 52px rgba(2, 6, 23, 0.68), 0 0 30px rgba(56, 189, 248, 0.16)',
-              transition:
-                'box-shadow 480ms ease-out, border-color 480ms ease-out, border-radius 520ms ease-out',
-            }}
-          >
-            {/* 1:1 Cropped 10-Second Square AI Reveal Video */}
-            {!videoFailed && (
-              <video
-                ref={videoRef}
-                src={ENTRANCE_SQUARE_VIDEO_URL}
-                playsInline
-                autoPlay={!isThoughtStage}
-                muted
-                preload="auto"
-                onCanPlay={() => setVideoReady(true)}
-                onError={() => setVideoFailed(true)}
-                className="relative z-10 w-full h-full object-cover object-center block pointer-events-none select-none"
-                style={{
-                  opacity: showSettledLogo ? 0 : videoReady ? 1 : 0.92,
-                  transition: 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              />
-            )}
-
-            {/* Official Logo Lock Layer (Seamless Crossfade at End / Fallback) */}
-            {!useLogoFallback ? (
-              <img
-                ref={logoImgRef}
-                src={logoImg256}
-                alt="GOALBEAM Official Emblem"
-                loading="eager"
-                decoding="sync"
-                fetchPriority="high"
-                onLoad={handleImgLoad}
-                onError={handleImgError}
-                className="absolute inset-0 z-20 w-full h-full object-contain block pointer-events-none select-none"
-                style={{
-                  opacity: showSettledLogo && isLogoReady ? 1 : 0,
-                  transform: showSettledLogo && isLogoReady ? 'scale(1)' : 'scale(0.96)',
-                  transition:
-                    'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 460ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              />
-            ) : (
-              <svg
-                viewBox="0 0 256 256"
-                fill="none"
-                aria-label="GOALBEAM Official Emblem"
-                className="absolute inset-0 z-20 w-full h-full block pointer-events-none select-none"
-                style={{
-                  opacity: showSettledLogo ? 1 : 0,
-                  transition: 'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                <defs>
-                  <linearGradient id={`${uid}-fbCyan`} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#38bdf8" />
-                    <stop offset="100%" stopColor="#0284c7" />
-                  </linearGradient>
-                  <linearGradient id={`${uid}-fbGold`} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#fde047" />
-                    <stop offset="100%" stopColor="#d97706" />
-                  </linearGradient>
-                </defs>
-                <rect width="256" height="256" fill="#050811" />
-                <g strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M 44 70 L 44 174 C 72 178 97 188 122 206" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
-                  <path d="M 55 80 L 55 48 C 82 51 104 63 119 80 M 56 84 L 56 162 C 80 169 104 181 124 202" stroke={`url(#${uid}-fbGold)`} strokeWidth="6.4" />
-                  <path d="M 108 108 C 122 84 158 56 216 48 C 216 112 198 162 162 188 C 146 198 134 205 126 211" stroke={`url(#${uid}-fbCyan)`} strokeWidth="6.2" />
-                  <path d="M 144 134 L 210 53 M 177 94 L 177 73 M 166 106 L 183 106" stroke="#38bdf8" strokeWidth="3.8" />
-                  <path d="M 146 104 C 132 90 105 94 104 114 C 103 132 149 138 149 156 C 149 172 122 176 108 162" stroke={`url(#${uid}-fbGold)`} strokeWidth="6.4" />
-                  <path d="M 140 106 C 126 98 115 104 115 116 C 115 123 122 127 128 131" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
-                  <path d="M 131 138 C 138 143 141 151 138 159 C 133 168 118 168 111 159" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
-                </g>
-              </svg>
-            )}
-          </div>
-        </div>
-
-        {/* Clean Title, 7-Beat Architectural Progress Ticks & Tabular Counter */}
-        <div
-          className="mt-7 sm:mt-8 w-full max-w-[290px] sm:max-w-[350px] space-y-2.5"
-          style={{
-            opacity: isGliding ? 0 : isPainted ? 1 : 0,
-            transform: isGliding
-              ? 'translate3d(0, 10px, 0)'
-              : isPainted
-              ? 'translate3d(0, 0, 0)'
-              : 'translate3d(0, 14px, 0)',
-            transition: isGliding
-              ? 'opacity 340ms ease-out, transform 340ms ease-out'
-              : 'opacity 640ms cubic-bezier(0.16, 1, 0.3, 1) 120ms, transform 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms',
-          }}
-        >
-          <div className="flex items-center justify-center text-2xl sm:text-[1.75rem] font-extrabold tracking-tight leading-none">
+      {/* Pre-Video Loading Screen: Strictly Bold Text + Clean Linear Bar (Zero Circles / Geometric Line Shapes) */}
+      {isPreloading && (
+        <div className="relative z-20 w-full max-w-sm px-4 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-none">
             <span className="brand-wordmark">GOALBEAM</span>
           </div>
 
-          <p
-            className="text-xs sm:text-[13px] font-semibold tracking-wide [text-wrap:balance]"
-            style={{ color: 'var(--text-primary)', opacity: 0.9 }}
+          <h2
+            className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug"
+            style={{ color: 'var(--text-primary)' }}
           >
-            {subtitleCopy}
+            Website is starting, please wait...
+          </h2>
+
+          <p
+            className="text-xs sm:text-sm font-medium"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Preparing entrance experience for smooth playback
           </p>
 
-          <div className="grid grid-cols-7 gap-1.5 pt-1" aria-hidden="true">
-            {[1, 2, 3, 4, 5, 6, 7].map((beat) => {
-              const isLit = beat <= activeBeat;
-              return (
-                <span
-                  key={beat}
-                  className="h-[2.5px] rounded-full transition-all duration-300"
-                  style={{
-                    backgroundColor: isLit ? 'var(--accent-primary)' : 'var(--border-color)',
-                    opacity: isLit ? 1 : 0.45,
-                  }}
-                />
-              );
-            })}
-          </div>
+          <div className="w-full max-w-[280px] sm:max-w-[320px] space-y-2 pt-1">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span style={{ color: 'var(--text-secondary)' }}>Buffering Entrance</span>
+              <span
+                className="font-mono font-extrabold tabular-nums"
+                style={{ color: 'var(--accent-primary)' }}
+              >
+                {preloadProgress}%
+              </span>
+            </div>
 
-          <div className="flex items-center justify-between gap-3 pt-0.5 text-[11px] sm:text-xs">
-            <span className="font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
-              {statusText}
-            </span>
-            <span
-              className="font-mono font-bold tabular-nums shrink-0"
-              style={{ color: 'var(--accent-primary)' }}
-            >
-              {loadingProgress}%
-            </span>
-          </div>
-
-          <div
-            className="w-full h-1.5 rounded-full overflow-hidden mx-auto"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border-color)',
-            }}
-          >
             <div
-              className="relative h-full rounded-full overflow-hidden transition-all duration-200"
+              className="w-full h-2 rounded-sm overflow-hidden"
               style={{
-                width: `${loadingProgress}%`,
-                background: 'linear-gradient(90deg, var(--accent-primary), #38bdf8, #fbbf24)',
-                boxShadow: '0 0 12px var(--accent-glow)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-color)',
               }}
             >
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 w-1/2 portal-bar-shimmer"
+              <div
+                className="h-full transition-all duration-150"
                 style={{
-                  background:
-                    'linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent)',
+                  width: `${preloadProgress}%`,
+                  background: 'linear-gradient(90deg, var(--accent-primary), #38bdf8, #fbbf24)',
                 }}
               />
             </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Hidden while buffering so browser decodes video stream immediately without flicker */}
+      {preloadedVideoUrl && !videoFailed && isPreloading && (
+        <video
+          ref={videoRef}
+          src={preloadedVideoUrl}
+          playsInline
+          muted
+          preload="auto"
+          onCanPlayThrough={() => setVideoReady(true)}
+          onCanPlay={() => setVideoReady(true)}
+          onError={() => setVideoFailed(true)}
+          className="sr-only"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Centered 1:1 Square Animated Logo Stage (Revealed once video is ready) */}
+      {!isPreloading && (
+        <div className="relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible">
+          <div
+            ref={emblemRef}
+            className="relative flex items-center justify-center overflow-visible"
+            style={{
+              width: 'clamp(12rem, 42vmin, 18.5rem)',
+              height: 'clamp(12rem, 42vmin, 18.5rem)',
+              borderRadius: isGliding ? '9999px' : '1.5rem',
+              transform: glideTransform,
+              transformOrigin: 'center center',
+              transition: isGliding
+                ? 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 520ms ease-out'
+                : 'border-radius 400ms ease-out',
+              willChange: 'transform',
+            }}
+          >
+            {/* Subtle Architectural Corner Frame While Square Animation Plays */}
+            <div
+              aria-hidden="true"
+              className="absolute -inset-2 pointer-events-none"
+              style={{
+                borderRadius: isGliding ? '9999px' : '1.75rem',
+                border: '1px solid rgba(56, 189, 248, 0.24)',
+                opacity: isGliding ? 0 : 1,
+                transition: 'opacity 320ms ease-out',
+              }}
+            />
+
+            {isTransforming && (
+              <div
+                aria-hidden="true"
+                className="absolute -inset-1.5 rounded-3xl pointer-events-none logo-fusion-ring"
+                style={{
+                  border: '1.5px solid rgba(56, 189, 248, 0.78)',
+                  boxShadow: '0 0 24px rgba(56, 189, 248, 0.45)',
+                }}
+              />
+            )}
+
+            {/* Square Obsidian Frame Matching Cropped 1:1 Video */}
+            <div
+              className="keep-dark-surface relative w-full h-full aspect-square overflow-hidden"
+              style={{
+                backgroundColor: '#050811',
+                borderRadius: isGliding ? '9999px' : '1.5rem',
+                border: isGliding
+                  ? '1px solid rgba(56, 189, 248, 0.25)'
+                  : isTransforming
+                  ? '2px solid rgba(103, 232, 249, 0.85)'
+                  : '1.5px solid rgba(56, 189, 248, 0.42)',
+                boxShadow: isGliding
+                  ? '0 0 12px rgba(6, 182, 212, 0.16)'
+                  : isTransforming
+                  ? '0 0 42px rgba(56, 189, 248, 0.46), 0 0 24px rgba(251, 191, 36, 0.28)'
+                  : '0 22px 52px rgba(2, 6, 23, 0.68), 0 0 30px rgba(56, 189, 248, 0.16)',
+                transition:
+                  'box-shadow 480ms ease-out, border-color 480ms ease-out, border-radius 520ms ease-out',
+              }}
+            >
+              {/* 1:1 Cropped 10-Second Square AI Reveal Video */}
+              {!videoFailed && (
+                <video
+                  ref={videoRef}
+                  src={preloadedVideoUrl || ENTRANCE_SQUARE_VIDEO_URL}
+                  playsInline
+                  autoPlay
+                  muted
+                  preload="auto"
+                  onCanPlay={() => setVideoReady(true)}
+                  onError={() => setVideoFailed(true)}
+                  className="relative z-10 w-full h-full object-cover object-center block pointer-events-none select-none"
+                  style={{
+                    opacity: showSettledLogo ? 0 : videoReady ? 1 : 0.92,
+                    transition: 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
+              )}
+
+              {/* Official Logo Lock Layer (Seamless Crossfade at End / Fallback) */}
+              {!useLogoFallback ? (
+                <img
+                  ref={logoImgRef}
+                  src={logoImg256}
+                  alt="GOALBEAM Official Emblem"
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  onLoad={handleImgLoad}
+                  onError={handleImgError}
+                  className="absolute inset-0 z-20 w-full h-full object-contain block pointer-events-none select-none"
+                  style={{
+                    opacity: showSettledLogo && isLogoReady ? 1 : 0,
+                    transform: showSettledLogo && isLogoReady ? 'scale(1)' : 'scale(0.96)',
+                    transition:
+                      'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 460ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
+              ) : (
+                <svg
+                  viewBox="0 0 256 256"
+                  fill="none"
+                  aria-label="GOALBEAM Official Emblem"
+                  className="absolute inset-0 z-20 w-full h-full block pointer-events-none select-none"
+                  style={{
+                    opacity: showSettledLogo ? 1 : 0,
+                    transition: 'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                >
+                  <defs>
+                    <linearGradient id={`${uid}-fbCyan`} x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#0284c7" />
+                    </linearGradient>
+                    <linearGradient id={`${uid}-fbGold`} x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#fde047" />
+                      <stop offset="100%" stopColor="#d97706" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="256" height="256" fill="#050811" />
+                  <g strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M 44 70 L 44 174 C 72 178 97 188 122 206" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
+                    <path d="M 55 80 L 55 48 C 82 51 104 63 119 80 M 56 84 L 56 162 C 80 169 104 181 124 202" stroke={`url(#${uid}-fbGold)`} strokeWidth="6.4" />
+                    <path d="M 108 108 C 122 84 158 56 216 48 C 216 112 198 162 162 188 C 146 198 134 205 126 211" stroke={`url(#${uid}-fbCyan)`} strokeWidth="6.2" />
+                    <path d="M 144 134 L 210 53 M 177 94 L 177 73 M 166 106 L 183 106" stroke="#38bdf8" strokeWidth="3.8" />
+                    <path d="M 146 104 C 132 90 105 94 104 114 C 103 132 149 138 149 156 C 149 172 122 176 108 162" stroke={`url(#${uid}-fbGold)`} strokeWidth="6.4" />
+                    <path d="M 140 106 C 126 98 115 104 115 116 C 115 123 122 127 128 131" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
+                    <path d="M 131 138 C 138 143 141 151 138 159 C 133 168 118 168 111 159" stroke={`url(#${uid}-fbCyan)`} strokeWidth="4.2" />
+                  </g>
+                </svg>
+              )}
+            </div>
+          </div>
+
+          {/* Clean Title, 7-Beat Architectural Progress Ticks & Tabular Counter */}
+          <div
+            className="mt-7 sm:mt-8 w-full max-w-[290px] sm:max-w-[350px] space-y-2.5"
+            style={{
+              opacity: isGliding ? 0 : isPainted ? 1 : 0,
+              transform: isGliding
+                ? 'translate3d(0, 10px, 0)'
+                : isPainted
+                ? 'translate3d(0, 0, 0)'
+                : 'translate3d(0, 14px, 0)',
+              transition: isGliding
+                ? 'opacity 340ms ease-out, transform 340ms ease-out'
+                : 'opacity 640ms cubic-bezier(0.16, 1, 0.3, 1) 120ms, transform 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms',
+            }}
+          >
+            <div className="flex items-center justify-center text-2xl sm:text-[1.75rem] font-extrabold tracking-tight leading-none">
+              <span className="brand-wordmark">GOALBEAM</span>
+            </div>
+
+            <p
+              className="text-xs sm:text-[13px] font-semibold tracking-wide [text-wrap:balance]"
+              style={{ color: 'var(--text-primary)', opacity: 0.9 }}
+            >
+              {subtitleCopy}
+            </p>
+
+            <div className="grid grid-cols-7 gap-1.5 pt-1" aria-hidden="true">
+              {[1, 2, 3, 4, 5, 6, 7].map((beat) => {
+                const isLit = beat <= activeBeat;
+                return (
+                  <span
+                    key={beat}
+                    className="h-[2.5px] rounded-full transition-all duration-300"
+                    style={{
+                      backgroundColor: isLit ? 'var(--accent-primary)' : 'var(--border-color)',
+                      opacity: isLit ? 1 : 0.45,
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-0.5 text-[11px] sm:text-xs">
+              <span className="font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
+                {statusText}
+              </span>
+              <span
+                className="font-mono font-bold tabular-nums shrink-0"
+                style={{ color: 'var(--accent-primary)' }}
+              >
+                {loadingProgress}%
+              </span>
+            </div>
+
+            <div
+              className="w-full h-1.5 rounded-full overflow-hidden mx-auto"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <div
+                className="relative h-full rounded-full overflow-hidden transition-all duration-200"
+                style={{
+                  width: `${loadingProgress}%`,
+                  background: 'linear-gradient(90deg, var(--accent-primary), #38bdf8, #fbbf24)',
+                  boxShadow: '0 0 12px var(--accent-glow)',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-1/2 portal-bar-shimmer"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent)',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -191,7 +191,7 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
       {/* Weak-Chapter Analyzer + Sample Paper /80 Score Tracker */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Weak-Chapter Marks-Lost Analyzer */}
-        <div className="lg:col-span-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
+        <div className="lg:col-span-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3.5 sm:p-5 shadow-sm space-y-4">
           <div>
             <h3 className="text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
@@ -237,7 +237,7 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigateToChapter(ch.subjectId, ch.chapterId)}
-                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <span>Revise Chapter</span>
                         <ExternalLink className="w-3 h-3 shrink-0" />
@@ -251,9 +251,9 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
         </div>
 
         {/* Sample Paper & Mock /80 Score Tracker */}
-        <div className="lg:col-span-7 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
+        <div className="lg:col-span-7 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3.5 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h3 className="text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-cyan-400 shrink-0" />
                 <span>Sample Paper Score Tracker (/80)</span>
@@ -267,7 +267,7 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
                 <button
                   type="button"
                   onClick={onLaunchMockPaper}
-                  className="px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] cursor-pointer"
                 >
                   Run 80M Mock
                 </button>
@@ -275,7 +275,7 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLogForm((p) => !p)}
-                className="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs inline-flex items-center gap-1 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-cyan-300/70 text-slate-950 font-black text-xs inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>Log Sample Paper /80</span>
@@ -379,17 +379,17 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowLogForm(false)}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-secondary)] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 border border-emerald-300/70 text-slate-950 font-black text-xs cursor-pointer"
                 >
                   Save Paper Score
                 </button>
@@ -437,7 +437,7 @@ export const MistakeAndScoreTracker: React.FC<MistakeAndScoreTrackerProps> = ({
                             type="button"
                             onClick={() => deleteMockAttempt(att.id)}
                             title="Delete entry"
-                            className="p-1 rounded text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            className="p-1.5 rounded-lg border border-rose-500/75 text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

@@ -271,10 +271,10 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-4">
+    <div className="p-3.5 sm:p-5 space-y-4 min-w-0 max-w-full overflow-x-hidden">
       {/* Controls Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--border-color)]">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           {(
             [
               { id: 'rapid', label: 'Rapid Flash' },
@@ -290,7 +290,7 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer border ${
                 tier === item.id
                   ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/55 hover:border-blue-400 hover:text-[var(--text-primary)]'
               }`}
             >
               {item.label}
@@ -298,11 +298,11 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <select
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
+            className="min-w-0 max-w-full flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/60 text-xs font-bold text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
           >
             <option value="all">All Subjects</option>
             {CLASS_10_SUBJECTS.map((sub) => (
@@ -318,17 +318,17 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
             className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
               showRolePanel
                 ? 'bg-cyan-500/15 border-cyan-400 text-cyan-300'
-                : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                : 'bg-[var(--bg-elevated)] border-blue-500/65 hover:border-blue-400 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-blue-400" />
             <span>Persona</span>
           </button>
 
           <button
             type="button"
             onClick={handleReset}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-cyan-400 flex items-center gap-1.5 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/75 hover:border-rose-400 text-xs font-bold text-rose-400 flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>New Thread</span>
@@ -348,10 +348,10 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
                   setPersonaId(p.id);
                   if (p.instruction) setCustomPersona(p.instruction);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer text-left ${
                   personaId === p.id
                     ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
-                    : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--bg-card)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
                 }`}
               >
                 {p.label}
@@ -371,13 +371,13 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
       )}
 
       {/* Conversation Feed */}
-      <div className="h-[420px] sm:h-[460px] overflow-y-auto space-y-3 p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+      <div className="h-[380px] sm:h-[460px] overflow-y-auto overflow-x-hidden space-y-3 p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] min-w-0">
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
           return (
             <div
               key={msg.id}
-              className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+              className={`flex items-start gap-2.5 min-w-0 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
                 className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
@@ -390,32 +390,36 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
               </div>
 
               <div
-                className={`max-w-[88%] sm:max-w-[78%] p-3.5 rounded-xl text-xs sm:text-sm space-y-2 ${
+                className={`min-w-0 max-w-[85%] sm:max-w-[78%] p-3.5 rounded-xl text-xs sm:text-sm space-y-2 ${
                   isUser
                     ? 'bg-cyan-500/15 border border-cyan-400/40 text-[var(--text-primary)]'
                     : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-4 text-[10px] text-[var(--text-muted)] border-b border-[var(--border-color)]/50 pb-1">
+                <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)] border-b border-[var(--border-color)]/50 pb-1">
                   <span className="font-bold">{isUser ? 'You' : 'MindDesk'}</span>
-                  <span>{msg.timestamp}</span>
+                  <span className="shrink-0">{msg.timestamp}</span>
                 </div>
 
-                <div className="whitespace-pre-wrap leading-relaxed text-xs sm:text-[13px]">
+                <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-xs sm:text-[13px]">
                   {msg.text}
                 </div>
 
                 {!isUser && (
-                  <div className="flex items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[var(--text-muted)]">
                     <button
                       type="button"
                       onClick={() => handleSpeak(msg.id, msg.text)}
-                      className="flex items-center gap-1 hover:text-cyan-400 cursor-pointer font-semibold"
+                      className={`px-2 py-1 rounded-lg border flex items-center gap-1 cursor-pointer font-semibold transition-colors ${
+                        speakingId === msg.id
+                          ? 'bg-rose-500/15 border-rose-500/75 text-rose-400'
+                          : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 hover:text-cyan-400'
+                      }`}
                     >
                       {speakingId === msg.id ? (
-                        <VolumeX className="w-3.5 h-3.5 text-cyan-400" />
+                        <VolumeX className="w-3.5 h-3.5 text-rose-400" />
                       ) : (
-                        <Volume2 className="w-3.5 h-3.5" />
+                        <Volume2 className="w-3.5 h-3.5 text-blue-400" />
                       )}
                       <span>{speakingId === msg.id ? 'Stop' : 'Listen'}</span>
                     </button>
@@ -423,12 +427,12 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
                     <button
                       type="button"
                       onClick={() => handleCopy(msg.id, msg.text)}
-                      className="flex items-center gap-1 hover:text-cyan-400 cursor-pointer font-semibold"
+                      className="px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/55 hover:border-blue-400 flex items-center gap-1 hover:text-cyan-400 cursor-pointer font-semibold transition-colors"
                     >
                       {copiedId === msg.id ? (
                         <Check className="w-3.5 h-3.5 text-emerald-400" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-3.5 h-3.5 text-blue-400" />
                       )}
                       <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
                     </button>
@@ -460,7 +464,7 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
             key={promptText}
             type="button"
             onClick={() => handleSend(promptText)}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-cyan-500/10 border border-[var(--border-color)] hover:border-cyan-400/50 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-cyan-300 text-left break-words cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-cyan-500/10 border border-blue-500/55 hover:border-cyan-400 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-cyan-300 text-left break-words cursor-pointer transition-colors"
           >
             {promptText}
           </button>
@@ -495,17 +499,17 @@ export const MindDeskChat: React.FC<MindDeskChatProps> = ({ initialPrompt }) => 
             className={`p-3 rounded-xl border transition-all cursor-pointer shrink-0 ${
               isRecording
                 ? 'bg-rose-500 text-white border-rose-400'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-cyan-400'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/65 hover:border-blue-400 hover:text-cyan-400'
             }`}
             title="Speak your question"
           >
-            {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-blue-400" />}
           </button>
 
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            className="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-cyan-400 disabled:opacity-40 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
           >
             <Send className="w-4 h-4" />
             <span>Send</span>

@@ -141,7 +141,7 @@ export const CanvasCraftStudio: React.FC = () => {
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-5">
+    <div className="p-3.5 sm:p-5 space-y-5 min-w-0 max-w-full overflow-x-hidden">
       {/* Prompt + Aspect + Upload Strip */}
       <div className="space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-start gap-2.5">
@@ -158,7 +158,7 @@ export const CanvasCraftStudio: React.FC = () => {
               type="button"
               disabled={!prompt.trim() || isGenerating}
               onClick={() => handleGenerate()}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-600 hover:brightness-110 disabled:opacity-40 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-600 hover:brightness-110 border border-violet-400 disabled:opacity-40 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
             >
               <Wand2 className="w-4 h-4" />
               <span>{isGenerating ? 'Crafting...' : 'Craft Visual'}</span>
@@ -167,9 +167,9 @@ export const CanvasCraftStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-violet-400 text-xs font-bold text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
             >
-              <Upload className="w-4 h-4 text-violet-400" />
+              <Upload className="w-4 h-4 text-blue-400" />
               <span>Upload Photo</span>
             </button>
           </div>
@@ -191,10 +191,10 @@ export const CanvasCraftStudio: React.FC = () => {
                 key={ar}
                 type="button"
                 onClick={() => setAspectRatio(ar)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                   aspectRatio === ar
                     ? 'bg-violet-500/20 border-violet-400 text-violet-300'
-                    : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
                 }`}
               >
                 {ar}
@@ -216,7 +216,7 @@ export const CanvasCraftStudio: React.FC = () => {
                   setPrompt(idea);
                   handleGenerate(idea);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-violet-400/50 border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-violet-300 text-left break-words cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-violet-400 border border-violet-500/55 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-violet-300 text-left break-words cursor-pointer transition-colors"
               >
                 {idea}
               </button>
@@ -232,8 +232,8 @@ export const CanvasCraftStudio: React.FC = () => {
       )}
 
       {/* Workspace Grid: Live Canvas Preview + Filter/Caption Studio */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 rounded-2xl bg-slate-950 border border-[var(--border-color)] p-3 flex items-center justify-center min-h-[320px] sm:min-h-[380px] overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
+        <div className="lg:col-span-8 min-w-0 rounded-2xl bg-slate-950 border border-[var(--border-color)] p-3 flex items-center justify-center min-h-[300px] sm:min-h-[380px] overflow-hidden">
           {sourceImageUrl ? (
             <canvas
               ref={canvasRef}
@@ -252,16 +252,16 @@ export const CanvasCraftStudio: React.FC = () => {
           )}
         </div>
 
-        <div className="lg:col-span-4 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-4 space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-2.5">
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-violet-400" />
-              <h4 className="text-xs font-black uppercase tracking-wider">Canvas Controls</h4>
+        <div className="lg:col-span-4 min-w-0 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] p-4 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] pb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sliders className="w-4 h-4 text-violet-400 shrink-0" />
+              <h4 className="text-xs font-black uppercase tracking-wider truncate">Canvas Controls</h4>
             </div>
             <button
               type="button"
               onClick={() => setFilters(DEFAULT_FILTERS)}
-              className="text-[11px] font-bold text-[var(--text-muted)] hover:text-violet-400 flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/80 hover:border-rose-400 text-[11px] font-bold text-rose-400 flex items-center gap-1 cursor-pointer transition-colors shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset</span>
@@ -347,7 +347,7 @@ export const CanvasCraftStudio: React.FC = () => {
             type="button"
             disabled={!sourceImageUrl}
             onClick={handleDownloadPng}
-            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 border border-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>Export PNG</span>

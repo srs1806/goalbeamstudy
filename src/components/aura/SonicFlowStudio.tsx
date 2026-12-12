@@ -234,7 +234,7 @@ export const SonicFlowStudio: React.FC = () => {
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-5">
+    <div className="p-3.5 sm:p-5 space-y-5 min-w-0 max-w-full overflow-x-hidden">
       <div className="space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-start gap-2.5">
           <AutoGrowPromptInput
@@ -250,7 +250,7 @@ export const SonicFlowStudio: React.FC = () => {
               type="button"
               disabled={isComposing}
               onClick={handleCompose}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 disabled:opacity-40 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 border border-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
             >
               <Music className="w-4 h-4" />
               <span>{isComposing ? 'Composing...' : 'Compose Score'}</span>
@@ -259,7 +259,7 @@ export const SonicFlowStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
             >
               <Upload className="w-4 h-4 text-emerald-400" />
               <span>Inspire with Image</span>
@@ -281,10 +281,10 @@ export const SonicFlowStudio: React.FC = () => {
                 key={m}
                 type="button"
                 onClick={() => setMood(m)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                   mood === m
                     ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                    : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
                 }`}
               >
                 {m}
@@ -292,14 +292,14 @@ export const SonicFlowStudio: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setLengthMode('clip')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                 lengthMode === 'clip'
                   ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
               }`}
             >
               30s Focus Clip
@@ -307,10 +307,10 @@ export const SonicFlowStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => setLengthMode('pro')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                 lengthMode === 'pro'
                   ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-blue-400 text-[var(--text-secondary)]'
               }`}
             >
               Full Study Track
@@ -319,8 +319,8 @@ export const SonicFlowStudio: React.FC = () => {
         </div>
 
         {refImage && (
-          <div className="inline-flex items-center gap-2 p-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
-            <ImageIcon className="w-4 h-4 text-emerald-400" />
+          <div className="inline-flex flex-wrap items-center gap-2 p-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] max-w-full">
+            <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
             <LazyImage
               src={refImage}
               alt="Mood inspiration"
@@ -331,7 +331,8 @@ export const SonicFlowStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => setRefImage(null)}
-              className="p-1 text-[var(--text-muted)] hover:text-rose-400 cursor-pointer"
+              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/75 hover:border-rose-400 text-rose-400 cursor-pointer transition-colors"
+              aria-label="Remove inspiration image"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -340,20 +341,20 @@ export const SonicFlowStudio: React.FC = () => {
       </div>
 
       {/* Player & Arrangement Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="keep-dark-surface lg:col-span-7 rounded-2xl bg-slate-950 border border-[var(--border-color)] p-5 flex flex-col justify-between space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
+        <div className="keep-dark-surface lg:col-span-7 min-w-0 rounded-2xl bg-slate-950 border border-[var(--border-color)] p-4 sm:p-5 flex flex-col justify-between space-y-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider break-words">
                 {track.style} • {track.musicalKey} • {track.bpm} BPM
               </div>
-              <h3 className="text-xl font-black text-white mt-1">{track.title}</h3>
+              <h3 className="text-xl font-black text-white mt-1 break-words">{track.title}</h3>
             </div>
             <Sparkles className="w-5 h-5 text-emerald-400 shrink-0" />
           </div>
 
           {/* Interactive 16-bar Sequencer Grid */}
-          <div className="grid grid-cols-8 sm:grid-cols-16 gap-1.5 items-end h-28 pt-2">
+          <div className="grid grid-cols-8 sm:[grid-template-columns:repeat(16,minmax(0,1fr))] gap-1.5 items-end h-28 pt-2 min-w-0">
             {Array.from({ length: 16 }).map((_, idx) => {
               const midi = track.melodyMidi[idx % track.melodyMidi.length] || 69;
               const heightPct = Math.max(22, Math.min(100, ((midi - 52) / 30) * 100));
@@ -390,10 +391,10 @@ export const SonicFlowStudio: React.FC = () => {
             <button
               type="button"
               onClick={handleTogglePlay}
-              className={`px-5 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 cursor-pointer ${
+              className={`px-5 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 cursor-pointer border ${
                 isPlaying
-                  ? 'bg-rose-500 text-white'
-                  : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  ? 'bg-rose-500 border-rose-400 text-white'
+                  : 'bg-emerald-500 hover:bg-emerald-400 border-emerald-400 text-slate-950'
               }`}
             >
               {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -404,7 +405,7 @@ export const SonicFlowStudio: React.FC = () => {
               type="button"
               disabled={isExportingWav}
               onClick={handleExportWav}
-              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-blue-500/65 hover:border-blue-400 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-emerald-400" />
               <span>{isExportingWav ? 'Rendering WAV...' : 'Download WAV'}</span>

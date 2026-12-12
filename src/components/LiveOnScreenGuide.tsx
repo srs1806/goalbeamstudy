@@ -17,7 +17,7 @@ import { ActiveScreen, ThemeMode } from '../types/tracker';
 import {
   GuideVoiceLanguage,
   WebAudioPlaybackHandle,
-  warmUpGuideAudioContext,
+  warmUpGuideAudioElement,
   fetchGuideSpeechBlob,
   decodeGuideWavBlob,
   playDecodedGuideAudio,
@@ -213,6 +213,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(() => initialSession?.muted ?? false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceEngineStatus>('idle');
+  const [audioProgressPct, setAudioProgressPct] = useState<number>(0);
   const [isFunctionPresented, setIsFunctionPresented] = useState<boolean>(false);
   const [replayNonce, setReplayNonce] = useState<number>(0);
 
@@ -359,6 +360,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       try {
         el.onloadedmetadata = null;
         el.onplaying = null;
+        el.ontimeupdate = null;
         el.onended = null;
         el.onerror = null;
         el.pause();
@@ -366,6 +368,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         el.load();
       } catch {}
     }
+    setAudioProgressPct(0);
     if (activeBlobUrlRef.current) {
       URL.revokeObjectURL(activeBlobUrlRef.current);
       activeBlobUrlRef.current = null;
@@ -387,6 +390,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         setIsFunctionPresented(false);
         setSpotRect(null);
         setVoiceStatus('idle');
+        setAudioProgressPct(0);
         writeGuideSession(null);
       }
       return;
@@ -751,19 +755,55 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       });
     };
 
-    const playViaHtmlAudioFallback = async (blob: Blob) => {
+    const playViaWebAudioFallback = async (blob: Blob): Promise<boolean> => {
+      const decoded = await decodeGuideWavBlob(blob);
+      if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return true;
+      if (!decoded) return false;
+
+      const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
+      if (!ready || isPausedRef.current || isMutedRef.current) return true;
+
+      const handle = playDecodedGuideAudio(decoded.buffer, {
+        onStart: (exactDurationMs) => {
+          if (runGenerationIdRef.current !== myRunId) return;
+          setVoiceStatus('speaking');
+          igniteStepActionInSync(exactDurationMs, myRunId);
+        },
+        onEnd: () => {
+          if (runGenerationIdRef.current !== myRunId) return;
+          setAudioProgressPct(100);
+          audioFinishedRef.current = true;
+          scheduleAdvanceAfterAudio(myRunId);
+        },
+        onBlocked: () => {
+          if (runGenerationIdRef.current !== myRunId) return;
+          setVoiceStatus('autoplay-blocked');
+        },
+      });
+
+      if (!handle) return false;
+      webAudioHandleRef.current = handle;
+      return true;
+    };
+
+    const playViaHtmlAudio = async (blob: Blob) => {
       const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
       if (!ready || isPausedRef.current || isMutedRef.current) return;
 
       const audioEl = audioRef.current;
       if (!audioEl) {
-        await runBrowserSpeechSynced();
+        const usedWebAudio = await playViaWebAudioFallback(blob);
+        if (!usedWebAudio) await runBrowserSpeechSynced();
         return;
       }
 
       const blobUrl = URL.createObjectURL(blob);
       activeBlobUrlRef.current = blobUrl;
       let metadataDurationMs = step.minStayMs;
+      let startedPlay = false;
+
+      audioEl.muted = false;
+      audioEl.volume = 0.96;
 
       audioEl.onloadedmetadata = () => {
         if (runGenerationIdRef.current !== myRunId) return;
@@ -772,13 +812,23 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         }
       };
 
+      audioEl.ontimeupdate = () => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        if (Number.isFinite(audioEl.duration) && audioEl.duration > 0.1) {
+          const pct = Math.min(100, Math.max(0, Math.round((audioEl.currentTime / audioEl.duration) * 100)));
+          setAudioProgressPct(pct);
+        }
+      };
+
       audioEl.onplaying = () => {
         if (runGenerationIdRef.current !== myRunId) return;
+        startedPlay = true;
         setVoiceStatus('speaking');
         igniteStepActionInSync(metadataDurationMs, myRunId);
         if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
         safetyTimerRef.current = window.setTimeout(() => {
           if (runGenerationIdRef.current !== myRunId) return;
+          setAudioProgressPct(100);
           audioFinishedRef.current = true;
           scheduleAdvanceAfterAudio(myRunId);
         }, Math.max(step.minStayMs, metadataDurationMs) + 3200);
@@ -790,72 +840,52 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           window.clearTimeout(safetyTimerRef.current);
           safetyTimerRef.current = null;
         }
+        setAudioProgressPct(100);
         audioFinishedRef.current = true;
         scheduleAdvanceAfterAudio(myRunId);
       };
 
       audioEl.onerror = () => {
-        if (runGenerationIdRef.current !== myRunId) return;
-        void runBrowserSpeechSynced();
+        if (runGenerationIdRef.current !== myRunId || startedPlay) return;
+        void (async () => {
+          const usedWebAudio = await playViaWebAudioFallback(blob);
+          if (!usedWebAudio && runGenerationIdRef.current === myRunId) {
+            await runBrowserSpeechSynced();
+          }
+        })();
       };
 
       audioEl.src = blobUrl;
       audioEl.load();
       try {
         await audioEl.play();
-      } catch {
+      } catch (playErr: any) {
         if (runGenerationIdRef.current !== myRunId) return;
-        setVoiceStatus('autoplay-blocked');
+        const name = String(playErr?.name || '');
+        const msg = String(playErr?.message || '');
+        if (name === 'NotAllowedError' || /gesture|not allowed|interact/i.test(msg)) {
+          setVoiceStatus('autoplay-blocked');
+        } else {
+          const usedWebAudio = await playViaWebAudioFallback(blob);
+          if (!usedWebAudio && runGenerationIdRef.current === myRunId) {
+            await runBrowserSpeechSynced();
+          }
+        }
       }
     };
 
     void (async () => {
       try {
-        // Preload target screen chunk concurrently while downloading Gemini voice
+        // Preload target screen chunk concurrently while downloading crisp Gemini WAV
         const [blob] = await Promise.all([
           fetchGuideSpeechBlob(language, step.id, spokenScript, abortCtrl.signal),
           preloadScreenChunk(step.screen),
         ]);
         if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
 
-        // Decode WAV into persistent unlocked AudioContext first so autoplay stays unlocked across all steps
-        const decoded = await decodeGuideWavBlob(blob);
-        if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
-
-        if (!decoded) {
-          await playViaHtmlAudioFallback(blob);
-          return;
-        }
-
-        // Guarantee target screen & DOM element exist BEFORE speaking a single word
-        const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
-        if (!ready || isPausedRef.current || isMutedRef.current) return;
-
-        const handle = playDecodedGuideAudio(decoded.buffer, {
-          onStart: (exactDurationMs) => {
-            if (runGenerationIdRef.current !== myRunId) return;
-            setVoiceStatus('speaking');
-            igniteStepActionInSync(exactDurationMs, myRunId);
-          },
-          onEnd: () => {
-            if (runGenerationIdRef.current !== myRunId) return;
-            audioFinishedRef.current = true;
-            scheduleAdvanceAfterAudio(myRunId);
-          },
-          onBlocked: () => {
-            if (runGenerationIdRef.current !== myRunId) return;
-            void playViaHtmlAudioFallback(blob);
-          },
-        });
-
-        if (!handle) {
-          await playViaHtmlAudioFallback(blob);
-          return;
-        }
-        webAudioHandleRef.current = handle;
+        await playViaHtmlAudio(blob);
       } catch (err: any) {
         if (err?.name === 'AbortError' || runGenerationIdRef.current !== myRunId) return;
-        // Seamless male voice browser fallback when Gemini TTS hits quota or is offline
         await runBrowserSpeechSynced();
       }
     })();
@@ -872,7 +902,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   }, [isOpen, phase, language, stepIndex, replayNonce]);
 
   const handleSelectLanguage = (picked: GuideVoiceLanguage) => {
-    warmUpGuideAudioContext();
+    warmUpGuideAudioElement(audioRef.current);
     setLanguage(picked);
     setStepIndex(0);
     setIsPaused(false);
@@ -880,13 +910,8 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     setPhase('running');
     setMinimized(true);
 
-    const step0 = WEBSITE_GUIDE_STEPS[0];
     const step1 = WEBSITE_GUIDE_STEPS[1];
     const nameNow = viewerNameRef.current;
-    if (step0) {
-      void preloadScreenChunk(step0.screen);
-      enqueueGuideAudioPrefetch(picked, step0.id, step0.getNarration(picked, nameNow), 0);
-    }
     if (step1) {
       void preloadScreenChunk(step1.screen);
       enqueueGuideAudioPrefetch(picked, step1.id, step1.getNarration(picked, nameNow), 1);
@@ -894,7 +919,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   };
 
   const handleTapAutoplayUnlock = () => {
-    warmUpGuideAudioContext();
+    warmUpGuideAudioElement(audioRef.current);
     const audioEl = audioRef.current;
     if (!audioEl || !audioEl.src) {
       setReplayNonce((n) => n + 1);
@@ -914,6 +939,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
         safetyTimerRef.current = window.setTimeout(() => {
           if (runGenerationIdRef.current !== currentRunId) return;
+          setAudioProgressPct(100);
           audioFinishedRef.current = true;
           scheduleAdvanceAfterAudio(currentRunId);
         }, Math.max(activeStep.minStayMs, durMs) + 3200);
@@ -926,7 +952,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const handleTogglePause = () => {
     if (phase === 'finale') return;
     if (isPaused) {
-      warmUpGuideAudioContext();
+      warmUpGuideAudioElement(audioRef.current);
       isPausedRef.current = false;
       setIsPaused(false);
       if (webAudioHandleRef.current && webAudioHandleRef.current.resume()) {
@@ -989,13 +1015,13 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         }, 4500);
       }
     } else if (phase === 'running' && !isPaused) {
-      warmUpGuideAudioContext();
+      warmUpGuideAudioElement(audioRef.current);
       setReplayNonce((n) => n + 1);
     }
   };
 
   const handleReplayStep = () => {
-    warmUpGuideAudioContext();
+    warmUpGuideAudioElement(audioRef.current);
     if (phase === 'finale') {
       setPhase('running');
       setStepIndex(0);
@@ -1102,7 +1128,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           {pointerCoords && (
             <div
               aria-hidden="true"
-              className="gb-guide-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-black whitespace-nowrap max-w-[240px] truncate"
+              className="gb-guide-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-black whitespace-nowrap max-w-[min(240px,calc(100vw-20px))] truncate"
               style={{
                 top: `${pointerCoords.top}px`,
                 left: `${pointerCoords.left}px`,
@@ -1132,14 +1158,16 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
             </button>
           )}
 
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-md border border-[var(--accent-primary)]/60 shadow-2xl text-[var(--text-primary)]">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-[var(--bg-card)]/96 backdrop-blur-md border border-[var(--accent-primary)]/55 shadow-2xl text-[var(--text-primary)]">
             <button
               type="button"
               onClick={() => setMinimized(false)}
-              className="inline-flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer min-w-0"
+              className="inline-flex items-center gap-2 sm:gap-2.5 px-2.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--accent-primary)_10%,var(--bg-elevated))] border border-blue-500/65 hover:bg-[color-mix(in_srgb,var(--accent-primary)_16%,var(--bg-elevated))] transition-colors cursor-pointer min-w-0"
               title="Expand AI Website Guide controls"
             >
               <span className={`gb-voice-wave ${waveClass}`} aria-hidden="true">
+                <i />
+                <i />
                 <i />
                 <i />
                 <i />
@@ -1149,7 +1177,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
               <span className="text-xs font-extrabold whitespace-nowrap">
                 {copy.resumePillLabel}
               </span>
-              <span className="text-[11px] font-mono tabular-nums font-bold text-[var(--accent-primary)]">
+              <span className="px-1.5 py-0.5 rounded-md bg-[var(--bg-card)] text-[10px] font-mono tabular-nums font-bold text-[var(--accent-primary)] border border-[var(--accent-primary)]/30">
                 {stepIndex + 1}/{totalSteps}
               </span>
               <Maximize2 className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
@@ -1159,12 +1187,18 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
               type="button"
               onClick={handleToggleMute}
               aria-label={isMuted ? 'Unmute AI voice' : 'Mute AI voice'}
-              className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
+              className={`w-8 h-8 rounded-xl flex items-center justify-center border cursor-pointer transition-colors shrink-0 ${
+                isMuted
+                  ? 'bg-rose-500/15 border-rose-500/75 text-rose-400'
+                  : voiceStatus === 'speaking'
+                  ? 'bg-[color-mix(in_srgb,var(--accent-primary)_16%,var(--bg-elevated))] border-[var(--accent-primary)]/70 text-[var(--accent-primary)]'
+                  : 'bg-[var(--bg-elevated)] border-blue-500/60 hover:border-[var(--accent-primary)] text-[var(--text-primary)]'
+              }`}
             >
               {isMuted ? (
-                <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                <VolumeX className="w-3.5 h-3.5" />
               ) : (
-                <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <Volume2 className="w-3.5 h-3.5" />
               )}
             </button>
 
@@ -1172,7 +1206,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
               type="button"
               onClick={handleCloseGuide}
               aria-label={copy.closeBtn}
-              className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-rose-400 text-[var(--text-secondary)] hover:text-rose-400 cursor-pointer transition-colors shrink-0"
+              className="w-8 h-8 rounded-xl flex items-center justify-center bg-[var(--bg-elevated)] border border-rose-500/75 hover:border-rose-400 text-rose-400 hover:text-rose-300 cursor-pointer transition-colors shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1185,12 +1219,12 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           role="dialog"
           aria-modal="false"
           aria-label="GOALBEAM AI Website Guide"
-          className="fixed left-3 right-3 sm:left-auto sm:right-5 bottom-[74px] sm:bottom-[78px] sm:w-[376px] z-[76] rounded-2xl bg-[var(--bg-card)]/96 backdrop-blur-md border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)] animate-in fade-in slide-in-from-bottom-3"
+          className="fixed left-3 right-3 sm:left-auto sm:right-5 bottom-[74px] sm:bottom-[78px] sm:w-[392px] z-[76] rounded-2xl bg-[var(--bg-card)]/96 backdrop-blur-md border border-[var(--accent-primary)]/45 shadow-2xl overflow-hidden text-[var(--text-primary)] animate-in fade-in slide-in-from-bottom-3"
         >
           {phase !== 'language' && (
             <div className="w-full h-1 bg-[var(--bg-elevated)] overflow-hidden">
               <div
-                className="h-full bg-[var(--accent-primary)] transition-all duration-300"
+                className="h-full bg-gradient-to-r from-[var(--accent-primary)] to-amber-400 transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -1199,16 +1233,16 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           {phase === 'language' ? (
             <div className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[color-mix(in_srgb,var(--accent-primary)_16%,transparent)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                    <Languages className="w-4 h-4" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[color-mix(in_srgb,var(--accent-primary)_16%,transparent)] border border-[var(--accent-primary)]/45 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                    <Volume2 className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <h2 className="text-sm font-black tracking-tight text-[var(--text-primary)] truncate">
-                      {viewerName ? `Welcome, ${viewerName}` : 'Choose Guide Language'}
+                      {viewerName ? `Welcome, ${viewerName}` : 'Choose Guide Voice'}
                     </h2>
                     <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      अपनी भाषा चुनें · Choose voice language
+                      अपनी भाषा चुनें · Crisp AI Voice Tour
                     </p>
                   </div>
                 </div>
@@ -1216,7 +1250,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                   type="button"
                   onClick={handleCloseGuide}
                   aria-label="Close guide"
-                  className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-rose-400 text-[var(--text-secondary)] hover:text-rose-400 flex items-center justify-center cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-rose-500/75 hover:border-rose-400 text-rose-400 flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1226,11 +1260,16 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectLanguage('hi')}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-elevated))] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-elevated))] border border-blue-500/60 hover:border-[var(--accent-primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
-                  <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
-                    हिन्दी (Hindi)
-                  </span>
+                  <div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                      हिन्दी (Hindi)
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)]">
+                      Warm Conversational Hindi Voice
+                    </div>
+                  </div>
                   <span className="text-[11px] font-bold text-[var(--accent-primary)]">
                     चुनें →
                   </span>
@@ -1239,11 +1278,16 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectLanguage('en')}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-elevated))] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-elevated))] border border-blue-500/60 hover:border-[var(--accent-primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
-                  <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
-                    English
-                  </span>
+                  <div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                      English
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)]">
+                      Warm Human Mentor Voice
+                    </div>
+                  </div>
                   <span className="text-[11px] font-bold text-[var(--accent-primary)]">
                     Start →
                   </span>
@@ -1252,11 +1296,16 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectLanguage('hinglish')}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-elevated))] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-elevated))] border border-blue-500/60 hover:border-[var(--accent-primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
-                  <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
-                    Hindi + English (Hinglish)
-                  </span>
+                  <div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                      Hindi + English (Hinglish)
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)]">
+                      Friendly Bilingual Mentor Voice
+                    </div>
+                  </div>
                   <span className="text-[11px] font-bold text-[var(--accent-primary)]">
                     Shuru →
                   </span>
@@ -1264,14 +1313,11 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
               </div>
             </div>
           ) : (
-            <div className="p-3.5 space-y-3">
+            <div className="p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-mono tabular-nums font-black text-[var(--accent-primary)] whitespace-nowrap">
+                  <span className="px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--accent-primary)_14%,transparent)] border border-[var(--accent-primary)]/35 text-[10px] font-mono tabular-nums font-black text-[var(--accent-primary)] whitespace-nowrap">
                     {copy.stepBadge(stepIndex + 1, totalSteps)}
-                  </span>
-                  <span aria-hidden="true" className="text-[var(--text-muted)] text-xs">
-                    ·
                   </span>
                   <span className="text-[11px] font-bold text-[var(--text-secondary)] truncate">
                     {copy.headerTitle}
@@ -1284,7 +1330,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                     onClick={handleReplayStep}
                     aria-label={copy.replayBtn}
                     title={copy.replayBtn}
-                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -1294,12 +1340,18 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                     onClick={handleToggleMute}
                     aria-label={isMuted ? 'Unmute' : 'Mute'}
                     title={isMuted ? 'Unmute' : 'Mute'}
-                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                      isMuted
+                        ? 'bg-rose-500/15 border-rose-500/75 text-rose-400'
+                        : voiceStatus === 'speaking'
+                        ? 'bg-[color-mix(in_srgb,var(--accent-primary)_16%,var(--bg-elevated))] border-[var(--accent-primary)]/70 text-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-elevated)] border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)]'
+                    }`}
                   >
                     {isMuted ? (
-                      <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                      <VolumeX className="w-3.5 h-3.5" />
                     ) : (
-                      <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <Volume2 className="w-3.5 h-3.5" />
                     )}
                   </button>
 
@@ -1308,7 +1360,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                     onClick={() => setMinimized(true)}
                     aria-label="Minimize guide"
                     title="Minimize"
-                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
@@ -1318,7 +1370,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                     onClick={handleCloseGuide}
                     aria-label={copy.closeBtn}
                     title={copy.closeBtn}
-                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-rose-400 text-[var(--text-secondary)] hover:text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-rose-500/75 hover:border-rose-400 text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1331,75 +1383,106 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                 </h3>
               </div>
 
-              <div className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] px-3 py-2 flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className={`gb-voice-wave ${waveClass}`} aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)] truncate">
-                    {statusText}
-                  </span>
+              <div
+                className={`relative overflow-hidden rounded-xl border px-3 py-2.5 transition-colors ${
+                  voiceStatus === 'speaking'
+                    ? 'bg-[color-mix(in_srgb,var(--accent-primary)_11%,var(--bg-elevated))] border-[var(--accent-primary)]/45'
+                    : voiceStatus === 'paused'
+                    ? 'bg-amber-500/10 border-amber-400/40'
+                    : voiceStatus === 'muted'
+                    ? 'bg-[var(--bg-elevated)] border-[var(--border-color)]'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-color)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`gb-voice-wave ${waveClass}`} aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span
+                      className={`text-xs font-bold truncate ${
+                        voiceStatus === 'speaking'
+                          ? 'text-[var(--accent-primary)]'
+                          : voiceStatus === 'paused'
+                          ? 'text-amber-400'
+                          : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {statusText}
+                    </span>
+                  </div>
+
+                  {voiceStatus === 'autoplay-blocked' && (
+                    <button
+                      type="button"
+                      onClick={handleTapAutoplayUnlock}
+                      className="px-2.5 py-1 rounded-lg bg-[var(--accent-primary)] text-[var(--text-inverse)] font-black text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Play className="w-3 h-3 fill-current" />
+                      <span>{copy.playAiVoiceBtn}</span>
+                    </button>
+                  )}
                 </div>
 
-                {voiceStatus === 'autoplay-blocked' && (
-                  <button
-                    type="button"
-                    onClick={handleTapAutoplayUnlock}
-                    className="px-2.5 py-1 rounded-lg bg-[var(--accent-primary)] text-[var(--text-inverse)] font-black text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>{copy.playAiVoiceBtn}</span>
-                  </button>
+                {voiceStatus === 'speaking' && audioProgressPct > 0 && (
+                  <div className="mt-2 h-0.5 w-full rounded-full bg-[var(--border-color)]/60 overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--accent-primary)] transition-[width] duration-200"
+                      style={{ width: `${audioProgressPct}%` }}
+                    />
+                  </div>
                 )}
               </div>
 
               {phase === 'finale' ? (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={handleReplayStep}
-                    className="px-2.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 cursor-pointer min-w-0 truncate"
                   >
                     <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                    <span>{copy.replayBtn}</span>
+                    <span className="truncate">{copy.replayBtn}</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleOpenLanguagePicker}
-                    className="px-2.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 cursor-pointer min-w-0 truncate"
                   >
                     <Languages className="w-3.5 h-3.5 shrink-0" />
-                    <span>{copy.languageBtn}</span>
+                    <span className="truncate">{copy.languageBtn}</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleCloseGuide}
-                    className="px-2.5 py-2 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-2 rounded-xl bg-[var(--accent-primary)] border border-rose-500/80 text-[var(--text-inverse)] text-xs font-black inline-flex items-center justify-center gap-1 cursor-pointer min-w-0 truncate"
                   >
                     <X className="w-3.5 h-3.5 shrink-0" />
-                    <span>{copy.closeBtn}</span>
+                    <span className="truncate">{copy.closeBtn}</span>
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={handleTogglePause}
-                    className="px-2.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 cursor-pointer min-w-0 truncate"
                   >
                     {isPaused ? (
                       <>
                         <Play className="w-3.5 h-3.5 shrink-0" />
-                        <span>{copy.resumeBtn}</span>
+                        <span className="truncate">{copy.resumeBtn}</span>
                       </>
                     ) : (
                       <>
                         <Pause className="w-3.5 h-3.5 shrink-0" />
-                        <span>{copy.pauseBtn}</span>
+                        <span className="truncate">{copy.pauseBtn}</span>
                       </>
                     )}
                   </button>
@@ -1407,22 +1490,22 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      warmUpGuideAudioContext();
+                      warmUpGuideAudioElement(audioRef.current);
                       advanceToNextStep();
                     }}
-                    className="px-2.5 py-2 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-2 rounded-xl bg-[var(--accent-primary)] border border-blue-400/75 text-[var(--text-inverse)] text-xs font-black inline-flex items-center justify-center gap-1 cursor-pointer min-w-0 truncate"
                   >
-                    <span>{copy.nextBtn}</span>
+                    <span className="truncate">{copy.nextBtn}</span>
                     <SkipForward className="w-3.5 h-3.5 shrink-0" />
                   </button>
 
                   <button
                     type="button"
                     onClick={handleOpenLanguagePicker}
-                    className="px-2.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 cursor-pointer min-w-0 truncate"
                   >
                     <Languages className="w-3.5 h-3.5 shrink-0" />
-                    <span>{copy.languageBtn}</span>
+                    <span className="truncate">{copy.languageBtn}</span>
                   </button>
                 </div>
               )}

@@ -395,7 +395,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
               <button
                 type="button"
                 onClick={onOpenScoreTracker}
-                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-blue-500/70 text-slate-950 font-black text-xs cursor-pointer"
               >
                 Open /80 Score Tracker &amp; Weak Chapters →
               </button>
@@ -403,7 +403,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
             <button
               type="button"
               onClick={() => setFinalResult(null)}
-              className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] cursor-pointer"
             >
               Take Another Mock
             </button>
@@ -485,14 +485,14 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-3 pt-2">
-          <div className="sm:w-72">
+          <div className="sm:w-72 min-w-0">
             <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
               Choose Subject for 80-Mark Paper
             </label>
             <select
               value={selectedSubject?.id || ''}
               onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)]"
+              className="w-full min-w-0 max-w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 text-sm font-semibold text-[var(--text-primary)]"
             >
               {enrolledSubjects.map((sub) => (
                 <option key={sub.id} value={sub.id}>
@@ -505,7 +505,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
           <button
             type="button"
             onClick={startNewMockPaper}
-            className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-blue-500/70 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer whitespace-normal text-center max-w-full"
           >
             <Play className="w-4 h-4 shrink-0" />
             <span>Start 3-Hour 80-Mark Mock Paper</span>
@@ -659,7 +659,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
             <button
               type="button"
               onClick={() => setIsPaused((p) => !p)}
-              className="px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               {isPaused ? (
                 <>
@@ -685,10 +685,10 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
                   key={sec.code}
                   type="button"
                   onClick={() => firstIdx >= 0 && setCurrentQIdx(firstIdx)}
-                  className={`py-1.5 rounded-lg font-mono text-xs font-extrabold border cursor-pointer ${
+                  className={`px-1 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-extrabold border cursor-pointer ${
                     isCurrentSec
                       ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)]'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/45 hover:border-blue-400'
                   }`}
                 >
                   Sec {sec.code}
@@ -702,7 +702,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
             <div className="text-xs font-bold text-[var(--text-secondary)]">
               Question Palette (38 Questions)
             </div>
-            <div className="grid grid-cols-7 sm:grid-cols-8 gap-1.5">
+            <div className="grid grid-cols-5 sm:grid-cols-7 lg:grid-cols-8 gap-1.5">
               {draft.questions.map((q, idx) => {
                 const answered = isQuestionAnswered(q, draft);
                 const flagged = draft.flaggedIds.includes(q.id);
@@ -716,9 +716,9 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
                       active
                         ? 'bg-cyan-500 text-slate-950 border-cyan-400'
                         : flagged
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
                         : answered
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
                         : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)]'
                     }`}
                   >
@@ -733,7 +733,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
             <button
               type="button"
               onClick={enterSubjectiveScoringPhase}
-              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 border border-emerald-300/70 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
             >
               Submit Paper &amp; Score /80
             </button>
@@ -745,7 +745,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
                   onUpdateProfile({ ...profile, activeMockDraft: null });
                 }
               }}
-              className="w-full py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-rose-400 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2 rounded-xl bg-[var(--bg-elevated)] border border-rose-500/80 hover:border-rose-400 text-xs font-bold text-rose-400 inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               <span>Discard Current Paper</span>
@@ -883,12 +883,12 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-color)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-color)]">
           <button
             type="button"
             disabled={currentQIdx === 0}
             onClick={() => setCurrentQIdx((i) => Math.max(0, i - 1))}
-            className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
           >
             Previous Question
           </button>
@@ -897,7 +897,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
             <button
               type="button"
               onClick={() => setCurrentQIdx((i) => i + 1)}
-              className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-cyan-300/70 text-slate-950 font-black text-xs cursor-pointer"
             >
               Save &amp; Next
             </button>
@@ -905,7 +905,7 @@ export const MockPaperSimulator: React.FC<MockPaperSimulatorProps> = ({
             <button
               type="button"
               onClick={enterSubjectiveScoringPhase}
-              className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 border border-emerald-300/70 text-slate-950 font-black text-xs cursor-pointer"
             >
               Finish &amp; Review /80
             </button>

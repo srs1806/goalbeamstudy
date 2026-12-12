@@ -215,22 +215,22 @@ export function applyThemeToDOM(theme: ThemeMode): void {
   const root = document.documentElement;
   root.classList.remove('theme-light', 'theme-gold', 'theme-matrix', 'theme-cyberpunk', 'dark');
 
-  let themeColor = '#0b0f17';
+  let themeColor = '#050608';
   if (theme === 'light') {
     root.classList.add('theme-light');
-    themeColor = '#f8fafc';
+    themeColor = '#dbe3ee';
   } else if (theme === 'gold') {
     root.classList.add('theme-gold', 'dark');
     themeColor = '#0c0a05';
   } else if (theme === 'matrix') {
     root.classList.add('theme-matrix', 'dark');
-    themeColor = '#030704';
+    themeColor = '#020803';
   } else if (theme === 'cyberpunk') {
     root.classList.add('theme-cyberpunk', 'dark');
-    themeColor = '#0b0716';
+    themeColor = '#070512';
   } else {
     root.classList.add('dark');
-    themeColor = '#0b0f17';
+    themeColor = '#050608';
   }
 
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');

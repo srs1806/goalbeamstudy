@@ -1,7 +1,13 @@
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { getChapterPriorityZone, getPriorityZoneWeight } from '../data/priorityZones';
-import { getProfileStages } from '../data/stagesCatalog';
-import { PriorityZone, Profile, SubjectPaceCalculation, StageKey } from '../types/tracker';
+import { getProfileStages, sortStagesByPriority } from '../data/stagesCatalog';
+import {
+  PriorityZone,
+  Profile,
+  StageDefinition,
+  SubjectPaceCalculation,
+  StageKey,
+} from '../types/tracker';
 
 export function parseDDMMYYYY(str: string): Date | null {
   if (!str) return null;
@@ -214,85 +220,164 @@ export interface FocusTargetItem {
   totalStagesCount: number;
 }
 
+export interface StagePriorityPhaseInfo {
+  stage: StageDefinition | null;
+  phaseNumber: number;
+  totalPhases: number;
+  completedChapters: number;
+  totalChapters: number;
+}
+
+export function getCurrentStagePriorityPhase(profile: Profile): StagePriorityPhaseInfo {
+  const enrolledSubjectIds = Array.isArray(profile.selectedSubjectIds)
+    ? profile.selectedSubjectIds
+    : CLASS_10_SUBJECTS.map((s) => s.id);
+  const prioritizedStages = sortStagesByPriority(getProfileStages(profile));
+
+  let totalChapters = 0;
+  const chaptersToCheck: Array<{ subjectId: string; chapterId: string }> = [];
+
+  for (const subject of CLASS_10_SUBJECTS) {
+    if (!enrolledSubjectIds.includes(subject.id)) continue;
+    const includedChapters = profile.examSyllabus[subject.id] || [];
+    for (const group of subject.groups) {
+      for (const chapter of group.chapters) {
+        if (!includedChapters.includes(chapter.id)) continue;
+        totalChapters++;
+        chaptersToCheck.push({ subjectId: subject.id, chapterId: chapter.id });
+      }
+    }
+  }
+
+  for (let i = 0; i < prioritizedStages.length; i++) {
+    const stage = prioritizedStages[i];
+    let doneCount = 0;
+    for (const item of chaptersToCheck) {
+      const status = profile.progress?.[item.subjectId]?.[item.chapterId]?.stages?.[stage.key];
+      if (status === 'done') {
+        doneCount++;
+      }
+    }
+    if (doneCount < totalChapters) {
+      return {
+        stage,
+        phaseNumber: i + 1,
+        totalPhases: prioritizedStages.length,
+        completedChapters: doneCount,
+        totalChapters,
+      };
+    }
+  }
+
+  return {
+    stage: null,
+    phaseNumber: prioritizedStages.length,
+    totalPhases: prioritizedStages.length,
+    completedChapters: totalChapters,
+    totalChapters,
+  };
+}
+
 export function getTodaysFocus(profile: Profile, limit = 6): FocusTargetItem[] {
   const enrolledSubjectIds = Array.isArray(profile.selectedSubjectIds)
     ? profile.selectedSubjectIds
     : CLASS_10_SUBJECTS.map((s) => s.id);
 
-  const primaryPerSubject: FocusTargetItem[] = [];
-  const secondaryItems: FocusTargetItem[] = [];
+  const prioritizedStages = sortStagesByPriority(getProfileStages(profile));
 
-  for (const subject of CLASS_10_SUBJECTS) {
-    if (!enrolledSubjectIds.includes(subject.id)) continue;
-    const includedChapters = profile.examSyllabus[subject.id] || [];
-    const subProg = profile.progress[subject.id] || {};
+  // Global Stage-Wise Waterfall:
+  // 1. Prioritize NCERT across ALL chapters & ALL enrolled subjects first.
+  // 2. Once NCERT is 100% done everywhere, advance to Reference Books across all subjects.
+  // 3. Then advance stage-by-stage through the remaining stages ranked by board importance.
+  for (const targetStage of prioritizedStages) {
+    const primaryPerSubject: FocusTargetItem[] = [];
+    const secondaryEntries: Array<{ item: FocusTargetItem; inProgress: boolean }> = [];
 
-    const subjectCandidates: FocusTargetItem[] = [];
+    for (const subject of CLASS_10_SUBJECTS) {
+      if (!enrolledSubjectIds.includes(subject.id)) continue;
+      const includedChapters = profile.examSyllabus[subject.id] || [];
+      const subProg = profile.progress[subject.id] || {};
 
-    const activeStages = getProfileStages(profile);
-    for (const group of subject.groups) {
-      for (const chapter of group.chapters) {
-        if (!includedChapters.includes(chapter.id)) continue;
-        const prog = subProg[chapter.id];
+      const subjectCandidates: Array<{ item: FocusTargetItem; inProgress: boolean }> = [];
 
-        let completedStagesCount = 0;
-        let firstIncompleteStage: (typeof activeStages)[number] | null = null;
+      for (const group of subject.groups) {
+        for (const chapter of group.chapters) {
+          if (!includedChapters.includes(chapter.id)) continue;
+          const prog = subProg[chapter.id];
+          const targetStatus = prog?.stages?.[targetStage.key] || 'none';
+          if (targetStatus === 'done') continue;
 
-        for (const stage of activeStages) {
-          const status = prog?.stages?.[stage.key] || 'none';
-          if (status === 'done') {
-            completedStagesCount++;
-          } else if (!firstIncompleteStage) {
-            firstIncompleteStage = stage;
+          let completedStagesCount = 0;
+          for (const st of prioritizedStages) {
+            if (prog?.stages?.[st.key] === 'done') {
+              completedStagesCount++;
+            }
           }
-        }
 
-        if (firstIncompleteStage) {
           subjectCandidates.push({
-            subjectId: subject.id,
-            subjectName: subject.name,
-            subjectCode: subject.code,
-            groupId: group.id,
-            groupName: group.name || subject.description || 'Core Syllabus Section',
-            chapterId: chapter.id,
-            chapterNo: chapter.no,
-            chapterName: chapter.name,
-            nextStage: firstIncompleteStage.key,
-            stageLabel: firstIncompleteStage.label,
-            highYield: chapter.highYield,
-            priorityZone: chapter.priorityZone || getChapterPriorityZone(chapter.id),
-            pyqCount: chapter.pyqCount,
-            cbqCount: chapter.cbqCount,
-            completedStagesCount,
-            totalStagesCount: activeStages.length,
+            inProgress: targetStatus === 'in_progress',
+            item: {
+              subjectId: subject.id,
+              subjectName: subject.name,
+              subjectCode: subject.code,
+              groupId: group.id,
+              groupName: group.name || subject.description || 'Core Syllabus Section',
+              chapterId: chapter.id,
+              chapterNo: chapter.no,
+              chapterName: chapter.name,
+              nextStage: targetStage.key,
+              stageLabel: targetStage.label,
+              highYield: chapter.highYield,
+              priorityZone: chapter.priorityZone || getChapterPriorityZone(chapter.id),
+              pyqCount: chapter.pyqCount,
+              cbqCount: chapter.cbqCount,
+              completedStagesCount,
+              totalStagesCount: prioritizedStages.length,
+            },
           });
         }
       }
+
+      if (subjectCandidates.length > 0) {
+        // Within this stage, prioritize chapters already in progress, then Red -> Yellow -> Green zone, then High-Yield
+        subjectCandidates.sort((a, b) => {
+          const aProg = a.inProgress ? 1 : 0;
+          const bProg = b.inProgress ? 1 : 0;
+          if (bProg !== aProg) return bProg - aProg;
+          const aZoneW = getPriorityZoneWeight(a.item.priorityZone);
+          const bZoneW = getPriorityZoneWeight(b.item.priorityZone);
+          if (bZoneW !== aZoneW) return bZoneW - aZoneW;
+          const aHy = a.item.highYield ? 1 : 0;
+          const bHy = b.item.highYield ? 1 : 0;
+          if (bHy !== aHy) return bHy - aHy;
+          return a.item.chapterNo - b.item.chapterNo;
+        });
+
+        primaryPerSubject.push(subjectCandidates[0].item);
+        for (let i = 1; i < subjectCandidates.length; i++) {
+          secondaryEntries.push(subjectCandidates[i]);
+        }
+      }
     }
 
-    if (subjectCandidates.length > 0) {
-      // Prioritize chapters already started, then Red -> Yellow -> Green Priority Zone, then high-yield
-      subjectCandidates.sort((a, b) => {
-        const aStarted = a.completedStagesCount > 0 ? 1 : 0;
-        const bStarted = b.completedStagesCount > 0 ? 1 : 0;
-        if (bStarted !== aStarted) return bStarted - aStarted;
-        const aZoneW = getPriorityZoneWeight(a.priorityZone);
-        const bZoneW = getPriorityZoneWeight(b.priorityZone);
+    if (primaryPerSubject.length > 0) {
+      secondaryEntries.sort((a, b) => {
+        const aProg = a.inProgress ? 1 : 0;
+        const bProg = b.inProgress ? 1 : 0;
+        if (bProg !== aProg) return bProg - aProg;
+        const aZoneW = getPriorityZoneWeight(a.item.priorityZone);
+        const bZoneW = getPriorityZoneWeight(b.item.priorityZone);
         if (bZoneW !== aZoneW) return bZoneW - aZoneW;
-        const aHy = a.highYield ? 1 : 0;
-        const bHy = b.highYield ? 1 : 0;
+        const aHy = a.item.highYield ? 1 : 0;
+        const bHy = b.item.highYield ? 1 : 0;
         if (bHy !== aHy) return bHy - aHy;
-        return a.chapterNo - b.chapterNo;
+        return a.item.chapterNo - b.item.chapterNo;
       });
 
-      primaryPerSubject.push(subjectCandidates[0]);
-      for (let i = 1; i < subjectCandidates.length; i++) {
-        secondaryItems.push(subjectCandidates[i]);
-      }
+      const combined = [...primaryPerSubject, ...secondaryEntries.map((e) => e.item)];
+      return combined.slice(0, limit);
     }
   }
 
-  const combined = [...primaryPerSubject, ...secondaryItems];
-  return combined.slice(0, limit);
+  return [];
 }
-

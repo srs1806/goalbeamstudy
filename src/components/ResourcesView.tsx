@@ -915,7 +915,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   label="Quick launchers info"
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 <button
                   type="button"
                   onClick={() =>
@@ -926,7 +926,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       'standard'
                     )
                   }
-                  className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap hover:opacity-90"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] border border-blue-500/70 text-slate-950 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-normal text-center max-w-full hover:opacity-90"
                 >
                   <CheckSquare className="w-3.5 h-3.5 shrink-0" />
                   <span>Start 10-MCQ Quiz</span>
@@ -939,7 +939,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       selectedSubject !== 'all' ? selectedSubject : undefined
                     )
                   }
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-normal text-center max-w-full transition-colors"
                 >
                   <Layers className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   <span>Flashcards</span>
@@ -947,7 +947,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenPractice('mcq', 'sst', undefined, 'digraj')}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-normal text-center max-w-full transition-colors"
                 >
                   <Compass className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   <span>DIGRAJ SINGH RAJPUT test</span>
@@ -979,20 +979,20 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <button
                   type="button"
                   onClick={() => handleOpenStudySheet('sst_map_work_master_guide', 'notes')}
-                  className="px-3 py-2 rounded-lg bg-[var(--accent-primary)] text-slate-950 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90"
+                  className="px-3 py-2 rounded-lg bg-[var(--accent-primary)] border border-blue-500/70 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-normal text-center max-w-full cursor-pointer hover:opacity-90"
                 >
-                  <BookOpen className="w-3.5 h-3.5" />
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
                   <span>Open Map Memory Tricks</span>
                 </button>
                 {masteredMapIds.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setMasteredMapIds([])}
-                    className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-rose-500/80 hover:border-rose-400 text-xs font-bold text-rose-400 whitespace-normal text-center max-w-full cursor-pointer transition-colors"
                   >
                     Reset Progress
                   </button>
@@ -1090,7 +1090,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       setMapFilterType('all');
                       setMapSearchQuery('');
                     }}
-                    className="text-[var(--accent-primary)] font-semibold hover:underline cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-rose-500/80 hover:border-rose-400 text-rose-400 font-bold cursor-pointer transition-colors"
                   >
                     Reset Map Filter
                   </button>
@@ -1176,12 +1176,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {wizardStep > 1 && (
                   <button
                     type="button"
                     onClick={() => setWizardStep(1)}
-                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 border border-[var(--border-color)] text-xs font-bold text-[var(--accent-primary)] flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-xs font-bold text-[var(--accent-primary)] flex items-center gap-1 cursor-pointer transition-colors"
                     title="Go back to Step 1 to pick another subject"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
@@ -1193,11 +1193,11 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   <button
                     type="button"
                     onClick={handleResetWizard}
-                    className="px-2 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-rose-500/80 hover:border-rose-400 text-xs font-bold text-rose-400 flex items-center gap-1 cursor-pointer transition-colors"
                     title="Restart finder"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    <span className="hidden sm:inline">Start Over</span>
+                    <RotateCcw className="w-3 h-3 shrink-0" />
+                    <span>Start Over</span>
                   </button>
                 )}
               </div>
@@ -1259,7 +1259,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     type="button"
                     onClick={() => onCompleteProfile?.()}
                     title="Click on me to unlock for free"
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/60 text-[var(--text-secondary)] font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-secondary)] font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                     <span>+ Add Subject</span>
@@ -1273,7 +1273,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       setAddSubjectChapterSearch('');
                       setIsAddSubjectModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/60 border border-[var(--border-color)] text-[var(--accent-primary)] font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Add Subject</span>
@@ -1451,7 +1451,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             <button
               type="button"
               onClick={() => setWizardStep(1)}
-              className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-cyan-400 flex items-center gap-1 cursor-pointer transition-all shadow-sm"
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-cyan-400 flex items-center gap-1 cursor-pointer transition-all shadow-sm"
               title="Go back to Step 1 to select another subject"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -1462,23 +1462,23 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           {/* Contextual SST & DIGRAJ SINGH RAJPUT RESOURCE Guide inside Step 2 */}
           {selectedSubject === 'sst' && (
             <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="text-[var(--text-secondary)] leading-snug">
+              <div className="text-[var(--text-secondary)] leading-snug min-w-0">
                 <span className="font-bold text-amber-300">DIGRAJ SINGH RAJPUT RESOURCE</span>
                 <span> has its own dedicated filter below (covering </span>
                 <span className="font-semibold text-[var(--text-primary)]">History · Geography · Civics · Economics · Map Work · MCQs</span>
                 <span>) — kept separate from general Notes, PYQs &amp; Extra Q&amp;A.</span>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 {onOpenPractice && (
                   <button
                     type="button"
                     onClick={() => onOpenPractice('mcq', 'sst', undefined, 'digraj')}
-                    className="font-bold text-cyan-400 hover:text-cyan-300 underline underline-offset-2 cursor-pointer whitespace-nowrap"
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer whitespace-normal text-left max-w-full"
                   >
                     Open DIGRAJ SINGH RAJPUT test →
                   </button>
                 )}
-                <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap">
+                <span className="text-[11px] text-[var(--text-muted)] font-medium">
                   Source: digrajsinghrajput.com
                 </span>
               </div>
@@ -1528,13 +1528,13 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             })}
           </div>
 
-          <div className="pt-2 flex items-center justify-between border-t border-[var(--border-color)]">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-color)]">
             <button
               type="button"
               onClick={() => setWizardStep(1)}
-              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-all"
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer transition-all max-w-full whitespace-normal text-left"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-blue-400" />
               <span>← Back: Choose Another Subject</span>
             </button>
             <span className="text-xs text-[var(--text-muted)]">Step 2 of 4</span>
@@ -1567,20 +1567,20 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               </h3>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setWizardStep(1)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-cyan-300 flex items-center gap-1 cursor-pointer transition-all"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] flex items-center gap-1 cursor-pointer transition-all"
                 title="Go back to Step 1 to pick another subject"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
                 <span>Subject</span>
               </button>
               <button
                 type="button"
                 onClick={() => setWizardStep(2)}
-                className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-xs font-bold text-cyan-300 flex items-center gap-1 cursor-pointer transition-all shadow-sm"
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/65 text-xs font-bold text-cyan-300 flex items-center gap-1 cursor-pointer transition-all shadow-sm"
                 title="Go back to Step 2 to change study material"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -1641,13 +1641,13 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             })}
           </div>
 
-          <div className="pt-2 flex items-center justify-between border-t border-[var(--border-color)]">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-color)]">
             <button
               type="button"
               onClick={() => setWizardStep(1)}
-              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-cyan-400 flex items-center gap-1.5 cursor-pointer transition-all"
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-cyan-400 flex items-center gap-1.5 cursor-pointer transition-all max-w-full whitespace-normal text-left"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>← Back: Choose Another Subject (Step 1)</span>
             </button>
             <span className="text-xs text-[var(--text-muted)]">Step 3 of 4</span>
@@ -1674,14 +1674,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               </div>
 
               {/* Action Buttons: Choose Subject & Live Search */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
                 <button
                   type="button"
                   onClick={() => setWizardStep(1)}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-xs font-black text-cyan-300 flex items-center justify-center gap-1 cursor-pointer transition-all shrink-0 shadow-sm"
+                  className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-blue-500/65 hover:border-blue-400 text-xs font-black text-cyan-300 flex items-center justify-center gap-1 cursor-pointer transition-all max-w-full whitespace-normal text-center shadow-sm"
                   title="Return to Step 1 to select another subject"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                   <span>← Choose Another Subject</span>
                 </button>
 
@@ -1709,47 +1709,47 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             </div>
 
             {/* Clickable Quick Filter Badges */}
-            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[var(--border-color)] text-xs">
+            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[var(--border-color)] text-xs min-w-0">
               <span className="text-[11px] font-bold text-[var(--text-muted)]">Active:</span>
 
               <button
                 type="button"
                 onClick={() => setWizardStep(1)}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold border border-[var(--border-color)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-lg text-xs font-bold border border-blue-500/60 bg-[var(--bg-elevated)] hover:border-blue-400 text-[var(--text-primary)] transition-all cursor-pointer flex items-center gap-1.5 max-w-full"
                 title="Tap to change subject"
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: getSubjectColor(selectedSubject) }}
                 />
-                <span>{getSubjectLabel(selectedSubject)}</span>
-                <span className="text-[10px] text-[var(--accent-primary)]">Change</span>
+                <span className="truncate">{getSubjectLabel(selectedSubject)}</span>
+                <span className="text-[10px] text-[var(--accent-primary)] shrink-0">Change</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setWizardStep(2)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 text-[var(--text-primary)] border border-blue-500/60 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 max-w-full"
                 title="Tap to change requirement"
               >
-                <span>{getRequirementObj(selectedRequirement).shortLabel}</span>
-                <span className="text-[10px] text-[var(--accent-primary)]">Change</span>
+                <span className="truncate">{getRequirementObj(selectedRequirement).shortLabel}</span>
+                <span className="text-[10px] text-[var(--accent-primary)] shrink-0">Change</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setWizardStep(3)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 text-[var(--text-primary)] border border-blue-500/60 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 max-w-full"
                 title="Tap to change academic year"
               >
                 <span>{selectedAcademicYear === 'all' ? 'All Years' : selectedAcademicYear}</span>
-                <span className="text-[10px] text-[var(--accent-primary)]">Change</span>
+                <span className="text-[10px] text-[var(--accent-primary)] shrink-0">Change</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleResetWizard}
-                className="ml-auto px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-color)] text-[11px] font-bold cursor-pointer"
+                className="ml-auto px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] text-rose-400 hover:text-rose-300 border border-rose-500/80 hover:border-rose-400 text-[11px] font-bold cursor-pointer transition-colors"
               >
                 Start Over ↺
               </button>
@@ -1792,7 +1792,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowGoogleSyncDetails(false)}
-                    className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="px-2 py-0.5 rounded-md border border-rose-500/75 text-[10px] font-bold text-rose-400 hover:border-rose-400 cursor-pointer transition-colors"
                   >
                     Dismiss ✕
                   </button>
@@ -1864,12 +1864,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     })}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                     {onOpenPractice && (
                       <button
                         type="button"
                         onClick={() => onOpenPractice('mcq', 'sst', undefined, 'digraj')}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 text-[var(--accent-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-blue-500/65 bg-[var(--bg-elevated)] hover:border-blue-400 text-[var(--accent-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-normal text-center max-w-full cursor-pointer"
                       >
                         <PlayCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>DIGRAJ SINGH RAJPUT test</span>
@@ -1881,7 +1881,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                         setShowMapChecklistPanel(true);
                         setResourceSectionTab('map-practice');
                       }}
-                      className="px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+                      className="px-3 py-1.5 rounded-lg border border-blue-500/65 bg-[var(--bg-elevated)] hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-normal text-center max-w-full cursor-pointer tabular-nums"
                     >
                       <MapPin className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                       <span>Map Checklist ({sstMapStats.done}/{sstMapStats.total})</span>
@@ -1891,7 +1891,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
 
                 {selectedSstSection !== 'all' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] px-0.5">
-                    <div>
+                    <div className="min-w-0">
                       <span className="font-semibold text-[var(--text-primary)]">
                         {SST_SECTIONS_META.find((s) => s.key === selectedSstSection)?.bookTitle}
                       </span>
@@ -1903,7 +1903,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedSstSection('all')}
-                      className="text-[var(--accent-primary)] hover:underline font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--accent-primary)] font-semibold cursor-pointer whitespace-normal text-center max-w-full transition-colors"
                     >
                       Show All SST Sections
                     </button>
@@ -2112,7 +2112,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenStudySheet(res.studySheetId!, 'mindmap')}
-                              className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-[11px] items-center gap-1 cursor-pointer"
+                              className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] font-bold text-[11px] items-center gap-1 cursor-pointer transition-colors"
                             >
                               <GitBranch className="w-3 h-3 text-cyan-400 shrink-0" />
                               <span>Mind Map</span>
@@ -2120,7 +2120,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenStudySheet(res.studySheetId!, 'video')}
-                              className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-emerald-400 font-bold text-[11px] items-center gap-1 cursor-pointer"
+                              className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-emerald-400 text-emerald-400 font-bold text-[11px] items-center gap-1 cursor-pointer transition-colors"
                             >
                               <PlayCircle className="w-3 h-3 shrink-0" />
                               <span>Video</span>
@@ -2134,7 +2134,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => onRecordStudyActivity?.()}
-                              className="px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-extrabold text-[11px] inline-flex items-center gap-1"
+                              className="px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/60 text-emerald-300 font-extrabold text-[11px] inline-flex items-center gap-1"
                             >
                               <FileCheck2 className="w-3 h-3 shrink-0" />
                               <span>{sl.label.replace(' (PDF)', '')} ↗</span>
@@ -2146,7 +2146,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => onRecordStudyActivity?.()}
-                            className="inline-flex px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-extrabold text-[11px] items-center gap-1"
+                            className="inline-flex px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/60 text-emerald-300 font-extrabold text-[11px] items-center gap-1"
                           >
                             <FileCheck2 className="w-3 h-3 shrink-0" />
                             <span>{res.category === 'revision_notes' ? 'Alt Notes ↗' : res.category === 'mcq_tests' ? 'MCQs ↗' : 'Answers ↗'}</span>
@@ -2158,7 +2158,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => onRecordStudyActivity?.()}
-                          className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] font-bold text-[11px] items-center gap-1"
+                          className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-blue-400 text-[var(--text-secondary)] font-bold text-[11px] items-center gap-1 transition-colors"
                         >
                           <ExternalLink className="w-3 h-3 text-cyan-400 shrink-0" />
                           <span>{res.category === 'digraj_singh_rajput' ? 'Site ↗' : 'Portal ↗'}</span>
@@ -2421,24 +2421,24 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             <button
               type="button"
               onClick={() => setWizardStep(1)}
-              className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
+              className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-primary)] border border-blue-500/70 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity whitespace-normal text-center max-w-full"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>Select Another Subject (Step 1)</span>
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setWizardStep(2)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] cursor-pointer whitespace-normal text-center transition-colors"
               >
                 Change Material (Step 2)
               </button>
               <button
                 type="button"
                 onClick={() => setWizardStep(3)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] cursor-pointer whitespace-normal text-center transition-colors"
               >
                 Change Year (Step 3)
               </button>
@@ -2494,7 +2494,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActivePdfModal(null)}
-                  className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 hover:text-rose-400 text-[var(--text-secondary)] border border-[var(--border-color)] transition-all cursor-pointer"
+                  className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 text-rose-400 border border-rose-500/80 hover:border-rose-400 transition-all cursor-pointer"
                   title="Close Modal (Escape)"
                 >
                   <X className="w-4 h-4" />
@@ -2535,7 +2535,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleCopyLink(activePdfModal.url)}
-                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)] transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-primary)] border border-blue-500/65 hover:border-blue-400 transition-all flex items-center gap-1.5 cursor-pointer"
                 title="Copy direct official URL"
               >
                 {copiedUrl ? (
@@ -2545,7 +2545,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-slate-400" />
+                    <Copy className="w-3.5 h-3.5 text-blue-400" />
                     <span>Copy Direct Link</span>
                   </>
                 )}
@@ -2584,10 +2584,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => onRecordStudyActivity?.()}
-                        className="py-3 px-4 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-opacity"
+                        className="py-3 px-4 rounded-xl bg-[var(--accent-primary)] border border-blue-500/70 hover:opacity-90 text-[var(--text-inverse)] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-opacity text-center"
                       >
                         <span>Open Official PDF (New Tab)</span>
-                        <ArrowUpRight className="w-4 h-4" />
+                        <ArrowUpRight className="w-4 h-4 shrink-0" />
                       </a>
 
                       <a
@@ -2596,9 +2596,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => onRecordStudyActivity?.()}
-                        className="py-3 px-4 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-color)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all"
+                        className="py-3 px-4 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-blue-500/65 hover:border-blue-400 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all text-center"
                       >
-                        <Download className="w-4 h-4 text-emerald-400" />
+                        <Download className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>Download PDF Directly</span>
                       </a>
                     </div>
@@ -2694,7 +2694,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   setAddSubjectSelectedSub(null);
                   setAddSubjectSelectedChapters([]);
                 }}
-                className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 hover:text-rose-400 text-[var(--text-secondary)] border border-[var(--border-color)] transition-all cursor-pointer"
+                className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 text-rose-400 border border-rose-500/80 hover:border-rose-400 transition-all cursor-pointer"
                 title="Close"
               >
                 <X className="w-4 h-4" />
@@ -2780,7 +2780,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -2789,14 +2789,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                           );
                           setAddSubjectSelectedChapters(allChIds);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-cyan-400 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-emerald-500/65 hover:border-emerald-400 text-xs font-bold text-emerald-400 transition-colors cursor-pointer"
                       >
                         Select All
                       </button>
                       <button
                         type="button"
                         onClick={() => setAddSubjectSelectedChapters([])}
-                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-rose-500/80 hover:border-rose-400 text-xs font-bold text-rose-400 transition-colors cursor-pointer"
                       >
                         Deselect All
                       </button>
@@ -2901,7 +2901,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       setAddSubjectSelectedSub(null);
                       setAddSubjectSelectedChapters([]);
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-bold transition-all cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold transition-all cursor-pointer"
                   >
                     ← Back to Subject List
                   </button>
@@ -2910,17 +2910,17 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     type="button"
                     onClick={handleConfirmAddSubject}
                     disabled={addSubjectSelectedChapters.length === 0}
-                    className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-50 text-[var(--text-inverse)] font-black text-xs flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer disabled:cursor-not-allowed"
+                    className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] border border-emerald-500/70 hover:opacity-90 disabled:opacity-50 text-[var(--text-inverse)] font-black text-xs flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer disabled:cursor-not-allowed max-w-full whitespace-normal text-center"
                   >
                     <span>Confirm &amp; Add Subject ({addSubjectSelectedChapters.length} Chapters)</span>
-                    <Check className="w-4 h-4" />
+                    <Check className="w-4 h-4 shrink-0" />
                   </button>
                 </>
               ) : (
                 <button
                   type="button"
                   onClick={() => setIsAddSubjectModalOpen(false)}
-                  className="ml-auto px-4 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-bold transition-all cursor-pointer"
+                  className="ml-auto px-4 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-rose-400 border border-rose-500/75 hover:border-rose-400 text-xs font-bold transition-all cursor-pointer"
                 >
                   Close
                 </button>
@@ -2962,7 +2962,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveStudySheet(null)}
-                className="p-2 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 hover:text-rose-400 text-[var(--text-secondary)] border border-[var(--border-color)] transition-colors cursor-pointer shrink-0"
+                className="p-2 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 text-rose-400 border border-rose-500/80 hover:border-rose-400 transition-colors cursor-pointer shrink-0"
                 title="Close Study Reader"
               >
                 <X className="w-4 h-4" />
@@ -2970,8 +2970,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             </div>
 
             {/* Reader Navigation Tabs + Print/External Controls */}
-            <div className="px-4 py-2.5 border-b border-[var(--border-color)] bg-[var(--bg-card)] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] overflow-x-auto">
+            <div className="px-4 py-2.5 border-b border-[var(--border-color)] bg-[var(--bg-card)] flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] overflow-x-auto max-w-full">
                 {(
                   [
                     { key: 'notes', label: 'One-Shot Notes' },
@@ -2995,17 +2995,17 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={() => {
                     onRecordStudyActivity?.();
                     window.print();
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 whitespace-normal text-center max-w-full cursor-pointer transition-colors"
                   title="Print or save this revision sheet as PDF"
                 >
-                  <Printer className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <Printer className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   <span>Print / Save PDF</span>
                 </button>
                 <a
@@ -3013,10 +3013,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => onRecordStudyActivity?.()}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] border border-blue-500/70 hover:opacity-90 text-[var(--text-inverse)] text-xs font-bold flex items-center gap-1.5 whitespace-normal text-center max-w-full transition-opacity"
                 >
                   <span>{activeStudySheet.externalReferenceLabel}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 </a>
               </div>
             </div>
@@ -3124,9 +3124,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       href={activeStudySheet.videoCompanion.videoSearchUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                      className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 border border-rose-400/80 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-normal text-center max-w-full transition-colors"
                     >
-                      <PlayCircle className="w-4 h-4" />
+                      <PlayCircle className="w-4 h-4 shrink-0" />
                       <span>Watch CBSE One-Shot Video ↗</span>
                     </a>
                   </div>

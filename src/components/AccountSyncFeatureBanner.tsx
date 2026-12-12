@@ -110,7 +110,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
             onClick={() => triggerExit(onDismissForever || onDismiss)}
             title="Not interested — dismiss"
             aria-label="Not interested — dismiss"
-            className="min-w-[36px] min-h-[36px] rounded-lg bg-[var(--bg-elevated)] hover:text-rose-400 text-[var(--text-secondary)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+            className="min-w-[36px] min-h-[36px] rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/80 hover:border-rose-400 text-rose-400 hover:text-rose-300 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -139,7 +139,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
                 type="button"
                 disabled={isClosing}
                 onClick={() => triggerExit(onDismiss)}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
               >
                 Later
               </button>
@@ -147,7 +147,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
                 type="button"
                 disabled={busy || isClosing}
                 onClick={handleGoogleConnect}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--text-inverse)] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 border border-emerald-400 disabled:opacity-60 text-[var(--text-inverse)] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
               >
                 {busy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />

@@ -70,7 +70,7 @@ export const PulseRadarSearch: React.FC = () => {
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-5">
+    <div className="p-3.5 sm:p-5 space-y-5 min-w-0 max-w-full overflow-x-hidden">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2.5">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-blue-400 absolute left-3.5 top-3.5 pointer-events-none" />
@@ -86,7 +86,7 @@ export const PulseRadarSearch: React.FC = () => {
           type="button"
           disabled={!query.trim() || isSearching}
           onClick={() => runSearch()}
-          className="px-5 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-600 hover:brightness-110 disabled:opacity-40 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="px-5 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-600 hover:brightness-110 border border-blue-400 disabled:opacity-40 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
         >
           <Globe className="w-4 h-4" />
           <span>{isSearching ? 'Scanning Web...' : 'Scan Live Web'}</span>
@@ -105,7 +105,7 @@ export const PulseRadarSearch: React.FC = () => {
             key={item}
             type="button"
             onClick={() => runSearch(item)}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400/60 border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-blue-300 text-left break-words cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/60 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-blue-300 text-left break-words cursor-pointer transition-colors"
           >
             {item}
           </button>
@@ -113,17 +113,17 @@ export const PulseRadarSearch: React.FC = () => {
       </div>
 
       {summaryText ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-8 p-4 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
+          <div className="lg:col-span-8 min-w-0 p-4 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5">
             <div className="text-xs font-black uppercase tracking-wider text-blue-400">
               Verified Intelligence Briefing
             </div>
-            <div className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-[var(--text-primary)] max-h-[420px] overflow-y-auto pr-1">
+            <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs sm:text-sm leading-relaxed text-[var(--text-primary)] max-h-[420px] overflow-y-auto pr-1">
               {summaryText}
             </div>
           </div>
 
-          <div className="lg:col-span-4 space-y-3">
+          <div className="lg:col-span-4 min-w-0 space-y-3">
             {pdfLinks.length > 0 && (
               <div className="p-4 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2">
                 <div className="text-xs font-black uppercase tracking-wider text-emerald-400">
@@ -135,7 +135,7 @@ export const PulseRadarSearch: React.FC = () => {
                     href={pdf.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-emerald-400 text-xs font-bold text-[var(--text-primary)]"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--bg-card)] border border-emerald-500/60 hover:border-emerald-400 text-xs font-bold text-[var(--text-primary)] transition-colors"
                   >
                     <span className="break-words [overflow-wrap:anywhere]">{pdf.label || 'Open PDF Document'}</span>
                     <FileDown className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -157,7 +157,7 @@ export const PulseRadarSearch: React.FC = () => {
                     href={src.web?.uri}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-blue-400 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--bg-card)] border border-blue-500/55 hover:border-blue-400 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                   >
                     <span className="break-words [overflow-wrap:anywhere] font-semibold">{src.web?.title || src.web?.uri}</span>
                     <ExternalLink className="w-3.5 h-3.5 text-blue-400 shrink-0" />
@@ -299,32 +299,32 @@ export const EchoNoteScribe: React.FC<EchoNoteScribeProps> = ({ onSendToMindDesk
   };
 
   return (
-    <div className="p-3.5 sm:p-5 space-y-5">
+    <div className="p-3.5 sm:p-5 space-y-5 min-w-0 max-w-full overflow-x-hidden">
       {/* Recorder & File Upload Strip */}
-      <div className="rounded-2xl bg-slate-950 border border-[var(--border-color)] p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <div className="keep-dark-surface rounded-2xl bg-slate-950 border border-[var(--border-color)] p-4 sm:p-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 min-w-0">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <button
             type="button"
             disabled={isProcessing}
             onClick={handleToggleRecord}
-            className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl cursor-pointer transition-colors ${
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl cursor-pointer transition-colors shrink-0 border ${
               isRecording
-                ? 'bg-rose-500 text-white'
-                : 'bg-gradient-to-br from-teal-500 to-emerald-600 text-slate-950'
+                ? 'bg-rose-500 border-rose-400 text-white'
+                : 'bg-gradient-to-br from-teal-500 to-emerald-600 border-emerald-400 text-slate-950'
             }`}
           >
             {isRecording ? <Square className="w-6 h-6 fill-current" /> : <Mic className="w-6 h-6" />}
           </button>
 
-          <div>
-            <h3 className="text-sm sm:text-base font-black text-white">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm sm:text-base font-black text-white break-words">
               {isRecording
                 ? `Recording Voice Note (${Math.floor(elapsedSec / 60)}:${String(elapsedSec % 60).padStart(2, '0')})`
                 : isProcessing
                 ? 'Converting Speech to Notes...'
                 : 'Tap Mic to Record Lecture or Voice Doubt'}
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5 break-words">
               Or upload an .mp3, .wav, .m4a, or .webm classroom clip
             </p>
           </div>
@@ -334,7 +334,7 @@ export const EchoNoteScribe: React.FC<EchoNoteScribeProps> = ({ onSendToMindDesk
           type="button"
           disabled={isProcessing || isRecording}
           onClick={() => fileRef.current?.click()}
-          className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center gap-2 cursor-pointer shrink-0"
+          className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer shrink-0 transition-colors"
         >
           <Upload className="w-4 h-4 text-teal-400" />
           <span>Upload Audio Clip</span>
@@ -371,9 +371,9 @@ export const EchoNoteScribe: React.FC<EchoNoteScribeProps> = ({ onSendToMindDesk
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1800);
               }}
-              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-blue-400" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
 
@@ -381,7 +381,7 @@ export const EchoNoteScribe: React.FC<EchoNoteScribeProps> = ({ onSendToMindDesk
               type="button"
               disabled={!transcript.trim()}
               onClick={handleDownloadTxt}
-              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-teal-400" />
               <span>Export TXT</span>
@@ -392,7 +392,7 @@ export const EchoNoteScribe: React.FC<EchoNoteScribeProps> = ({ onSendToMindDesk
                 type="button"
                 disabled={!transcript.trim()}
                 onClick={() => onSendToMindDesk(transcript)}
-                className="px-3.5 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 border border-teal-400 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Open in MindDesk Dialogue</span>
                 <ArrowRight className="w-3.5 h-3.5" />

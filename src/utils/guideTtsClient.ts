@@ -6,12 +6,20 @@ export interface GuideAudioClipResult {
   revoke: () => void;
 }
 
-const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v2';
+const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v4';
 const MEMORY_BLOB_CACHE_MAX = 48;
+const SILENT_WARMUP_WAV =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+const REMOTE_TTS_ORIGIN = (
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GUIDE_TTS_ORIGIN) ||
+  'https://ais-pre-6w7glvhulcqoh47lsmotwo-231466351973.asia-east1.run.app'
+).replace(/\/+$/, '');
 
 const memoryBlobCache = new Map<string, Blob>();
 const inFlightSyntheses = new Map<string, Promise<Blob>>();
 let serverTtsCooldownUntil = 0;
+let localTtsRouteMissing = false;
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -28,8 +36,7 @@ const queuedKeys = new Set<string>();
 let isPrefetchRunning = false;
 
 /**
- * Returns (and creates if needed) the persistent AudioContext used by the tour so
- * gesture unlock persists across all steps and async TTS fetches.
+ * Returns (and creates if needed) the persistent AudioContext used as a backup decoder.
  */
 export function getSharedGuideAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -48,8 +55,7 @@ export function getSharedGuideAudioContext(): AudioContext | null {
 }
 
 /**
- * Call synchronously inside user click gestures (language selection / replay / tap play)
- * to unlock WebAudio permanently for the guided tour without muting HTMLAudioElement.
+ * Call synchronously inside user click gestures to unlock WebAudio if needed.
  */
 export function warmUpGuideAudioContext(): void {
   try {
@@ -58,7 +64,7 @@ export function warmUpGuideAudioContext(): void {
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
-    const buffer = ctx.createBuffer(1, 1, 22050);
+    const buffer = ctx.createBuffer(1, 1, 24000);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
@@ -68,8 +74,39 @@ export function warmUpGuideAudioContext(): void {
   }
 }
 
-export function warmUpGuideAudioElement(_audioEl: HTMLAudioElement | null): void {
+/**
+ * Warms up both HTMLAudioElement (primary crisp player) and WebAudio + browser voice list
+ * synchronously inside a direct user click gesture so autoplay stays unlocked across steps.
+ */
+export function warmUpGuideAudioElement(audioEl: HTMLAudioElement | null): void {
   warmUpGuideAudioContext();
+  if (audioEl) {
+    try {
+      audioEl.muted = false;
+      audioEl.volume = 0.96;
+      if (!audioEl.src) {
+        audioEl.src = SILENT_WARMUP_WAV;
+      }
+      const p = audioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          try {
+            if (audioEl.src === SILENT_WARMUP_WAV) {
+              audioEl.pause();
+              audioEl.currentTime = 0;
+            }
+          } catch {}
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore gesture unlock restriction
+    }
+  }
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
+  } catch {}
 }
 
 export interface DecodedGuideAudio {
@@ -85,7 +122,6 @@ export async function decodeGuideWavBlob(blob: Blob): Promise<DecodedGuideAudio 
       await ctx.resume().catch(() => {});
     }
     const arr = await blob.arrayBuffer();
-    // Copy buffer because some browsers detach transferred ArrayBuffers during decodeAudioData
     const copy = arr.slice(0);
     const decoded = await ctx.decodeAudioData(copy);
     if (!decoded || !Number.isFinite(decoded.duration) || decoded.duration <= 0) {
@@ -234,8 +270,8 @@ export function playDecodedGuideAudio(
 }
 
 /**
- * Strip emojis, markdown formatting, URLs, and rewrite symbols/acronyms so the AI voice
- * speaks every sentence smoothly without spelling abbreviations letter-by-letter.
+ * Strip emojis, markdown formatting, URLs, and rewrite awkward tokens so the AI voice
+ * speaks naturally and smoothly without choppy letter-by-letter pauses.
  */
 export function sanitizeGuideSpeechText(
   rawText: string,
@@ -246,43 +282,29 @@ export function sanitizeGuideSpeechText(
   const markWord = lang === 'hi' ? 'मार्क' : 'mark';
 
   return String(rawText || '')
-    // Remove emojis and symbol pictographs
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, ' ')
-    // Replace URLs if any accidentally appear
     .replace(/https?:\/\/[^\s]+/gi, 'official portal link')
-    // Strip markdown bold/italic/code tokens
     .replace(/[*_`~#]+/g, '')
-    // Brand & CBSE curriculum pronunciations
     .replace(/\bGOALBEAM\b/gi, 'Goalbeam')
-    .replace(/\bGoalbeam\b/g, 'Goalbeam')
     .replace(/\bDIKSHA\b/gi, 'Diksha')
-    .replace(/\bePathshala\b/gi, 'e Pathshala')
-    .replace(/\bDigraj\b/gi, 'Digraj')
+    .replace(/\bePathshala\b/gi, 'e-Pathshala')
     .replace(/\bDSR\b/g, 'Digraj Sir')
     .replace(/\bSST\b/g, 'Social Science')
-    .replace(/\bNCERT\b/gi, 'N C E R T')
-    .replace(/\bCBSE\b/gi, 'C B S E')
     .replace(/\bPYQs?\b/gi, (m) => (m.endsWith('s') ? 'previous year papers' : 'previous year paper'))
     .replace(/\bSQPs?\b/gi, (m) => (m.endsWith('s') ? 'sample papers' : 'sample paper'))
     .replace(/\bMCQs?\b/gi, (m) => (m.endsWith('s') ? 'multiple choice quizzes' : 'multiple choice quiz'))
     .replace(/\bPWA\b/g, 'offline app')
-    .replace(/\bSRS Hub\b/gi, 'S R S Hub')
     .replace(/\bKPIs?\b/gi, 'key progress targets')
     .replace(/\bMindDesk\b/gi, 'Mind Desk')
     .replace(/\bCanvasCraft\b/gi, 'Canvas Craft')
     .replace(/\bPulseRadar\b/gi, 'Pulse Radar')
     .replace(/\bScholarCast\b/gi, 'Scholar Cast')
     .replace(/\bSonicFlow\b/gi, 'Sonic Flow')
-    .replace(/\bAI\b/g, 'A I')
-    .replace(/\b3D\b/g, 'three D')
-    .replace(/\b16:9\b/g, 'widescreen')
-    .replace(/\b5:00 AM\b/gi, 'five A M')
-    .replace(/\b95\+/g, 'ninety five plus')
-    .replace(/\b80-Mark\b/gi, `eighty ${markWord}`)
-    .replace(/\b80\b/g, 'eighty')
-    .replace(/\b54\b/g, 'fifty four')
-    .replace(/\b25\b/g, 'twenty five')
-    .replace(/\b10\b/g, 'ten')
+    .replace(/\b3D\b/g, '3 D')
+    .replace(/\b16:9\b/g, '16 by 9 widescreen')
+    .replace(/\b5:00 AM\b/gi, '5 AM')
+    .replace(/\b95\+/g, '95 plus')
+    .replace(/\b80-Mark\b/gi, `80 ${markWord}`)
     .replace(/(\d+)\s*%/g, `$1 ${percentWord}`)
     .replace(/\s*&\s*/g, ` ${andWord} `)
     .replace(/\s*[·•|—]+\s*/g, ', ')
@@ -341,7 +363,7 @@ async function writeToBrowserCacheStorage(key: string, blob: Blob): Promise<void
   try {
     const cache = await caches.open(GUIDE_AUDIO_CACHE_NAME);
     const cacheUrl = `/__goalbeam-guide-tts/${encodeURIComponent(key)}`;
-    const response = new Response(blob, {
+    const response = new Response(blob.slice(0), {
       status: 200,
       headers: {
         'Content-Type': blob.type || 'audio/wav',
@@ -351,6 +373,81 @@ async function writeToBrowserCacheStorage(key: string, blob: Blob): Promise<void
     await cache.put(cacheUrl, response);
   } catch {
     // Non-fatal if browser blocks CacheStorage in private mode
+  }
+}
+
+async function requestGuideTtsFromEndpoint(
+  endpointUrl: string,
+  lang: GuideVoiceLanguage,
+  stepId: string,
+  spokenText: string
+): Promise<{ blob?: Blob; missingRoute?: boolean }> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const fetchTimeout = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 24000);
+
+  try {
+    const res = await fetch(endpointUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        lang,
+        stepId,
+        text: spokenText,
+      }),
+      signal: controller.signal,
+    });
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+
+    // Static host (e.g. GitHub Pages) returns 404/405 or HTML page instead of TTS API
+    if (res.status === 404 || res.status === 405 || contentType.includes('text/html')) {
+      return { missingRoute: true };
+    }
+
+    if (contentType.includes('application/json')) {
+      const info = await res.json().catch(() => ({}));
+      const retrySecs = Number(info?.retryAfterSec || 12);
+      // Only pause server calls briefly on RPM bursts; longer cooldown only if true daily quota exhaustion
+      const cooldownMs =
+        retrySecs >= 600
+          ? Math.min(1800_000, retrySecs * 1000)
+          : Math.min(12_000, Math.max(4_000, retrySecs * 1000));
+      serverTtsCooldownUntil = Date.now() + cooldownMs;
+      clearGuidePrefetchQueue();
+      const err: Error & { retryAfterMs?: number; isDailyQuota?: boolean } = new Error(
+        info?.reason || 'Guide voice temporary limit'
+      );
+      err.retryAfterMs = cooldownMs;
+      err.isDailyQuota = retrySecs >= 600;
+      throw err;
+    }
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        serverTtsCooldownUntil = Date.now() + 12_000;
+        clearGuidePrefetchQueue();
+      }
+      const err: Error & { status?: number } = new Error(`TTS HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+
+    const blob = await res.blob();
+    if (!blob || blob.size <= 44) {
+      throw new Error('Empty WAV blob received');
+    }
+    return { blob };
+  } catch (err: any) {
+    if (timedOut || err?.name === 'AbortError') {
+      throw new Error('Guide voice request timed out');
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(fetchTimeout);
   }
 }
 
@@ -386,49 +483,56 @@ export async function fetchGuideSpeechBlob(
   let pending = inFlightSyntheses.get(key);
   if (!pending) {
     pending = (async () => {
-      const controller = new AbortController();
-      const fetchTimeout = window.setTimeout(() => controller.abort(), 9500);
-      try {
-        const res = await fetch('/api/guide/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            lang,
-            stepId,
-            text: spokenText,
-          }),
-          signal: controller.signal,
-        });
-
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        if (contentType.includes('application/json')) {
-          const info = await res.json().catch(() => ({}));
-          const retrySecs = Number(info?.retryAfterSec || 600);
-          const cooldownMs = Math.max(120_000, Math.min(3600_000, retrySecs * 1000));
-          serverTtsCooldownUntil = Date.now() + cooldownMs;
-          clearGuidePrefetchQueue();
-          throw new Error(info?.reason || 'Guide voice fallback triggered');
-        }
-
-        if (!res.ok) {
-          if (res.status === 429) {
-            serverTtsCooldownUntil = Date.now() + 600_000;
-            clearGuidePrefetchQueue();
-          }
-          throw new Error(`TTS HTTP ${res.status}`);
-        }
-
-        const blob = await res.blob();
-        if (!blob || blob.size < 44) {
-          throw new Error('Empty WAV blob received');
-        }
-
-        saveToMemoryCache(key, blob);
-        void writeToBrowserCacheStorage(key, blob);
-        return blob;
-      } finally {
-        window.clearTimeout(fetchTimeout);
+      const candidateUrls: string[] = [];
+      if (!localTtsRouteMissing) {
+        candidateUrls.push('/api/guide/tts');
       }
+      const currentOrigin =
+        typeof window !== 'undefined' && window.location ? window.location.origin : '';
+      if (REMOTE_TTS_ORIGIN && REMOTE_TTS_ORIGIN !== currentOrigin) {
+        candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide/tts`);
+      }
+
+      let lastErr: unknown;
+      for (const endpoint of candidateUrls) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const result = await requestGuideTtsFromEndpoint(endpoint, lang, stepId, spokenText);
+            if (result.missingRoute) {
+              if (endpoint === '/api/guide/tts') {
+                localTtsRouteMissing = true;
+              }
+              break;
+            }
+            if (result.blob) {
+              saveToMemoryCache(key, result.blob);
+              void writeToBrowserCacheStorage(key, result.blob);
+              return result.blob;
+            }
+          } catch (err: any) {
+            lastErr = err;
+            if (err?.isDailyQuota) {
+              throw err;
+            }
+            if (err?.retryAfterMs && attempt === 0 && Number(err.retryAfterMs) <= 6000) {
+              await new Promise((r) => setTimeout(r, Math.min(3500, Number(err.retryAfterMs))));
+              continue;
+            }
+            if (Date.now() < serverTtsCooldownUntil) {
+              throw err;
+            }
+            const status = Number(err?.status || 0);
+            if (status >= 400 && status < 500) {
+              break;
+            }
+            if (attempt === 0) {
+              await new Promise((r) => setTimeout(r, 900));
+            }
+          }
+        }
+      }
+
+      throw lastErr instanceof Error ? lastErr : new Error('Unable to fetch guide voice audio');
     })().finally(() => {
       inFlightSyntheses.delete(key);
     });
@@ -481,7 +585,7 @@ async function pumpPrefetchQueue(): Promise<void> {
         // Ignore background prefetch errors silently
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await new Promise((resolve) => setTimeout(resolve, 1200));
     }
   } finally {
     isPrefetchRunning = false;
@@ -511,15 +615,11 @@ export function clearGuidePrefetchQueue(): void {
   queuedKeys.clear();
 }
 
-function pickMaleBrowserVoice(
+function pickNaturalBrowserVoice(
   voices: SpeechSynthesisVoice[],
   targetLang: 'hi' | 'en'
 ): SpeechSynthesisVoice | undefined {
   if (!voices || voices.length === 0) return undefined;
-  const maleKeywords =
-    /daniel|rishi|hemant|ravi|prabhat|madhur|david|mark|alex|george|aaron|arthur|male|guy|ryan|liam|christopher|google हिन्दी|google uk english male/i;
-  const avoidFemale =
-    /female|kore|swara|heera|kalpana|samantha|victoria|karen|zira|hazel|susan|aria|jenny|neerja/i;
 
   const langVoices = voices.filter((v) =>
     targetLang === 'hi'
@@ -527,17 +627,21 @@ function pickMaleBrowserVoice(
       : v.lang.toLowerCase().startsWith('en')
   );
   const pool = langVoices.length > 0 ? langVoices : voices;
+
+  // Prefer natural / neural cloud voices first so fallback sounds clean, never robotic
+  const neuralNatural = /natural|online|google|neural|rishi|madhur|prabhat|sangeeta|daniel|arthur|ryan|andrew|guy|lekha/i;
+  const avoidRobotic = /espeak|compact|robot/i;
+
   return (
-    pool.find((v) => maleKeywords.test(v.name)) ||
-    pool.find((v) => !avoidFemale.test(v.name)) ||
+    pool.find((v) => neuralNatural.test(v.name) && !avoidRobotic.test(v.name)) ||
+    pool.find((v) => !avoidRobotic.test(v.name)) ||
     pool[0]
   );
 }
 
 /**
- * Resilient male-voice browser speechSynthesis fallback used ONLY when Gemini TTS server
- * is unavailable or temporarily throttled. Handles Chrome cancel/speak races, missing
- * Hindi voices, and ensures synchronized start/end callbacks without halting mid-tour.
+ * Clean natural-pitch browser speechSynthesis fallback used ONLY when Gemini AI voice
+ * server is unreachable or quota-cooled.
  */
 export function speakFallbackMaleBrowserVoice(
   rawText: string,
@@ -613,13 +717,13 @@ export function speakFallbackMaleBrowserVoice(
     if (cancelled || finished) return;
     const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = useDefaultFallbackLang ? 'en-US' : lang === 'hi' ? 'hi-IN' : 'en-IN';
-    utterance.rate = lang === 'hi' ? 0.96 : 0.98;
-    utterance.pitch = 0.88;
+    utterance.rate = lang === 'hi' ? 0.98 : 1.0;
+    utterance.pitch = 1.0;
     utterance.volume = 1;
 
     try {
       const voices = window.speechSynthesis.getVoices();
-      const picked = pickMaleBrowserVoice(
+      const picked = pickNaturalBrowserVoice(
         voices,
         useDefaultFallbackLang || lang !== 'hi' ? 'en' : 'hi'
       );
@@ -655,7 +759,6 @@ export function speakFallbackMaleBrowserVoice(
         }, 120);
         return;
       }
-      // Do NOT stop mid-tour on browser synthesis error: advance smoothly along visual timeline
       if (!started) {
         options.onUnavailable?.(estimatedDurationMs);
       }
@@ -678,17 +781,14 @@ export function speakFallbackMaleBrowserVoice(
     }
   };
 
-  // Delay ~130ms after cancel() so Chromium does not instantly drop the queued utterance
   speakDelayTimer = window.setTimeout(() => {
     if (cancelled || finished) return;
     speakAttempt(false);
 
-    // If onstart hasn't fired within 900ms, still begin visual timeline cleanly
     startWatchdog = window.setTimeout(() => {
       triggerStartOnce();
     }, 900);
 
-    // Keep-alive prevents Chromium from stalling long utterances mid-sentence
     keepAliveTimer = window.setInterval(() => {
       if (cancelled || finished) return;
       try {

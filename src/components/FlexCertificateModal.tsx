@@ -585,7 +585,7 @@ export const FlexCertificateModal: React.FC<FlexCertificateModalProps> = ({
               type="button"
               onClick={handleDownloadPng}
               disabled={isGeneratingPng}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-black text-xs transition-colors shadow-md cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:brightness-110 border border-amber-300 text-slate-950 font-black text-xs transition-colors shadow-md cursor-pointer disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{isGeneratingPng ? 'Rendering HD...' : 'Download HD PNG'}</span>
@@ -596,7 +596,7 @@ export const FlexCertificateModal: React.FC<FlexCertificateModalProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleNativeShareClick}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs transition-colors shadow-md cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 border border-emerald-400 text-slate-950 font-black text-xs transition-colors shadow-md cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Flex on WhatsApp 📲</span>
@@ -605,16 +605,16 @@ export const FlexCertificateModal: React.FC<FlexCertificateModalProps> = ({
             <button
               type="button"
               onClick={handleCopyCaption}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 font-bold text-xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-800 border border-blue-500/65 hover:border-blue-400 text-slate-200 hover:text-cyan-300 font-bold text-xs transition-all cursor-pointer"
             >
-              {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-blue-400" />}
               <span>{isCopied ? 'Copied!' : 'Copy'}</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer ml-auto sm:ml-0"
+              className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/80 hover:border-rose-400 text-rose-400 hover:text-rose-300 transition-colors cursor-pointer ml-auto sm:ml-0"
               aria-label="Close Certificate"
             >
               <X className="w-5 h-5" />
@@ -773,21 +773,21 @@ export const FlexCertificateModal: React.FC<FlexCertificateModalProps> = ({
               </div>
 
               {/* Center: Scalloped Gold Foil Seal */}
-              <div className="flex flex-col items-center justify-center">
+              <div className="flex flex-col items-center justify-center min-w-0">
                 <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-700 border-2 border-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.5)] flex flex-col items-center justify-center text-amber-950 font-black leading-none p-1">
                   <span className="text-[6px] sm:text-[7px] tracking-widest uppercase">Class 10</span>
-                  <span className="text-[6.5px] sm:text-[9px] font-black my-0.5 font-['Bricolage_Grotesque',sans-serif] tracking-tight leading-tight text-center whitespace-nowrap">GOALBEAM ⚡</span>
+                  <span className="text-[6px] sm:text-[9px] font-black my-0.5 font-['Bricolage_Grotesque',sans-serif] tracking-tight leading-tight text-center whitespace-normal">GOALBEAM ⚡</span>
                   <span className="text-[6px] sm:text-[7px] uppercase">Achiever</span>
                 </div>
               </div>
 
               {/* Right: Founder Calligraphic Signature */}
-              <div className="text-right">
-                <div className="creator-author creator-author-on-dark text-sm sm:text-lg leading-tight">
+              <div className="text-right min-w-0">
+                <div className="creator-author creator-author-on-dark text-sm sm:text-lg leading-tight break-words">
                   Shahid Shaikh
                 </div>
-                <div className="w-20 sm:w-28 h-[1px] bg-slate-500 my-0.5 ml-auto" />
-                <div className="text-[7px] sm:text-[9px] text-slate-400 font-semibold uppercase flex items-center justify-end gap-1">
+                <div className="w-16 sm:w-28 h-[1px] bg-slate-500 my-0.5 ml-auto" />
+                <div className="text-[7px] sm:text-[9px] text-slate-400 font-semibold uppercase flex flex-wrap items-center justify-end gap-1">
                   <span>Founder,</span>
                   <span className="brand-wordmark brand-wordmark-on-dark text-[8px] sm:text-[10px]">GOALBEAM</span>
                   <span className="text-amber-400 select-none">⚡</span>

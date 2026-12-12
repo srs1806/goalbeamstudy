@@ -416,14 +416,14 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
       {/* Top Config Bar */}
       <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] self-start">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] self-start max-w-full">
             <button
               type="button"
               onClick={() => setSubMode('assertion_reason')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-normal text-center max-w-full ${
                 subMode === 'assertion_reason'
-                  ? 'bg-cyan-500 text-slate-950 font-black'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-cyan-500 border-cyan-300/70 text-slate-950 font-black'
+                  : 'border-blue-500/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Assertion-Reason Drills
@@ -431,10 +431,10 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
             <button
               type="button"
               onClick={() => setSubMode('case_study')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-normal text-center max-w-full ${
                 subMode === 'case_study'
-                  ? 'bg-cyan-500 text-slate-950 font-black'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-cyan-500 border-cyan-300/70 text-slate-950 font-black'
+                  : 'border-blue-500/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Case-Study Passages
@@ -442,10 +442,10 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
             <button
               type="button"
               onClick={() => setSubMode('subjective')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-normal text-center max-w-full ${
                 subMode === 'subjective'
-                  ? 'bg-cyan-500 text-slate-950 font-black'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-cyan-500 border-cyan-300/70 text-slate-950 font-black'
+                  : 'border-blue-500/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Subjective Answer Studio (2M · 3M · 5M)
@@ -456,7 +456,7 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
             type="button"
             onClick={handleLoadLiveDrill}
             disabled={loadingLive}
-            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-black text-xs inline-flex items-center gap-2 self-start lg:self-auto cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-blue-500/70 disabled:opacity-60 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-2 self-start lg:self-auto cursor-pointer whitespace-normal text-center max-w-full"
           >
             {loadingLive ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -468,14 +468,14 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
               Subject
             </label>
             <select
               value={selectedSubject?.id || ''}
               onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
+              className="w-full min-w-0 max-w-full px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
             >
               {enrolledSubjects.map((sub) => (
                 <option key={sub.id} value={sub.id}>
@@ -485,14 +485,14 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
             </select>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
               Chapter
             </label>
             <select
               value={selectedChapterId}
               onChange={(e) => setSelectedChapterId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
+              className="w-full min-w-0 max-w-full px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
             >
               {availableChapters.map((ch) => (
                 <option key={ch.id} value={ch.id}>
@@ -569,7 +569,7 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
                     setArAnswers({});
                     setArSubmitted(false);
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-cyan-500 border border-rose-500/80 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                   <span>Retry Set</span>
@@ -664,7 +664,7 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
               <button
                 type="button"
                 onClick={handleSubmitAssertionReason}
-                className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 border border-emerald-300/70 text-slate-950 font-black text-xs sm:text-sm cursor-pointer whitespace-normal text-center max-w-full"
               >
                 Check Assertion-Reason Answers ({Object.keys(arAnswers).length}/{arItems.length})
               </button>
@@ -861,7 +861,7 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
               <button
                 type="button"
                 onClick={() => setShowModelAnswer((p) => !p)}
-                className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>{showModelAnswer ? 'Hide Model Answer' : 'View Model Answer'}</span>
@@ -871,7 +871,7 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
                 type="button"
                 disabled={aiEvaluating || !studentAnswer.trim()}
                 onClick={handleRunSubjectiveCheck}
-                className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-cyan-300/70 disabled:opacity-50 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer whitespace-normal text-center max-w-full"
               >
                 {aiEvaluating ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />

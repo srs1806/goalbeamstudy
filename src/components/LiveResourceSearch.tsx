@@ -294,7 +294,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] self-end sm:self-auto cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 border border-rose-500/75 hover:border-rose-400 self-end sm:self-auto cursor-pointer shrink-0 transition-colors"
             title="Close Live Resource Finder"
           >
             <X className="w-5 h-5" />
@@ -308,7 +308,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           <span>Filter by CBSE Subject:</span>
           <span>{CLASS_10_SUBJECTS.length} Subjects Supported</span>
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none max-w-full">
           <button
             type="button"
             onClick={() => {
@@ -317,10 +317,10 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
               setQuery(newQ);
               handleSearch(newQ, 'all');
             }}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
               selectedSubjectId === 'all'
-                ? 'bg-cyan-500 text-slate-950 font-black shadow-sm'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'
+                ? 'bg-cyan-500 text-slate-950 font-black border-blue-500/70 shadow-sm'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-blue-500/55 hover:border-blue-400'
             }`}
           >
             All Subjects
@@ -335,10 +335,10 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
                 setQuery(newQ);
                 handleSearch(newQ, sub.id);
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
                 selectedSubjectId === sub.id
-                  ? 'bg-cyan-500 text-slate-950 font-black shadow-sm'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'
+                  ? 'bg-cyan-500 text-slate-950 font-black border-blue-500/70 shadow-sm'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-blue-500/55 hover:border-blue-400'
               }`}
             >
               {getLocalizedSubjectName(sub.id, sub.name, language)}
@@ -372,12 +372,12 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => handleSearch()}
             disabled={isLoading}
-            className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:opacity-95 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md shrink-0 disabled:opacity-60"
+            className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 border border-emerald-500/70 hover:opacity-95 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md min-w-0 disabled:opacity-60"
           >
             {isLoading ? (
               <>
@@ -397,11 +397,11 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onRecordStudyActivity?.()}
-            className="px-3 py-2.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/40 text-blue-300 font-bold text-xs flex items-center justify-center gap-1 shrink-0 transition-all"
+            className="px-3 py-2.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/65 text-blue-300 font-bold text-xs flex items-center justify-center gap-1 shrink-0 transition-all"
             title="Open live Google search for official CBSE & NCERT PDFs"
           >
             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Web PDF</span>
+            <span>Web PDF</span>
           </a>
         </div>
       </div>
@@ -422,10 +422,10 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
               setQuery(nextQ);
               handleSearch(nextQ, selectedSubjectId, rt.id);
             }}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 ${
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border max-w-full ${
               selectedResourceType === rt.id
-                ? 'bg-emerald-500 text-slate-950 font-black shadow-sm'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-emerald-300 border border-[var(--border-color)]'
+                ? 'bg-emerald-500 text-slate-950 font-black border-emerald-400 shadow-sm'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-emerald-300 border-blue-500/55 hover:border-blue-400'
             }`}
           >
             {rt.label}
@@ -584,7 +584,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => onRecordStudyActivity?.()}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] hover:bg-cyan-500/20 text-cyan-300 border border-[var(--border-color)] hover:border-cyan-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden"
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] hover:bg-cyan-500/20 text-cyan-300 border border-blue-500/60 hover:border-blue-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden"
                       >
                         <span className="break-words [overflow-wrap:anywhere] min-w-0 flex-1">{web.title || web.uri}</span>
                         <ExternalLink className="w-3 h-3 shrink-0" />

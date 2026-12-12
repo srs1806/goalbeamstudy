@@ -114,11 +114,11 @@ export const AuraAIStudio: React.FC<{ initialTopic?: string; onClose?: () => voi
   return (
     <div
       data-guide-target="aura-ai-workspace"
-      className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm overflow-hidden flex flex-col text-[var(--text-primary)]"
+      className="w-full min-w-0 max-w-full rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm overflow-hidden flex flex-col text-[var(--text-primary)]"
     >
       {/* Studio Top Bar */}
       <div className="p-4 sm:p-5 bg-[var(--bg-elevated)] border-b border-[var(--border-color)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0 w-full sm:w-auto">
           {activeWorkspace !== 'hub' ? (
             <button
               type="button"
@@ -126,9 +126,9 @@ export const AuraAIStudio: React.FC<{ initialTopic?: string; onClose?: () => voi
                 setActiveWorkspace('hub');
                 scrollContainerTop();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--bg-card)] hover:border-blue-400 border border-blue-500/65 text-xs font-bold text-[var(--text-primary)] cursor-pointer shrink-0 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
               <span>All <span className="brand-wordmark">Goalbeam</span> Modes</span>
             </button>
           ) : (
@@ -169,8 +169,9 @@ export const AuraAIStudio: React.FC<{ initialTopic?: string; onClose?: () => voi
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)] border border-transparent hover:border-[var(--border-color)] cursor-pointer"
+              className="p-2 rounded-xl text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/75 hover:border-rose-400 cursor-pointer transition-colors shrink-0"
               title="Close Goalbeam AI"
+              aria-label="Close Goalbeam AI"
             >
               <X className="w-4 h-4" />
             </button>
@@ -210,8 +211,8 @@ export const AuraAIStudio: React.FC<{ initialTopic?: string; onClose?: () => voi
                   onClick={() => setCategoryFilter(cat.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                     categoryFilter === cat.id
-                      ? 'bg-[var(--bg-elevated)] text-[var(--accent-primary)] border-[var(--accent-primary)] font-bold'
-                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--accent-primary)] border-blue-400 font-bold'
+                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-blue-500/55 hover:border-blue-400 hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {cat.label}

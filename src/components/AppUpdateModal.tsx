@@ -115,7 +115,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
             onClick={() => runExitAndDispatch('cross', () => onCrossDismiss(activeItem))}
             title="Not interested — dismiss this feature"
             aria-label="Not interested — dismiss this feature"
-            className="min-w-[36px] min-h-[36px] rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/15 hover:text-rose-400 border border-[var(--border-color)] hover:border-rose-400/40 text-[var(--text-secondary)] transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+            className="min-w-[36px] min-h-[36px] rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/80 hover:border-rose-400 transition-colors cursor-pointer shrink-0 flex items-center justify-center"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
@@ -137,19 +137,19 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
         </div>
 
         {/* Action Footer: Later (show next refresh/open) vs Open/Got It */}
-        <div className="px-3.5 py-2.5 bg-[var(--bg-elevated)]/85 border-t border-[var(--border-color)] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 py-2.5 bg-[var(--bg-elevated)]/85 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             disabled={Boolean(closingAction)}
             onClick={() => runExitAndDispatch('later', () => onLater(activeItem))}
             title="Show again next time you open or refresh"
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
           >
-            <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+            <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" strokeWidth={1.75} />
             <span>Later</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {update.isLiveServerUpdate && onReloadToLatest && (
               <button
                 type="button"
@@ -157,9 +157,9 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                 onClick={onReloadToLatest}
                 title="Load latest website version"
                 aria-label="Load latest website version"
-                className="min-w-[38px] min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-[11px] flex items-center justify-center cursor-pointer transition-colors"
+                className="min-w-[38px] min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-[11px] flex items-center justify-center cursor-pointer transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} />
+                <RefreshCw className="w-3.5 h-3.5 text-blue-400" strokeWidth={1.75} />
               </button>
             )}
 
@@ -170,7 +170,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                 onClick={() =>
                   runExitAndDispatch('open', () => onOpenChangeTarget(activeItem), 150)
                 }
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity whitespace-nowrap"
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 border border-blue-400 text-[var(--text-inverse)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity whitespace-nowrap"
               >
                 <span>{resolveDefaultLabel(activeItem)}</span>
                 <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
@@ -182,7 +182,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                 onClick={() =>
                   runExitAndDispatch('cross', () => onCrossDismiss(activeItem))
                 }
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity whitespace-nowrap"
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 border border-emerald-400 text-[var(--text-inverse)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity whitespace-nowrap"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} />
                 <span>Got It</span>

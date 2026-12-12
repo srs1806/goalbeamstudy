@@ -1566,10 +1566,10 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
       <div className={focusTab === 'diorama' ? 'space-y-3' : 'hidden'}>
         <div
           data-guide-target="focus-garden-diorama"
-          className="keep-dark-surface relative rounded-3xl bg-gradient-to-b from-[#04070e] via-[#0b101c] to-[#04070e] border border-[var(--border-color)] overflow-hidden shadow-xl min-h-[470px] h-auto sm:h-[470px] flex flex-col justify-between"
+          className="keep-dark-surface relative rounded-3xl bg-gradient-to-b from-[#04070e] via-[#0b101c] to-[#04070e] border border-[var(--border-color)] overflow-hidden shadow-xl min-h-[500px] h-auto sm:h-[470px] flex flex-col justify-between"
         >
           {/* BACKGROUND HORIZONTAL CURVED TIMER ARC AROUND VIRTUAL LAND */}
-          <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-start pt-12 sm:pt-4 overflow-hidden select-none">
+          <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-start pt-14 sm:pt-4 overflow-hidden select-none">
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[460px] h-[240px] sm:h-[280px] bg-slate-500/5 rounded-full blur-3xl pointer-events-none" />
 
             {/* Background Digital Countdown & Status Display */}
@@ -1662,7 +1662,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
           )}
 
           {/* FOREGROUND UI OVERLAYS */}
-          <div className="relative z-20 pointer-events-none p-3 sm:p-4 flex flex-col justify-between gap-40 sm:gap-0 flex-1 h-full">
+          <div className="relative z-20 pointer-events-none p-3 sm:p-4 flex flex-col justify-between gap-44 sm:gap-0 flex-1 h-full">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <span
                 className={`pointer-events-auto px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 border shadow-sm max-w-full ${
@@ -1696,7 +1696,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
                       setSelectedSpeciesId(e.target.value);
                       localStorage.setItem('zenith_tree_species', e.target.value);
                     }}
-                    className="appearance-none max-w-[165px] sm:max-w-none pl-2.5 pr-6 py-1 rounded-lg bg-black/75 border border-white/20 text-[11px] font-semibold text-slate-100 focus:outline-none cursor-pointer truncate"
+                    className="appearance-none max-w-[165px] sm:max-w-none pl-2.5 pr-6 py-1 rounded-lg bg-black/75 border border-blue-500/65 text-[11px] font-semibold text-slate-100 focus:outline-none cursor-pointer truncate"
                   >
                     {TREE_SPECIES.map((sp) => (
                       <option key={sp.id} value={sp.id} className="bg-slate-900 text-white">
@@ -1757,7 +1757,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
                 <button
                   type="button"
                   onClick={handleResetTimer}
-                  className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 hover:text-white cursor-pointer transition-colors"
+                  className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/80 text-rose-400 hover:text-rose-300 cursor-pointer transition-colors"
                   title="Reset timer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -1816,7 +1816,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
                     className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)] text-[var(--text-primary)]'
-                        : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]/50'
+                        : 'bg-[var(--bg-elevated)] border-blue-500/45 text-[var(--text-secondary)] hover:border-[var(--accent-primary)]/70'
                     }`}
                   >
                     <div className="flex items-center gap-2">
@@ -1854,7 +1854,7 @@ export const FocusTimerView: React.FC<FocusTimerViewProps> = ({
                     className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                       isCurrent
                         ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
-                        : 'bg-[var(--bg-elevated)] border-[var(--border-color)] hover:border-[var(--accent-primary)]/50'
+                        : 'bg-[var(--bg-elevated)] border-blue-500/45 hover:border-[var(--accent-primary)]/70'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
