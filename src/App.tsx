@@ -302,41 +302,46 @@ export default function App() {
     setGuideExpandExtras(expanded);
   }, []);
 
-  const getThemeSwitcherOrigin = useCallback((): { x: number; y: number } => {
-    if (typeof document === 'undefined' || typeof window === 'undefined') {
-      return { x: 300, y: 28 };
-    }
-    const switcher = document.querySelector<HTMLElement>('[data-guide-target="theme-switcher"]');
-    if (switcher) {
-      const rect = switcher.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      }
-    }
-    return { x: window.innerWidth - 72, y: 28 };
-  }, []);
+  const guideThemeMeltTimerRef = useRef<number | null>(null);
 
-  const handleGuidePreviewTheme = useCallback(
-    (theme: ThemeMode) => {
-      runOpticalThemeTransition(theme, {
-        origin: getThemeSwitcherOrigin(),
-        persist: false,
-        silent: true,
-        isGuidePreview: true,
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [getThemeSwitcherOrigin]
-  );
+  const handleGuidePreviewTheme = useCallback((theme: ThemeMode) => {
+    if (guideThemeMeltTimerRef.current) {
+      window.clearTimeout(guideThemeMeltTimerRef.current);
+      guideThemeMeltTimerRef.current = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('theme-palette-melt');
+    }
+    applyThemeToDOM(theme);
+    setGuidePreviewTheme(theme);
+  }, []);
 
   const handleGuideRestoreTheme = useCallback(() => {
-    setGuidePreviewTheme((prev) => {
-      if (prev === null) return null;
-      return null;
-    });
-  }, []);
+    if (guideThemeMeltTimerRef.current) {
+      window.clearTimeout(guideThemeMeltTimerRef.current);
+      guideThemeMeltTimerRef.current = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('theme-palette-melt');
+    }
+    applyThemeToDOM(trackerState.theme);
+    setGuidePreviewTheme(null);
+    if (typeof window !== 'undefined') {
+      guideThemeMeltTimerRef.current = window.setTimeout(() => {
+        document.documentElement.classList.remove('theme-palette-melt');
+        guideThemeMeltTimerRef.current = null;
+      }, 1100);
+    }
+  }, [trackerState.theme]);
 
   const handleGuideClose = useCallback(() => {
+    if (guideThemeMeltTimerRef.current) {
+      window.clearTimeout(guideThemeMeltTimerRef.current);
+      guideThemeMeltTimerRef.current = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('theme-palette-melt');
+    }
     setIsLiveGuideOpen(false);
     setGuideExpandExtras(false);
     setGuidePreviewTheme(null);

@@ -6,7 +6,7 @@ export interface GuideAudioClipResult {
   revoke: () => void;
 }
 
-const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v4';
+const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v5';
 const MEMORY_BLOB_CACHE_MAX = 48;
 const SILENT_WARMUP_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -112,6 +112,44 @@ export function warmUpGuideAudioElement(audioEl: HTMLAudioElement | null): void 
 export interface DecodedGuideAudio {
   buffer: AudioBuffer;
   durationMs: number;
+}
+
+export async function readWavBlobDurationMs(blob: Blob): Promise<number | null> {
+  try {
+    if (!blob || blob.size <= 44) return null;
+    const headerSlice = blob.slice(0, Math.min(256, blob.size));
+    const buf = await headerSlice.arrayBuffer();
+    if (buf.byteLength < 44) return null;
+    const view = new DataView(buf);
+    const riff =
+      String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+    if (riff !== 'RIFF') return null;
+
+    const byteRate = view.getUint32(28, true);
+    if (!Number.isFinite(byteRate) || byteRate <= 0) return null;
+
+    // Locate 'data' chunk within header slice
+    for (let offset = 12; offset + 8 <= buf.byteLength; ) {
+      const chunkId = String.fromCharCode(
+        view.getUint8(offset),
+        view.getUint8(offset + 1),
+        view.getUint8(offset + 2),
+        view.getUint8(offset + 3)
+      );
+      const chunkSize = view.getUint32(offset + 4, true);
+      if (chunkId === 'data') {
+        const effectiveBytes = Math.min(chunkSize, Math.max(0, blob.size - (offset + 8)));
+        const ms = Math.round((effectiveBytes / byteRate) * 1000);
+        return ms > 200 ? ms : null;
+      }
+      offset += 8 + chunkSize + (chunkSize % 2);
+    }
+
+    const fallbackMs = Math.round(((blob.size - 44) / byteRate) * 1000);
+    return fallbackMs > 200 ? fallbackMs : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function decodeGuideWavBlob(blob: Blob): Promise<DecodedGuideAudio | null> {
@@ -376,18 +414,44 @@ async function writeToBrowserCacheStorage(key: string, blob: Blob): Promise<void
   }
 }
 
+async function waitAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return;
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function requestGuideTtsFromEndpoint(
   endpointUrl: string,
   lang: GuideVoiceLanguage,
   stepId: string,
-  spokenText: string
+  spokenText: string,
+  outerSignal?: AbortSignal
 ): Promise<{ blob?: Blob; missingRoute?: boolean }> {
   const controller = new AbortController();
   let timedOut = false;
+  const onOuterAbort = () => controller.abort();
+  if (outerSignal) {
+    if (outerSignal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+  }
   const fetchTimeout = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, 24000);
+  }, 35000);
 
   try {
     const res = await fetch(endpointUrl, {
@@ -410,19 +474,18 @@ async function requestGuideTtsFromEndpoint(
 
     if (contentType.includes('application/json')) {
       const info = await res.json().catch(() => ({}));
-      const retrySecs = Number(info?.retryAfterSec || 12);
-      // Only pause server calls briefly on RPM bursts; longer cooldown only if true daily quota exhaustion
-      const cooldownMs =
-        retrySecs >= 600
-          ? Math.min(1800_000, retrySecs * 1000)
-          : Math.min(12_000, Math.max(4_000, retrySecs * 1000));
+      const retrySecs = Number(info?.retryAfterSec || 10);
+      const isDaily = Boolean(info?.isDailyQuota) || retrySecs >= 600;
+      const cooldownMs = isDaily
+        ? Math.min(300_000, Math.max(60_000, retrySecs * 1000))
+        : Math.min(18_000, Math.max(3_000, retrySecs * 1000));
       serverTtsCooldownUntil = Date.now() + cooldownMs;
       clearGuidePrefetchQueue();
-      const err: Error & { retryAfterMs?: number; isDailyQuota?: boolean } = new Error(
-        info?.reason || 'Guide voice temporary limit'
-      );
+      const err: Error & { retryAfterMs?: number; isDailyQuota?: boolean; status?: number } =
+        new Error(info?.error || info?.reason || 'Guide voice temporary limit');
       err.retryAfterMs = cooldownMs;
-      err.isDailyQuota = retrySecs >= 600;
+      err.isDailyQuota = isDaily;
+      err.status = res.status;
       throw err;
     }
 
@@ -431,8 +494,11 @@ async function requestGuideTtsFromEndpoint(
         serverTtsCooldownUntil = Date.now() + 12_000;
         clearGuidePrefetchQueue();
       }
-      const err: Error & { status?: number } = new Error(`TTS HTTP ${res.status}`);
+      const err: Error & { status?: number; retryAfterMs?: number } = new Error(
+        `TTS HTTP ${res.status}`
+      );
       err.status = res.status;
+      if (res.status === 429) err.retryAfterMs = 12_000;
       throw err;
     }
 
@@ -442,12 +508,16 @@ async function requestGuideTtsFromEndpoint(
     }
     return { blob };
   } catch (err: any) {
+    if (outerSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
     if (timedOut || err?.name === 'AbortError') {
       throw new Error('Guide voice request timed out');
     }
     throw err;
   } finally {
     window.clearTimeout(fetchTimeout);
+    outerSignal?.removeEventListener('abort', onOuterAbort);
   }
 }
 
@@ -476,8 +546,13 @@ export async function fetchGuideSpeechBlob(
     return persistentBlob;
   }
 
-  if (Date.now() < serverTtsCooldownUntil) {
-    throw new Error('Guide voice server cooldown active');
+  const remainingCooldownMs = serverTtsCooldownUntil - Date.now();
+  if (remainingCooldownMs > 0) {
+    if (remainingCooldownMs <= 18_000) {
+      await waitAbortable(remainingCooldownMs + 250, signal);
+    } else {
+      throw new Error('Guide voice server quota cooldown active');
+    }
   }
 
   let pending = inFlightSyntheses.get(key);
@@ -486,21 +561,32 @@ export async function fetchGuideSpeechBlob(
       const candidateUrls: string[] = [];
       if (!localTtsRouteMissing) {
         candidateUrls.push('/api/guide/tts');
-      }
-      const currentOrigin =
-        typeof window !== 'undefined' && window.location ? window.location.origin : '';
-      if (REMOTE_TTS_ORIGIN && REMOTE_TTS_ORIGIN !== currentOrigin) {
-        candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide/tts`);
+      } else {
+        const currentOrigin =
+          typeof window !== 'undefined' && window.location ? window.location.origin : '';
+        if (REMOTE_TTS_ORIGIN && REMOTE_TTS_ORIGIN !== currentOrigin) {
+          candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide/tts`);
+        }
       }
 
       let lastErr: unknown;
       for (const endpoint of candidateUrls) {
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            const result = await requestGuideTtsFromEndpoint(endpoint, lang, stepId, spokenText);
+            const result = await requestGuideTtsFromEndpoint(
+              endpoint,
+              lang,
+              stepId,
+              spokenText
+            );
             if (result.missingRoute) {
               if (endpoint === '/api/guide/tts') {
                 localTtsRouteMissing = true;
+                const currentOrigin =
+                  typeof window !== 'undefined' && window.location ? window.location.origin : '';
+                if (REMOTE_TTS_ORIGIN && REMOTE_TTS_ORIGIN !== currentOrigin) {
+                  candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide/tts`);
+                }
               }
               break;
             }
@@ -514,19 +600,19 @@ export async function fetchGuideSpeechBlob(
             if (err?.isDailyQuota) {
               throw err;
             }
-            if (err?.retryAfterMs && attempt === 0 && Number(err.retryAfterMs) <= 6000) {
-              await new Promise((r) => setTimeout(r, Math.min(3500, Number(err.retryAfterMs))));
+            if (err?.retryAfterMs && attempt === 0 && Number(err.retryAfterMs) <= 18_000) {
+              await waitAbortable(Number(err.retryAfterMs) + 250);
               continue;
             }
             if (Date.now() < serverTtsCooldownUntil) {
               throw err;
             }
             const status = Number(err?.status || 0);
-            if (status >= 400 && status < 500) {
+            if (status >= 400 && status < 500 && status !== 429) {
               break;
             }
             if (attempt === 0) {
-              await new Promise((r) => setTimeout(r, 900));
+              await waitAbortable(900);
             }
           }
         }
@@ -585,7 +671,7 @@ async function pumpPrefetchQueue(): Promise<void> {
         // Ignore background prefetch errors silently
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await new Promise((resolve) => setTimeout(resolve, 3000));
     }
   } finally {
     isPrefetchRunning = false;

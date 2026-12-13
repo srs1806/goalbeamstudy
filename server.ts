@@ -1400,7 +1400,7 @@ TASK:
 
 // ============================================================================
 // 6.6 Gemini AI Voice TTS for Interactive On-Page Website Guide
-// Models: gemini-3.8-flash-tts -> gemini-3.8-flash-lite-tts (v1beta, audio/wav, Puck Only)
+// Locked Model: gemini-3.8-flash-tts (v1beta, audio/wav, Puck Only) — never swaps voices mid-tour
 // Layers: Memory LRU + .tts-cache Disk Persistence + Serialized Queue + Smart RPM Retry
 // ============================================================================
 type GuideTtsLang = 'hi' | 'hinglish' | 'en';
@@ -1425,8 +1425,8 @@ const GUIDE_TTS_VOICE_MAP: Record<GuideTtsLang, { voiceName: 'Puck'; style: stri
 
 const GUIDE_TTS_CACHE_MAX = 240;
 const GUIDE_TTS_DISK_DIR = path.resolve(__dirname, '.tts-cache');
-const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 750;
-const GUIDE_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 1500;
+const GUIDE_TTS_MODELS = ['gemini-3.8-flash-tts'] as const;
 type GuideTtsModelName = (typeof GUIDE_TTS_MODELS)[number];
 
 const guideTtsWavCache = new Map<string, Buffer>();
@@ -1672,7 +1672,7 @@ async function generateGuideWavWithModel(
               },
             },
           }),
-          18000,
+          20000,
           `Gemini Guide TTS (${model})`
         )
       );
@@ -1695,18 +1695,22 @@ async function generateGuideWavWithModel(
         throw new Error('TTS model returned zero-byte audio payload.');
       }
       return ensureWavBuffer(rawBuf);
-    } catch (err) {
+    } catch (err: any) {
       lastErr = err;
       if (isQuotaOrRateLimitError(err)) {
         const daily = isDailyQuotaExhaustion(err);
         const rawDelay = parseRawRetryDelaySeconds(err);
-        if (!daily && attempt < maxAttempts - 1 && (rawDelay === null || rawDelay <= 8)) {
-          const waitMs = Math.min(5000, Math.max(1600, (rawDelay ?? 2) * 1000 + 250));
+        if (!daily && attempt < maxAttempts - 1 && (rawDelay === null || rawDelay <= 12)) {
+          const waitMs = Math.min(12500, Math.max(2000, (rawDelay ?? 3) * 1000 + 300));
           await new Promise((resolve) => setTimeout(resolve, waitMs));
           continue;
         }
-        const retrySecs = daily ? 3600 : Math.min(20, Math.max(10, rawDelay ?? 14));
+        const retrySecs = daily ? 300 : Math.min(20, Math.max(8, rawDelay ?? 12));
         guideTtsModelCooldownUntil.set(model, Date.now() + retrySecs * 1000);
+        if (err && typeof err === 'object') {
+          err.isDailyQuota = daily;
+          err.retryAfterSec = retrySecs;
+        }
         throw err;
       }
       if (attempt < maxAttempts - 1 && isTransientNonQuotaTtsError(err)) {
@@ -1728,7 +1732,7 @@ async function generateGuideWavWithRetry(
   const now = Date.now();
   let lastErr: unknown;
   let allQuotaExhausted = true;
-  let minRemainingRetrySecs = 15;
+  let minRemainingRetrySecs = 12;
 
   for (const model of GUIDE_TTS_MODELS) {
     const cooldownUntil = guideTtsModelCooldownUntil.get(model) || 0;
@@ -1753,6 +1757,7 @@ async function generateGuideWavWithRetry(
   if (allQuotaExhausted && lastErr === undefined) {
     const quotaErr: any = new Error('Guide TTS quota cooldown active.');
     quotaErr.status = 429;
+    quotaErr.isDailyQuota = minRemainingRetrySecs >= 60;
     quotaErr.retryAfterSec = minRemainingRetrySecs;
     throw quotaErr;
   }
@@ -1777,10 +1782,11 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
   if (!checkGuideTtsRateLimit(clientIp)) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Guide-TTS-Fallback', 'rate-limit');
-    return res.status(200).json({
+    return res.status(429).json({
       success: false,
-      fallback: true,
+      error: 'Too many guide voice requests. Please wait a few seconds.',
       reason: 'rate_limit',
+      isDailyQuota: false,
       retryAfterSec: 12,
     });
   }
@@ -1851,6 +1857,7 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
     return res.status(200).send(wavBuffer);
   } catch (err: any) {
     const isQuota = isQuotaOrRateLimitError(err);
+    const isDailyQuota = Boolean(err?.isDailyQuota) || isDailyQuotaExhaustion(err);
     const retryAfterSec = isQuota
       ? Number(err?.retryAfterSec || parseRetryDelaySeconds(err))
       : 15;
@@ -1858,16 +1865,19 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
     if (Date.now() - lastQuotaNoticeLoggedAt > 300_000) {
       lastQuotaNoticeLoggedAt = Date.now();
       console.info(
-        `[Guide TTS] Transient fallback triggered (${isQuota ? 'API rate/quota limit' : 'upstream temporarily unavailable'}).`
+        `[Guide TTS] Upstream error (${isQuota ? 'API rate/quota limit' : 'upstream temporarily unavailable'}).`
       );
     }
 
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Guide-TTS-Fallback', isQuota ? 'quota' : 'unavailable');
-    return res.status(200).json({
+    return res.status(isQuota ? 429 : 503).json({
       success: false,
-      fallback: true,
+      error: isQuota
+        ? 'Gemini voice quota temporarily reached.'
+        : 'Gemini voice service is temporarily unavailable.',
       reason: isQuota ? 'quota_exceeded' : 'upstream_unavailable',
+      isDailyQuota,
       retryAfterSec,
     });
   }

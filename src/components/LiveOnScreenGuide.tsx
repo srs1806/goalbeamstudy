@@ -19,11 +19,11 @@ import {
   WebAudioPlaybackHandle,
   warmUpGuideAudioElement,
   fetchGuideSpeechBlob,
+  readWavBlobDurationMs,
   decodeGuideWavBlob,
   playDecodedGuideAudio,
   enqueueGuideAudioPrefetch,
   clearGuidePrefetchQueue,
-  speakFallbackMaleBrowserVoice,
 } from '../utils/guideTtsClient';
 import { preloadScreenChunk } from '../utils/pagePreloader';
 import {
@@ -229,7 +229,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const webAudioHandleRef = useRef<WebAudioPlaybackHandle | null>(null);
   const activeBlobUrlRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const fallbackCancelRef = useRef<(() => void) | null>(null);
   const demoCleanupRef = useRef<(() => void) | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
   const safetyTimerRef = useRef<number | null>(null);
@@ -350,10 +349,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     if (webAudioHandleRef.current) {
       webAudioHandleRef.current.stop();
       webAudioHandleRef.current = null;
-    }
-    if (fallbackCancelRef.current) {
-      fallbackCancelRef.current();
-      fallbackCancelRef.current = null;
     }
     const el = audioRef.current;
     if (el) {
@@ -594,7 +589,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     setStepIndex((prev) => Math.min(WEBSITE_GUIDE_STEPS.length - 1, prev + 1));
   }, [clearAllTimers, stopAllAudio, stopDemoAndRestore]);
 
-  // Wait briefly for speech completion settle (520ms) — never cuts off voice and never sits idle!
+  // Advance immediately after speech finishes (brief 120ms frame settle — nothing runs after audio completes)
   const scheduleAdvanceAfterAudio = useCallback(
     (expectedRunId: number) => {
       if (isPausedRef.current || !audioFinishedRef.current) return;
@@ -610,7 +605,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         if (advancedForRunRef.current === expectedRunId) return;
         advancedForRunRef.current = expectedRunId;
         advanceToNextStep();
-      }, 520);
+      }, 120);
     },
     [advanceToNextStep]
   );
@@ -687,17 +682,21 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     const nameForNarration = viewerNameRef.current;
     const spokenScript = step.getNarration(language, nameForNarration);
 
-    // Preload next step's screen module & voice clip in background (gentle 1-step lookahead)
+    // Preload next step's screen module early; delay voice prefetch until active audio plays
     const nextStep = WEBSITE_GUIDE_STEPS[stepIndex + 1];
     if (nextStep) {
       void preloadScreenChunk(nextStep.screen);
+    }
+
+    const scheduleNextStepPrefetch = () => {
+      if (!nextStep || runGenerationIdRef.current !== myRunId) return;
       enqueueGuideAudioPrefetch(
         language,
         nextStep.id,
         nextStep.getNarration(language, nameForNarration),
         1
       );
-    }
+    };
 
     if (isPausedRef.current) {
       setVoiceStatus('paused');
@@ -732,27 +731,29 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     const abortCtrl = new AbortController();
     abortControllerRef.current = abortCtrl;
 
-    const runBrowserSpeechSynced = async () => {
+    // Never switch to a different browser speechSynthesis voice mid-tour;
+    // if Gemini TTS is unavailable or quota-limited, continue smoothly in visual spotlight mode.
+    const runVisualStepWithoutVoice = async () => {
       const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
       if (!ready || isPausedRef.current || isMutedRef.current) return;
 
-      fallbackCancelRef.current = speakFallbackMaleBrowserVoice(spokenScript, language, {
-        onStart: (estimatedDurationMs) => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          setVoiceStatus('speaking');
-          igniteStepActionInSync(estimatedDurationMs, myRunId);
-        },
-        onUnavailable: (estimatedDurationMs) => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          setVoiceStatus('visual-live');
-          igniteStepActionInSync(estimatedDurationMs, myRunId);
-        },
-        onEnd: () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          audioFinishedRef.current = true;
-          scheduleAdvanceAfterAudio(myRunId);
-        },
-      });
+      setVoiceStatus('visual-live');
+      igniteStepActionInSync(step.minStayMs, myRunId);
+      if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = window.setTimeout(() => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        audioFinishedRef.current = true;
+        scheduleAdvanceAfterAudio(myRunId);
+      }, step.minStayMs);
+    };
+
+    const finishPlaybackPresentation = () => {
+      stopDemoAndRestore();
+      setIsFunctionPresented(false);
+      setSpotRect(null);
+      setAudioProgressPct(100);
+      audioFinishedRef.current = true;
+      scheduleAdvanceAfterAudio(myRunId);
     };
 
     const playViaWebAudioFallback = async (blob: Blob): Promise<boolean> => {
@@ -768,12 +769,11 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           if (runGenerationIdRef.current !== myRunId) return;
           setVoiceStatus('speaking');
           igniteStepActionInSync(exactDurationMs, myRunId);
+          scheduleNextStepPrefetch();
         },
         onEnd: () => {
           if (runGenerationIdRef.current !== myRunId) return;
-          setAudioProgressPct(100);
-          audioFinishedRef.current = true;
-          scheduleAdvanceAfterAudio(myRunId);
+          finishPlaybackPresentation();
         },
         onBlocked: () => {
           if (runGenerationIdRef.current !== myRunId) return;
@@ -786,20 +786,20 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       return true;
     };
 
-    const playViaHtmlAudio = async (blob: Blob) => {
+    const playViaHtmlAudio = async (blob: Blob, exactHeaderDurationMs: number | null) => {
       const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
       if (!ready || isPausedRef.current || isMutedRef.current) return;
 
       const audioEl = audioRef.current;
       if (!audioEl) {
         const usedWebAudio = await playViaWebAudioFallback(blob);
-        if (!usedWebAudio) await runBrowserSpeechSynced();
+        if (!usedWebAudio) await runVisualStepWithoutVoice();
         return;
       }
 
       const blobUrl = URL.createObjectURL(blob);
       activeBlobUrlRef.current = blobUrl;
-      let metadataDurationMs = step.minStayMs;
+      let metadataDurationMs = exactHeaderDurationMs || step.minStayMs;
       let startedPlay = false;
 
       audioEl.muted = false;
@@ -823,15 +823,18 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       audioEl.onplaying = () => {
         if (runGenerationIdRef.current !== myRunId) return;
         startedPlay = true;
+        const liveDurationMs =
+          Number.isFinite(audioEl.duration) && audioEl.duration > 0
+            ? Math.round(audioEl.duration * 1000)
+            : metadataDurationMs;
         setVoiceStatus('speaking');
-        igniteStepActionInSync(metadataDurationMs, myRunId);
+        igniteStepActionInSync(liveDurationMs, myRunId);
+        scheduleNextStepPrefetch();
         if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
         safetyTimerRef.current = window.setTimeout(() => {
           if (runGenerationIdRef.current !== myRunId) return;
-          setAudioProgressPct(100);
-          audioFinishedRef.current = true;
-          scheduleAdvanceAfterAudio(myRunId);
-        }, Math.max(step.minStayMs, metadataDurationMs) + 3200);
+          finishPlaybackPresentation();
+        }, Math.max(step.minStayMs, liveDurationMs) + 2500);
       };
 
       audioEl.onended = () => {
@@ -840,9 +843,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           window.clearTimeout(safetyTimerRef.current);
           safetyTimerRef.current = null;
         }
-        setAudioProgressPct(100);
-        audioFinishedRef.current = true;
-        scheduleAdvanceAfterAudio(myRunId);
+        finishPlaybackPresentation();
       };
 
       audioEl.onerror = () => {
@@ -850,7 +851,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         void (async () => {
           const usedWebAudio = await playViaWebAudioFallback(blob);
           if (!usedWebAudio && runGenerationIdRef.current === myRunId) {
-            await runBrowserSpeechSynced();
+            await runVisualStepWithoutVoice();
           }
         })();
       };
@@ -868,7 +869,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         } else {
           const usedWebAudio = await playViaWebAudioFallback(blob);
           if (!usedWebAudio && runGenerationIdRef.current === myRunId) {
-            await runBrowserSpeechSynced();
+            await runVisualStepWithoutVoice();
           }
         }
       }
@@ -883,10 +884,13 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         ]);
         if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
 
-        await playViaHtmlAudio(blob);
+        const exactHeaderDurationMs = await readWavBlobDurationMs(blob);
+        if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
+
+        await playViaHtmlAudio(blob, exactHeaderDurationMs);
       } catch (err: any) {
         if (err?.name === 'AbortError' || runGenerationIdRef.current !== myRunId) return;
-        await runBrowserSpeechSynced();
+        await runVisualStepWithoutVoice();
       }
     })();
 
@@ -910,11 +914,9 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     setPhase('running');
     setMinimized(true);
 
-    const step1 = WEBSITE_GUIDE_STEPS[1];
-    const nameNow = viewerNameRef.current;
-    if (step1) {
-      void preloadScreenChunk(step1.screen);
-      enqueueGuideAudioPrefetch(picked, step1.id, step1.getNarration(picked, nameNow), 1);
+    const step0 = WEBSITE_GUIDE_STEPS[0];
+    if (step0) {
+      void preloadScreenChunk(step0.screen);
     }
   };
 
@@ -984,10 +986,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         try {
           audioEl.pause();
         } catch {}
-      }
-      if (fallbackCancelRef.current) {
-        fallbackCancelRef.current();
-        fallbackCancelRef.current = null;
       }
       setVoiceStatus('paused');
     }

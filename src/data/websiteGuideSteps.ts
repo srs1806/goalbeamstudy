@@ -69,7 +69,7 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     id: 'welcome-hero',
     screen: 'dashboard',
     targetSelector: '[data-guide-target="hero-welcome"]',
-    minStayMs: 6500,
+    minStayMs: 4500,
     title: {
       en: 'Command Center & Hero Progress',
       hi: 'होम कमांड सेंटर और स्ट्रीक',
@@ -83,27 +83,27 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     getNarration: (lang, viewerName) => {
       if (lang === 'hi') {
         const greet = viewerName
-          ? `अरे वाह, स्वागत है ${viewerName}! चलिए आज मैं आपको आपके नए गोलबीम स्टडी पार्टनर से रूबरू कराता हूँ।`
-          : 'नमस्ते दोस्त, गोलबीम में आपका दिल से स्वागत है! चलिए मिलकर देखते हैं कि यह आपकी तैयारी कैसे आसान बनाएगा।';
-        return `${greet} सामने यह आपका होम कमांड सेंटर है—यहाँ आपकी लाइव प्रोग्रेस रिंग, डेली स्टडी स्ट्रीक, और ऊपर ही रिसोर्सेस व 95 प्लस एग्जाम हब के शॉर्टकट हर वक्त तैयार रहते हैं।`;
+          ? `स्वागत है ${viewerName}!`
+          : 'नमस्ते दोस्त, गोलबीम में स्वागत है!';
+        return `${greet} यह आपका होम कमांड सेंटर है—यहाँ लाइव प्रोग्रेस रिंग, स्ट्रीक और ज़रूरी शॉर्टकट तैयार हैं।`;
       }
       if (lang === 'hinglish') {
         const greet = viewerName
-          ? `Hey ${viewerName}, welcome! Chaliye saath mein dekhte hain aapka smart Goalbeam workspace kaise kaam karta hai.`
-          : 'Hello dost, Goalbeam mein aapka swagat hai! Chaliye ek quick friendly tour lete hain.';
-        return `${greet} Saamne yeh aapka Hero Command Center hai—jahan aapki live completion ring, daily study streak, Resources aur 95 plus Exam Hub bas ek tap door hain!`;
+          ? `Hey ${viewerName}, welcome!`
+          : 'Hello dost, Goalbeam mein swagat hai!';
+        return `${greet} Yeh aapka Command Center hai—jahan live progress ring, daily streak aur quick shortcuts milte hain.`;
       }
       const greet = viewerName
-        ? `Hey ${viewerName}, welcome! So glad you are here—let us walk through your study space together.`
-        : 'Hey there, welcome to Goalbeam! Let us take a quick, friendly walk through your study companion together.';
-      return `${greet} Look right here on your Hero Command Center: you have your live syllabus ring, your daily streak, and one-tap shortcuts straight to Resources and the 95 plus Exam Hub.`;
+        ? `Hey ${viewerName}, welcome to Goalbeam!`
+        : 'Hey there, welcome to Goalbeam!';
+      return `${greet} Here is your Command Center with your live progress ring, streak, and quick shortcuts.`;
     },
   },
   {
     id: 'header-themes',
     screen: 'dashboard',
     targetSelector: '[data-guide-target="theme-switcher"]',
-    minStayMs: 6800,
+    minStayMs: 5200,
     title: {
       en: 'Five Studio Themes & Quick Header',
       hi: 'पांच थीम मोड्स और हेडर टूल्स',
@@ -116,22 +116,22 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'अब ऊपर हेडर की तरफ देखिए! यहाँ से आप इसे ऑफलाइन ऐप की तरह इंस्टॉल कर सकते हैं, और पर्ल लाइट, एम्बर गोल्ड या प्रिज्म जैसे पांच खूबसूरत थीम चुन सकते हैं। देखिए, रंग अभी आपकी स्क्रीन पर बदल रहे हैं—लग रहा है न कमाल?';
+        return 'ऊपर हेडर से आप इसे ऑफलाइन ऐप बना सकते हैं और पाँच खूबसूरत थीम बदल सकते हैं—देखिए रंग अभी लाइव बदल रहे हैं!';
       }
       if (lang === 'hinglish') {
-        return 'Ab upar header bar dekhiye! Yahan se aap offline app install kar sakte hain, aur Pearl Light, Amber Gold ya Prism jaise 5 zabardast themes try kar sakte hain. Notice kijiye, colors abhi live badal rahe hain—lag raha hai na fresh?';
+        return 'Upar header se aap offline app install kar sakte hain aur 5 themes switch kar sakte hain—dekhiye colors abhi live badal rahe hain!';
       }
-      return 'Look right up at the top header bar! Here you can save Goalbeam as an offline app and switch vibes anytime between five studio themes like Pearl Light, Amber Gold, and Prism. Watch the screen shift live right now—pretty cool, right?';
+      return 'Up top, install Goalbeam as an offline app and switch themes anytime—watch the colors shift live right now!';
     },
     runDemo: (actions, durationMs) => {
-      const dur = Math.max(4500, durationMs || 6800);
-      const t1 = window.setTimeout(() => actions.previewTheme('light'), Math.round(dur * 0.42));
-      const t2 = window.setTimeout(() => actions.previewTheme('gold'), Math.round(dur * 0.64));
-      const t3 = window.setTimeout(() => actions.previewTheme('cyberpunk'), Math.round(dur * 0.82));
+      const dur = Math.max(3600, durationMs || 5200);
+      const t1 = window.setTimeout(() => actions.previewTheme('light'), Math.round(dur * 0.18));
+      const t2 = window.setTimeout(() => actions.previewTheme('gold'), Math.round(dur * 0.48));
+      const tRestore = window.setTimeout(() => actions.restoreTheme(), Math.round(dur * 0.78));
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
-        window.clearTimeout(t3);
+        window.clearTimeout(tRestore);
         actions.restoreTheme();
       };
     },
@@ -140,7 +140,7 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     id: 'extras-vault',
     screen: 'dashboard',
     targetSelector: '[data-guide-target="extras-vault"]',
-    minStayMs: 6800,
+    minStayMs: 4800,
     title: {
       en: 'Achievements, Certificates & Vault',
       hi: 'सर्टिफिकेट और एक्स्ट्रा वॉल्ट',
@@ -153,21 +153,26 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'ये छोटा सा ड्रॉअर आपका एक्स्ट्रा और अचीवमेंट वॉल्ट है। इसे खोलते ही आपको मास्टर एआई स्टूडियो, आपका अपना वाइडस्क्रीन सर्टिफिकेट फ्लेक्स करने का विकल्प, और देश भर के छात्रों की लाइव स्टडी रफ्तार दिख जाती है।';
+        return 'यह आपका एक्स्ट्रा वॉल्ट है—इसे खोलते ही एआई स्टूडियो, आपका सर्टिफिकेट और लाइव स्टूडेंट रफ्तार दिख जाती है।';
       }
       if (lang === 'hinglish') {
-        return 'Yeh hai aapka Extras aur Achievements Vault! Ise open karte hi Master AI Studio, aapka shareable 16 by 9 Academic Certificate aur poore India ke students ka live progress pulse saamne aa jaata hai.';
+        return 'Yeh hai Extras Vault—open karte hi Master AI Studio, aapka academic certificate aur live student pulse dikh jaata hai.';
       }
-      return 'Now check out the Extras and Achievements Vault! Open this drawer whenever you want Master AI Studio, your shareable widescreen achievement certificate, or a peek at live student progress across India.';
+      return 'Here is your Extras Vault—open it anytime for Master AI Studio, your widescreen certificate, and live student activity.';
     },
     runDemo: (actions, durationMs) => {
-      const dur = Math.max(4500, durationMs || 6800);
+      const dur = Math.max(3400, durationMs || 4800);
       const tExpand = window.setTimeout(
         () => actions.setExtrasExpanded(true),
-        Math.round(dur * 0.26)
+        Math.round(dur * 0.16)
+      );
+      const tCollapse = window.setTimeout(
+        () => actions.setExtrasExpanded(false),
+        Math.round(dur * 0.82)
       );
       return () => {
         window.clearTimeout(tExpand);
+        window.clearTimeout(tCollapse);
         actions.setExtrasExpanded(false);
       };
     },
@@ -176,7 +181,7 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     id: 'kpi-targets',
     screen: 'dashboard',
     targetSelector: '[data-guide-target="kpi-strip"]',
-    minStayMs: 6800,
+    minStayMs: 4800,
     title: {
       en: 'Exam Countdown & Stage-Wise Daily Target',
       hi: 'काउंटडाउन और स्टेज-वार डेली टारगेट',
@@ -189,19 +194,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'इस पैनल में आपका एग्जाम काउंटडाउन और स्मार्ट स्टेज-वार डेली टारगेट रहता है। मज़ेदार बात यह है कि पहले यह सभी विषयों की एनसीईआरटी पूरी करवाता है, फिर रेफरेंस बुक्स, और उसके बाद पीवाईक्यू व वर्कशीट चरणों को क्रम से अनलॉक करता है।';
+        return 'यह पैनल आपका काउंटडाउन और स्मार्ट डेली टारगेट दिखाता है, जो पहले सभी विषयों की एनसीईआरटी पूरी करवाता है।';
       }
       if (lang === 'hinglish') {
-        return 'Is strip par milta hai live board countdown aur smart stage-wise Daily Target! Sabse pehle yeh har subject ki NCERT finish karwata hai, phir Stage 2 mein Reference Books, aur phir PYQ aur Worksheets step-by-step unlock karta hai.';
+        return 'Is strip par live exam countdown aur smart Daily Target rehta hai, jo pehle sabhi subjects ki NCERT complete karwata hai.';
       }
-      return 'Notice how smart this three-card strip is: alongside your live exam countdown and overall readiness, your Daily Target prioritizes finishing NCERT across every subject first before unlocking Reference Books, Past Papers, and Worksheets stage by stage!';
+      return 'This strip tracks your exam countdown and smart Daily Target, finishing NCERT across subjects before unlocking the next stages.';
     },
   },
   {
     id: 'chapters-matrix',
     screen: 'chapters',
     targetSelector: '[data-guide-target="chapters-controls"]',
-    minStayMs: 7400,
+    minStayMs: 5000,
     title: {
       en: 'Chapters & 4-Stage Mastery Grid',
       hi: 'अध्याय और चार-स्टेज मास्टरी',
@@ -214,19 +219,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'चलिए अब चलते हैं चैप्टर्स सेक्शन में! यहाँ सभी चौवन कक्षा दस विषय मौजूद हैं। हर अध्याय पर लाल, पीला या हरा ज़ोन साफ बताता है कि क्या सबसे ज़रूरी है—और एक टैप से आप स्टेज पूरा कर सकते हैं या फास्ट कैच-अप चला सकते हैं।';
+        return 'चैप्टर्स में हर विषय के लाल, पीले और हरे ज़ोन साफ दिखते हैं—बस एक टैप में अपना स्टेज और नोट्स अपडेट करें।';
       }
       if (lang === 'hinglish') {
-        return 'Chaliye ab Chapters workspace dekhte hain, jahan poore 54 Class 10 subjects ready hain! Har chapter par Red, Yellow ya Green priority zone dikhta hai—bas ek tap se stage complete karein, notes likhein ya Fast Catch-Up use karein.';
+        return 'Chapters mein har subject ke Red, Yellow aur Green zones dikhte hain—bas ek tap mein apna stage aur notes save karein.';
       }
-      return 'Let us jump into Chapters and Stage Mastery covering all fifty four Class ten subjects! Every chapter clearly shows its Red, Yellow, or Green priority zone, and you can tap any stage pill to log progress, jot personal notes, or use Fast Catch-Up.';
+      return 'Welcome to Chapters! Every subject shows Red, Yellow, or Green priority zones—tap any stage to log progress or notes.';
     },
   },
   {
     id: 'practice-arena',
     screen: 'practice',
     targetSelector: '[data-guide-target="practice-controls"]',
-    minStayMs: 7800,
+    minStayMs: 5200,
     title: {
       en: 'Quiz Arena & Digraj Sir SST Tests',
       hi: 'प्रैक्टिस अरीना और दिगराज सर टेस्ट',
@@ -239,19 +244,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'तैयारी असली तभी होती है जब आप खुद को परखते हैं, है न? यहाँ प्रैक्टिस अरीना में दस-प्रश्न क्विज़, अस्सी नंबर का तीन घंटे वाला मॉक पेपर और फ्लैशकार्ड्स हैं—और सोशल साइंस चुनते ही दिगराज सिंह राजपूत टेस्ट अपने आप खुल जाता है!';
+        return 'यहाँ प्रैक्टिस में अध्याय क्विज़, अस्सी नंबर के मॉक टेस्ट, फ्लैशकार्ड्स और सोशल साइंस के लिए दिगराज सर टेस्ट मौजूद हैं।';
       }
       if (lang === 'hinglish') {
-        return 'Asli confidence tab aata hai jab hum khud ko test karte hain, hai na? Yahan Practice Arena mein ten MCQ sprints, competency answers, eighty mark mock exams aur flashcards milte hain—aur Social Science chunte hi Digraj Sir test khud active ho jaata hai!';
+        return 'Yahan Practice mein chapter quiz, eighty mark mocks, flashcards aur Social Science ke liye Digraj Sir tests ready hain!';
       }
-      return 'Real exam confidence comes from testing yourself, right? Right here in Board Practice, challenge yourself with chapter-locked quizzes, eighty mark mock exams, competency answers, and flashcards—plus selecting Social Science opens the Digraj Sir test bank!';
+      return 'Test yourself here with chapter quizzes, eighty mark mocks, and flashcards—plus Digraj Sir tests for Social Science!';
     },
   },
   {
     id: 'resources-vault',
     screen: 'resources',
     targetSelector: '[data-guide-target="resources-wizard"]',
-    minStayMs: 7400,
+    minStayMs: 4800,
     title: {
       en: 'Verified Resources & Dual Mirrors',
       hi: 'वेरिफाइड पीडीएफ और एनसीईआरटी मिरर्स',
@@ -264,19 +269,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'अब किताबें और सैंपल पेपर ढूंढने में बिल्कुल समय बर्बाद नहीं होगा। रिसोर्सेस वॉल्ट में ऊपर सीबीएसई के आधिकारिक पोर्टल हैं और नीचे चार-स्टेप फाइंडर—साथ में ई-पाठशाला और दीक्षा का बैकअप लिंक भी, ताकि कोई पीडीएफ कभी न अटके।';
+        return 'चार-स्टेप फाइंडर से आधिकारिक सैंपल पेपर और एनसीईआरटी तुरंत पाएं—साथ में ई-पाठशाला और दीक्षा के बैकअप लिंक भी हैं।';
       }
       if (lang === 'hinglish') {
-        return 'Ab books ya sample papers dhoondhne mein time waste bilkul nahi hoga! Resources Vault mein official board papers aur easy 4-step finder wizard hai, aur har NCERT book ke saath e-Pathshala aur Diksha ka backup mirror bhi juda hai.';
+        return 'Four-step finder se official sample papers aur NCERT turant paayein, saath mein e-Pathshala aur Diksha ke backup links bhi hain.';
       }
-      return 'No more hunting around for study material! The Resources Vault organizes official sample papers and past papers with a simple four-step finder, pairing NCERT chapters with reliable e Pathshala and Diksha backup mirrors.';
+      return 'Find official sample papers and NCERT chapters fast using the four-step wizard, backed by e Pathshala and Diksha mirrors.';
     },
   },
   {
     id: 'planner-schedule',
     screen: 'planner',
     targetSelector: '[data-guide-target="planner-workspace"]',
-    minStayMs: 6500,
+    minStayMs: 4600,
     title: {
       en: 'Daily Timetable & Exam Date-Sheet',
       hi: 'टाइमटेबल और एग्जाम डेट-शीट',
@@ -289,19 +294,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'एक शांत और पक्का रूटीन बड़ी से बड़ी परीक्षा आसान कर देता है। स्मार्ट प्लानर में आप अपने रोज़ के स्टडी टाइम स्लॉट सजा सकते हैं और ठीक साथ में विषय-वार बोर्ड डेट-शीट सेट करके हर पेपर का असली काउंटडाउन देख सकते हैं।';
+        return 'स्मार्ट प्लानर में अपने रोज़ के स्टडी टाइम स्लॉट सजाएं और साथ में अपनी बोर्ड डेट-शीट का काउंटडाउन देखें।';
       }
       if (lang === 'hinglish') {
-        return 'Ek calm aur clear routine har tough exam ko easy bana deta hai. Smart Planner mein apna daily timetable slot-by-slot plan karein, aur right side mein apni Board Date-Sheet set karke har subject ka exact countdown dekhein.';
+        return 'Smart Planner mein apna daily timetable set karein aur saath hi board exam date-sheet ka exact countdown dekhein.';
       }
-      return 'A calm daily routine takes away half the exam stress. Inside Smart Planner, map out your daily study blocks right alongside your editable Board Exam Date-Sheet so every paper stays peacefully on track.';
+      return 'Inside Smart Planner, organize your daily study slots right alongside your board exam date-sheet and countdown.';
     },
   },
   {
     id: 'insights-analytics',
     screen: 'insights',
     targetSelector: '[data-guide-target="insights-panels"]',
-    minStayMs: 7400,
+    minStayMs: 4800,
     title: {
       en: 'Trajectory Graph, Pace & Focus Topics',
       hi: 'प्रोग्रेस ग्राफ, ज़ोन और फोकस टॉपिक्स',
@@ -314,19 +319,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'अब आइए इंसाइट्स में, जहाँ आपकी पूरी मेहनत का साफ़ आईना दिखता है! यहाँ आप इंटरैक्टिव प्रोग्रेस ग्राफ देख सकते हैं, सब्जेक्ट पेस व रेड-येलो-ग्रीन ज़ोन ड्रॉपडाउन जाँच सकते हैं, और ठीक उन टॉपिक्स को पकड़ सकते हैं जिनमें थोड़ा और अभ्यास चाहिए।';
+        return 'इंसाइट्स में आपका प्रोग्रेस ग्राफ, सब्जेक्ट पेस ज़ोन और वो खास टॉपिक्स दिखते हैं जिन पर ध्यान देना ज़रूरी है।';
       }
       if (lang === 'hinglish') {
-        return 'Ab chalte hain Insights mein—jahan aapki mehnat ka clear mirror dikhta hai! Yahan interactive Syllabus Trajectory Graph hai, Subject Pace aur Priority Zone dropdown hai, aur Focus Topics tab aapko batata hai kis chapter par extra dhyan dena hai.';
+        return 'Insights mein aapka progress graph, subject pace zones aur wo focus topics milte hain jin par extra dhyan dena hai.';
       }
-      return 'Welcome to Study Insights—your honest, motivating mirror of progress! Explore your interactive Syllabus Trajectory Graph, switch to Subject Pace and Priority Zones, or open Focus Topics to see the exact concepts worth revisiting next.';
+      return 'Insights gives you a clear progress graph, subject pace zones, and exact focus topics to revise next.';
     },
   },
   {
     id: 'focus-garden',
     screen: 'focus',
     targetSelector: '[data-guide-target="focus-garden-workspace"]',
-    minStayMs: 6800,
+    minStayMs: 4800,
     title: {
       en: '3D Miniature Focus Garden',
       hi: 'थ्रीडी फोकस गार्डन और टाइमर',
@@ -339,19 +344,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'यह मेरा सबसे पसंदीदा कोना है—आपका थ्रीडी फोकस गार्डन! जैसे ही आप पढ़ाई का टाइमर चलाते हैं, आपका नन्हा पौधा आठ चरणों में खिलकर बड़ा पेड़ बनता है, और ध्यान भटकने पर पत्तियाँ आपको प्यार से वापस फोकस करने की याद दिलाती हैं।';
+        return 'थ्रीडी फोकस गार्डन में टाइमर चलाकर अपना पौधा उगाएं—यह आपको बिना भटके पढ़ाई में जमाए रखता है।';
       }
       if (lang === 'hinglish') {
-        return 'Yeh section sach mein dil jeet leta hai—aapka Three D Focus Garden! Jaise hi aap timer start karte hain, aapka 3D plant 8 stages mein grow karta hai, aur distract hone par girne waali leaves aapko focus mein rehne ki pyaari yaad dilaati hain.';
+        return 'Three D Focus Garden mein timer lagakar apna plant grow karein—yeh bina distract huye focus rakhne mein madad karta hai.';
       }
-      return 'Now this might become your favorite spot—your Three D Focus Garden! Every study sprint nurtures your virtual tree through eight growth stages, while gentle leaf-shedding nudges keep distractions away.';
+      return 'Stay consistent in the Three D Focus Garden—every study timer grows your tree while keeping distractions away.';
     },
   },
   {
     id: 'aura-ai-studio',
     screen: 'aura-ai',
     targetSelector: '[data-guide-target="aura-ai-workspace"]',
-    minStayMs: 7200,
+    minStayMs: 4800,
     title: {
       en: 'Goalbeam AI Multi-Modal Suite',
       hi: 'गोलबीम एआई स्टडी स्टूडियो',
@@ -364,19 +369,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'देर रात कोई सवाल अटक जाए तो घबराएं नहीं! गोलबीम एआई सूट में माइंड डेस्क ट्यूटर, कैनवास क्राफ्ट डायग्राम, वॉइस ब्रीफिंग और सोनिक फ्लो फोकस म्यूज़िक जैसे शानदार टूल्स हर समय आपकी मदद के लिए हाज़िर हैं।';
+        return 'कोई सवाल अटके तो गोलबीम एआई सूट खोलें—यहाँ ट्यूटर, डायग्राम, वेब सर्च और फोकस म्यूज़िक सब एक साथ हैं।';
       }
       if (lang === 'hinglish') {
-        return 'Late night agar koi tough doubt aa jaaye, toh tension bilkul mat lijiye! Goalbeam AI Suite mein Mind Desk Tutor, Canvas Craft visual diagrams, Pulse Radar web search aur Sonic Flow focus music har pal aapke saath hain.';
+        return 'Koi doubt aaye toh Goalbeam AI Suite kholein—yahan Mind Desk tutor, diagrams, web search aur focus music sab milega.';
       }
-      return 'Stuck on a tricky doubt late at night? Open the Goalbeam AI Suite for Mind Desk tutoring, Canvas Craft diagrams, live web search on Pulse Radar, audio briefings, and calming Sonic Flow study music.';
+      return 'Stuck on a doubt? Open Goalbeam AI Suite for Mind Desk tutoring, visual diagrams, web search, and focus music.';
     },
   },
   {
     id: 'settings-cloud-sync',
     screen: 'settings',
     targetSelector: '[data-guide-target="settings-sections"]',
-    minStayMs: 7000,
+    minStayMs: 4800,
     title: {
       en: 'Cross-Device Sync & 25 Languages',
       hi: 'क्लाउड सिंक और पच्चीस भाषाएं',
@@ -389,19 +394,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'और अंत में प्रोफाइल और सेटिंग्स! यहाँ अपना Google अकाउंट जोड़कर आप किसी भी फोन या लैपटॉप पर अपनी स्ट्रीक और प्रोग्रेस सुरक्षित सिंक रख सकते हैं, साथ ही पच्चीस भाषाओं में से अपनी पसंदीदा भाषा भी चुन सकते हैं।';
+        return 'सेटिंग्स में Google सिंक जोड़कर हर डिवाइस पर डेटा सुरक्षित रखें और पच्चीस भाषाओं में से अपनी भाषा चुनें।';
       }
       if (lang === 'hinglish') {
-        return 'Aur aakhir mein aate hain Profile aur Settings par! Yahan Google Cloud Sync connect karke aap apne kisi bhi phone ya laptop par apni streak aur progress hamesha live safe rakh sakte hain, aur 25 languages mein padhai kar sakte hain.';
+        return 'Settings mein Google Cloud Sync connect karke har device par progress safe rakhein aur 25 languages mein padhai karein.';
       }
-      return 'And finally, Profile and Settings! Connect your Google account here for seamless Cross-Device Cloud Sync so your streaks and chapters follow you everywhere, plus pick from twenty five comfortable study languages.';
+      return 'In Settings, link your Google account for cross-device cloud sync and choose from twenty five comfortable languages.';
     },
   },
   {
     id: 'tour-finale',
     screen: 'dashboard',
     targetSelector: '[data-guide-target="hero-welcome"]',
-    minStayMs: 5500,
+    minStayMs: 4500,
     isFinale: true,
     title: {
       en: 'You Are All Set for 95+ Mastery!',
@@ -415,15 +420,15 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang, viewerName) => {
       if (lang === 'hi') {
-        const who = viewerName ? `${viewerName}, ` : '';
-        return `बधाई हो ${who}अब आप गोलबीम के हर फीचर से पूरी तरह वाकिफ़ हैं! पूरे आत्मविश्वास के साथ अपनी पहली पढ़ाई की शुरुआत करें—मैं जानता हूँ आप कमाल करेंगे। ऑल द बेस्ट!`;
+        const who = viewerName ? `, ${viewerName}` : '';
+        return `बस अब आप पूरी तरह तैयार हैं${who}! पूरे आत्मविश्वास के साथ पढ़ाई शुरू करें—ऑल द बेस्ट!`;
       }
       if (lang === 'hinglish') {
-        const who = viewerName ? `${viewerName}, ` : '';
-        return `Shaabash ${who}ab aapko Goalbeam ke saare smart features bilkul ache se samajh aa gaye hain! Poore confidence ke saath apni board prep shuru kijiye—aap definitely rock karenge!`;
+        const who = viewerName ? `, ${viewerName}` : '';
+        return `Bas ab aap bilkul ready hain${who}! Poore confidence ke saath padhai shuru kijiye—all the best!`;
       }
       const who = viewerName ? `, ${viewerName}` : '';
-      return `And that is the full tour${who}! Everything here is built to keep you calm, consistent, and proud of your progress. Whenever you are ready, close this card and crush your study goals!`;
+      return `And you are all set${who}! Close this card anytime and crush your study goals!`;
     },
   },
 ];
