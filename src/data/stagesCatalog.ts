@@ -133,14 +133,6 @@ export const CATALOG_STAGES_OPTIONS: StageDefinition[] = [
     emoji: '📋',
   },
   {
-    key: 'flashcards',
-    label: 'Flashcards & Rapid Concept Recall',
-    shortLabel: 'Flashcards ⚡',
-    description: 'Active recall cards for formulas, dates, events, definitions & theorems',
-    icon: 'Zap',
-    emoji: '⚡',
-  },
-  {
     key: 'mistake_notebook',
     label: 'Error Notebook & Doubt Clearing',
     shortLabel: 'Error Notebook 🔍',
@@ -187,6 +179,9 @@ export function getProfileStages(profile?: { selectedStages?: StageDefinition[] 
     const seen = new Set<string>();
 
     for (const st of profile.selectedStages) {
+      if (st.key === 'flashcards') {
+        continue;
+      }
       if (st.key === 'oswaal_arihant') {
         if (!hasRefBook && !seen.has('ref_book')) {
           normalized.push(refBookOption);
@@ -225,7 +220,7 @@ export function getProfileStages(profile?: { selectedStages?: StageDefinition[] 
  * 1. NCERT Textbook (mandatory foundation across all chapters & subjects)
  * 2. Reference Books (concept reinforcement & extra solved examples)
  * 3. PYQs -> CBQ -> Exemplar -> Worksheets -> Sample Papers -> One-Shot -> Mind Maps
- *    -> Mock Tests -> Error Notebook -> Pre-Boards -> Toppers Answers -> Flashcards -> Lab Manual
+ *    -> Mock Tests -> Error Notebook -> Pre-Boards -> Toppers Answers -> Lab Manual
  */
 export const STAGE_IMPORTANCE_ORDER: readonly string[] = [
   'ncert',
@@ -241,7 +236,6 @@ export const STAGE_IMPORTANCE_ORDER: readonly string[] = [
   'mistake_notebook',
   'preboard_sets',
   'topper_answers',
-  'flashcards',
   'lab_practical',
 ];
 

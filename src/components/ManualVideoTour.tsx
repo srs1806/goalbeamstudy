@@ -117,21 +117,21 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
   },
   {
     id: 'tab_practice',
-    title: '04. 10-MCQ Arena & Flashcards',
+    title: '04. 10-MCQ & Competency Arena',
     shortTitle: '10-MCQ Arena',
     timestamp: '00:58',
     durationSeconds: 18,
     icon: '🎯',
-    headline: 'Chapter-Wise 10-MCQ Sprints & Active-Recall Flashcards',
+    headline: 'Chapter-Wise 10-MCQ Sprints & Competency Drills',
     stepCallouts: [
       'CBSE Competency & Assertion-Reason MCQs',
       'Instant Explanations Per Question',
-      'Formula & Date Flip Flashcards',
+      '2M / 3M / 5M Subjective Answer Studio',
     ],
     spokenScriptHinglish:
-      'Practice Arena me kisi bhi chapter ke liye 10 CBSE Competency aur Assertion-Reason MCQs turant solve karein, har answer ke step explanation aur formula flashcards ke saath.',
+      'Practice Arena me kisi bhi chapter ke liye 10 CBSE Competency aur Assertion-Reason MCQs turant solve karein, har answer ke step explanation aur subjective drills ke saath.',
     spokenScriptEnglish:
-      'Launch 10-question CBSE competency and Assertion-Reason MCQ sprints for any chapter with instant explanations and active-recall formula flashcards.',
+      'Launch 10-question CBSE competency and Assertion-Reason MCQ sprints for any chapter with instant explanations and subjective answer practice.',
     interactionIndex: 3,
   },
   {
@@ -174,21 +174,21 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
   },
   {
     id: 'tab_mastery_insights',
-    title: '07. 95+ Mastery Hub, Insights & Cross-Device Sync',
-    shortTitle: '95+ Mastery & Sync',
+    title: '07. Syllabus Analytics & Cross-Device Sync',
+    shortTitle: 'Analytics & Sync',
     timestamp: '01:52',
     durationSeconds: 18,
     icon: '🎯',
-    headline: '95+ Board Mastery Hub, Multi-Line Analytics & Cloud Account Sync',
+    headline: 'Multi-Line Analytics, Improvement Topics & Cloud Account Sync',
     stepCallouts: [
-      '80-Mark Mock Simulator & Score Tracker',
+      'Subject-Wise Syllabus Pace & XP',
       'Insights Improvement Topics & Analytics',
       'Google Account Live Cross-Device Sync',
     ],
     spokenScriptHinglish:
-      '95+ Board Mastery Hub aapko 80-mark Mock Paper simulator aur Score Tracker deta hai, Insights har subject ke exact improvement topics dikhata hai, aur Google account se aap kisi bhi device par apna syllabus automatically live sync kar sakte hain!',
+      'Insights har subject ke exact improvement topics aur mastery analytics dikhata hai, aur Google account se aap kisi bhi device par apna syllabus automatically live sync kar sakte hain!',
     spokenScriptEnglish:
-      'Track your 80-mark mock scores in the 95+ Mastery Hub, check subject-wise improvement topics inside Insights, and sync your entire syllabus across devices anytime.',
+      'Check subject-wise improvement topics and mastery analytics inside Insights, and sync your entire syllabus across devices anytime.',
     interactionIndex: 4,
   },
   {
@@ -298,9 +298,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
         replyEnglish: 'Perfect! Instant explanations after every question sharpen board accuracy.',
       },
       {
-        label: 'Formula Flashcards Deck',
-        replyHinglish: 'Super fast recall! Science equations, Maths formulas aur SST dates minutes me yaad hoti hain.',
-        replyEnglish: 'Rapid recall! Flip cards lock in formulas and dates in minutes.',
+        label: 'Subjective & Competency Studio',
+        replyHinglish: 'Super effective! Assertion-Reason aur 2/3/5-mark subjective answers ki practice minutes me strong hoti hai.',
+        replyEnglish: 'High-impact practice! Master Assertion-Reason and 2/3/5-mark subjective answers fast.',
       },
       {
         label: 'Goalbeam AI Doubt Studio',
@@ -800,8 +800,8 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                       activeSubStep === 2 ? 'border-amber-400 ring-2 ring-amber-400/35' : 'border-slate-800'
                     }`}
                   >
-                    <span className="text-amber-300 font-semibold">Instant Formulas &amp; Dates Flip Flashcards</span>
-                    <span className="text-[11px] font-bold text-white">Active Recall ↻</span>
+                    <span className="text-amber-300 font-semibold">DIGRAJ SST Tests &amp; Subjective Drills</span>
+                    <span className="text-[11px] font-bold text-white">Board Ready ✓</span>
                   </div>
                 </div>
               )}
@@ -885,13 +885,13 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-amber-300 flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4" />
-                        <span>95+ Board Mastery &amp; Cross-Device Sync</span>
+                        <span>Syllabus Insights &amp; Cross-Device Sync</span>
                       </span>
                       <span className="text-[11px] text-emerald-400 font-bold">Auto Saved ✓</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-mono">
                       <div className="p-1.5 rounded bg-slate-900 text-white">Overall %</div>
-                      <div className="p-1.5 rounded bg-slate-900 text-cyan-300">80M Mocks</div>
+                      <div className="p-1.5 rounded bg-slate-900 text-cyan-300">10-MCQ Arena</div>
                       <div className="p-1.5 rounded bg-slate-900 text-emerald-300">Cloud Sync</div>
                     </div>
                   </div>

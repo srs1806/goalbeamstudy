@@ -31,7 +31,7 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
           [
             ['dashboard', 'Home Dashboard'],
             ['chapters', 'Class 10 Chapters & Syllabus'],
-            ['practice', '10-MCQ Quizzes & Flashcards'],
+            ['practice', '10-MCQ Quizzes & Subjective Drills'],
             ['planner', 'Study Timetable & Exam Date-Sheet'],
             ['resources', 'Notes, PYQs & Sample Papers'],
             ['aura-ai', 'Goalbeam AI Study Studio'],

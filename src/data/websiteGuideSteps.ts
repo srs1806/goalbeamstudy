@@ -244,12 +244,12 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = [
     },
     getNarration: (lang) => {
       if (lang === 'hi') {
-        return 'यहाँ प्रैक्टिस में अध्याय क्विज़, अस्सी नंबर के मॉक टेस्ट, फ्लैशकार्ड्स और सोशल साइंस के लिए दिगराज सर टेस्ट मौजूद हैं।';
+        return 'यहाँ प्रैक्टिस में अध्याय क्विज़, कॉम्पिटेंसी और सब्जेक्टिव उत्तर अभ्यास, और सोशल साइंस के लिए दिगराज सर टेस्ट मौजूद हैं।';
       }
       if (lang === 'hinglish') {
-        return 'Yahan Practice mein chapter quiz, eighty mark mocks, flashcards aur Social Science ke liye Digraj Sir tests ready hain!';
+        return 'Yahan Practice mein chapter quiz, competency subjective drills aur Social Science ke liye Digraj Sir tests ready hain!';
       }
-      return 'Test yourself here with chapter quizzes, eighty mark mocks, and flashcards—plus Digraj Sir tests for Social Science!';
+      return 'Test yourself here with chapter quizzes, competency drills, and Digraj Sir tests for Social Science!';
     },
   },
   {

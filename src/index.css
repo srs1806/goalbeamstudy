@@ -459,40 +459,6 @@ html.theme-gold .dash-streak-pill.is-active .dash-streak-label {
   color: var(--text-secondary);
 }
 
-.dash-btn-mastery {
-  background: var(--bg-elevated);
-  border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-color));
-  color: var(--text-primary);
-}
-.dash-btn-mastery:hover {
-  border-color: var(--accent-primary);
-  background: var(--bg-card);
-}
-.dash-btn-mastery .dash-mastery-meta {
-  background: var(--badge-bg);
-  border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
-  color: var(--accent-primary);
-}
-html.theme-light .dash-btn-mastery {
-  background: var(--bg-elevated);
-  border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-color));
-  color: var(--text-primary);
-}
-html.theme-light .dash-btn-mastery:hover {
-  border-color: var(--accent-primary);
-  background: var(--bg-card);
-}
-html.theme-light .dash-btn-mastery .dash-mastery-meta {
-  background: var(--badge-bg);
-  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
-  color: var(--accent-primary);
-}
-html.theme-gold .dash-btn-mastery {
-  background: var(--bg-elevated);
-  border-color: var(--accent-primary);
-  color: var(--text-primary);
-}
-
 .dash-spotlight-guide {
   background: var(--bg-card);
   border-color: var(--border-color);

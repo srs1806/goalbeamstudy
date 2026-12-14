@@ -1815,10 +1815,6 @@ export default function App() {
                   resetScrollToTop();
                   setIsLiveGuideOpen(true);
                 }}
-                onOpenBoardMastery={() => {
-                  setPracticeInitialTab('tracker');
-                  setCurrentScreen('practice');
-                }}
                 forceExpandExtras={guideExpandExtras}
                 language={trackerState.language || 'en'}
               />

@@ -3,8 +3,9 @@ import { Logo } from './Logo';
 import { BlinkingHeart } from './BlinkingHeart';
 import { ThemeMode, LanguageMode } from '../types/tracker';
 import { THEME_IDENTITIES, getThemeIdentity } from '../data/themesCatalog';
-import { Palette, ChevronDown, Check, Globe, ExternalLink } from 'lucide-react';
+import { Palette, ChevronDown, Check, Globe, ExternalLink, Share2 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ShareWebsiteModal } from './ShareWebsiteModal';
 
 interface HeaderProps {
   currentTheme: ThemeMode;
@@ -38,6 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
   onBrandClick,
 }) => {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   const themeMenuRef = useRef<HTMLDivElement>(null);
 
@@ -159,6 +161,21 @@ export const Header: React.FC<HeaderProps> = ({
             {isThemeOpen && renderThemeDropdown()}
           </div>
 
+          {/* Share Website (Banner + Message) Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsThemeOpen(false);
+              setIsShareOpen(true);
+            }}
+            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            title="Share GOALBEAM (Banner + Message)"
+            aria-label="Share GOALBEAM"
+          >
+            <Share2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.75} />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+
           {/* Direct SRS Hub Button */}
           <a
             href="https://srshub.ai.studio/"
@@ -173,6 +190,8 @@ export const Header: React.FC<HeaderProps> = ({
           </a>
         </div>
       </div>
+
+      <ShareWebsiteModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
     </header>
   );
 };

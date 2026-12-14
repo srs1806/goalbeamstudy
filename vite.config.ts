@@ -217,7 +217,13 @@ export default defineConfig(() => {
       },
     },
     resolve: {
-      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+      dedupe: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+      ],
       alias: {
         '@': resolve(__dirname, '.'),
       },
@@ -231,6 +237,10 @@ export default defineConfig(() => {
         'react/jsx-dev-runtime',
         'lucide-react',
         'canvas-confetti',
+        'three',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
       ],
     },
     server: {

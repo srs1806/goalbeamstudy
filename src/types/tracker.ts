@@ -122,7 +122,7 @@ export interface TimetableSlot {
   endTime: string;
   subjectId: string;
   chapterId?: string;
-  taskType: 'study' | 'mcq' | 'flashcards' | 'revision';
+  taskType: 'study' | 'mcq' | 'revision';
   title?: string;
   completedDate?: string;
 }
@@ -172,7 +172,7 @@ export interface QuizAttempt {
   completedAt: string;
 }
 
-export type BoardPracticeTab = 'mcq' | 'competency' | 'mock' | 'tracker' | 'flashcards';
+export type BoardPracticeTab = 'mcq' | 'competency';
 
 export interface AssertionReasonItem {
   id: string;

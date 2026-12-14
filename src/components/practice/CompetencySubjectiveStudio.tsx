@@ -35,7 +35,6 @@ interface CompetencySubjectiveStudioProps {
   profile: Profile;
   isGuestPreview?: boolean;
   onUpdateProfile: (updated: Profile) => void;
-  onOpenMistakeTracker?: () => void;
 }
 
 type StudioSubMode = 'assertion_reason' | 'case_study' | 'subjective';
@@ -44,7 +43,6 @@ export const CompetencySubjectiveStudio: React.FC<CompetencySubjectiveStudioProp
   profile,
   isGuestPreview = false,
   onUpdateProfile,
-  onOpenMistakeTracker,
 }) => {
   const enrolledSubjects = useMemo(() => {
     const ids = profile.selectedSubjectIds || ['science', 'maths', 'sst', 'english', 'hindi_b'];

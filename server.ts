@@ -1306,7 +1306,7 @@ app.post('/api/guide/interact', async (req: Request, res: Response) => {
 2. Strictly CBSE Class 10 (54 Official Subjects): Complete rationalized syllabus, Reference Books selector (RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One), custom study stages (NCERT, Ref Book, PYQ/CBQ, Worksheet), personal chapter notes & Batch Catch-Up Wizard.
 3. Red / Yellow / Green Exam Weightage & Difficulty Zones (LAST 90 Blueprint): Maths, Science & Social Science chapters color-coded into Red Zone (high weightage / tougher practice priority), Yellow Zone (medium priority), and Green Zone (scoring/normal).
 4. Resources Vault + Official NCERT & ePathshala/DIKSHA Mirrors: Direct NCERT chapter PDFs paired with secondary official mirrors (ePathshala & DIKSHA) so chapters never stall, plus CBSE SQPs, PYQs, Marking Schemes, Interactive Class 10 SST Map Work Checklist, and Google Search Resource Finder.
-5. Goalbeam AI Study Studio & Practice Arena: Chapter-wise 10-MCQ Google-grounded board sprints + Flip Flashcards, MindDesk Tutor, CanvasCraft Visual Diagrams, Motion Concept Explainers, PulseRadar Search + Voice Mic (gemini-3.5-transcribe), ScholarCast briefings & SonicFlow focus music.
+5. Goalbeam AI Study Studio & Practice Arena: Chapter-wise 10-MCQ Google-grounded board sprints, DIGRAJ SST Tests, Competency & 2M/3M/5M Subjective Drills, MindDesk Tutor, CanvasCraft Visual Diagrams, Motion Concept Explainers, PulseRadar Search + Voice Mic (gemini-3.5-transcribe), ScholarCast briefings & SonicFlow focus music.
 6. Fast Mobile 3D Focus Garden + Separated Clean Profile Settings + Cross-Device Sync: Three.js 3D study tree loads lazily on click for ultra-fast budget phones, clean separated Settings (25 textbook languages, 5 themes: Dusk, Pearl, Amber, Jade, Prism, separate font/medium controls), 5:00 AM daily streak, and Username/Password Cross-Device Syllabus Sync.`;
 
   const prompt = `${platformKnowledge}
@@ -1342,8 +1342,8 @@ TASK:
       english: `Choosing **${cleanAnswer}** showcases why Goalbeam AI Studio goes far beyond ordinary chatbots!\n\n• **Multi-Modal Study Power**: Build Science diagrams, kinetic 16:9 / 9:16 concept motion, ambient focus music, Google-grounded CBSE facts, and **` + 'gemini-3.5-transcribe`' + ` Voice Mic** dictation.\n• **Why Only GOALBEAM Is Best**: Every tool is guard-railed specifically for CBSE Class 10 step-marking and clarity.`,
     },
     4: {
-      hinglish: `**${cleanAnswer}** consistency aur exam confidence dono double karta hai!\n\n• **Mobile-Fast 3D Garden & 95+ Hub**: Three.js 3D tree sirf click par lazy-load hota hai taaki budget phones fast chalein, aur **Mistake Notebook + 80-Mark Mock Simulator** board confidence double karte hain.\n• **Why Only GOALBEAM Is Best**: Sirf genuine CBSE syllabus progress, chapter-locked MCQs, aur distraction-free Pomodoro focus points!`,
-      english: `**${cleanAnswer}** doubles both consistency and board exam confidence!\n\n• **Lazy-Loaded 3D Garden & 95+ Hub**: Our Three.js 3D forest loads strictly on demand so mobile phones stay instant, paired with chapter-locked **10-MCQ Sprints** and **80-Mark Mock Papers**.\n• **Why Only GOALBEAM Is Best**: Real student syllabus metrics, weak-chapter alerts, and active recall mastery.`,
+      hinglish: `**${cleanAnswer}** consistency aur exam confidence dono double karta hai!\n\n• **Mobile-Fast 3D Garden & Digraj SST**: Three.js 3D tree sirf click par lazy-load hota hai taaki budget phones fast chalein, aur **10-MCQ + Subjective Drills** board confidence double karte hain.\n• **Why Only GOALBEAM Is Best**: Sirf genuine CBSE syllabus progress, chapter-locked MCQs, aur distraction-free Pomodoro focus points!`,
+      english: `**${cleanAnswer}** doubles both consistency and board exam confidence!\n\n• **Lazy-Loaded 3D Garden & Digraj SST**: Our Three.js 3D forest loads strictly on demand so mobile phones stay instant, paired with chapter-locked **10-MCQ Sprints** and **Subjective Drills**.\n• **Why Only GOALBEAM Is Best**: Real student syllabus metrics, weak-chapter alerts, and active recall mastery.`,
     },
     5: {
       hinglish: `Yeh hai **5 Reasons Why Only GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **All-in-One CBSE 54-Subject OS**: Chapters + Red/Yellow/Green Zones + NCERT/ePathshala Mirrors + 10-MCQ Quizzes + 3D Focus Garden + Separated Profile Settings (25 Languages, 5 Themes).\n• **100% Free & Cross-Device Sync**: Username aur password se kisi bhi device par apni syllabus progress turant restore karein!`,
@@ -3476,13 +3476,14 @@ async function startServer() {
     'https://ais-pre-6w7glvhulcqoh47lsmotwo-231466351973.asia-east1.run.app';
 
   const resolveRequestOrigin = (req: Request): string => {
+    const forwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
+    const rawHost = forwardedHost || req.get('host');
+    if (rawHost && !rawHost.startsWith('localhost') && !rawHost.startsWith('127.0.0.1')) {
+      const proto = req.get('x-forwarded-proto')?.split(',')[0]?.trim() || req.protocol || 'https';
+      return `${proto}://${rawHost}`.replace(/\/+$/, '');
+    }
     const envUrl = process.env.APP_URL?.trim();
     if (envUrl) return envUrl.replace(/\/+$/, '');
-    const host = req.get('host');
-    if (host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
-      const proto = req.get('x-forwarded-proto')?.split(',')[0]?.trim() || req.protocol || 'https';
-      return `${proto}://${host}`;
-    }
     return FALLBACK_ORIGIN;
   };
 
@@ -3494,7 +3495,7 @@ async function startServer() {
       pageName: 'CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
       title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
       description:
-        'Goalbeam: Free Class 10 CBSE course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 95+ board mastery hub with cross-device sync.',
+        'Goalbeam: Free Class 10 CBSE course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 3D focus garden with cross-device sync.',
       keywords: 'goalbeam, cbse class 10 course, syllabus tracker, class 10 notes pdf, class 10 pyq, sample papers, ncert, mcq quiz',
     },
     '/chapters': {
@@ -3505,11 +3506,11 @@ async function startServer() {
       keywords: 'goalbeam chapters, class 10 course, cbse checklist, ncert tracker, maths, science, sst',
     },
     '/practice': {
-      pageName: 'Class 10 Course 10-MCQ Quizzes & Flashcards',
-      title: 'Class 10 Course 10-MCQ Quizzes & Formula Flashcards — Goalbeam',
+      pageName: 'Class 10 Course 10-MCQ Quizzes & Competency Drills',
+      title: 'Class 10 Course 10-MCQ Quizzes & Competency Drills — Goalbeam',
       description:
-        'Practice chapter-wise 10-question CBSE Class 10 MCQ sprints anytime on Goalbeam with instant answers, Google Search grounding, and formula flashcards.',
-      keywords: 'goalbeam quiz, class 10 mcq quiz, cbse mock test, chapter quiz, flashcards, formulas',
+        'Practice chapter-wise 10-question CBSE Class 10 MCQ sprints anytime on Goalbeam with instant answers, Digraj Sir SST tests, and 2M/3M/5M subjective drills.',
+      keywords: 'goalbeam quiz, class 10 mcq quiz, cbse sample test, chapter quiz, digraj sst, competency',
     },
     '/planner': {
       pageName: 'Class 10 Board Exam Date-Sheet & Study Timetable',

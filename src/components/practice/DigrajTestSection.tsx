@@ -26,14 +26,12 @@ interface DigrajTestSectionProps {
   profile: Profile;
   isGuestPreview?: boolean;
   onUpdateProfile: (updated: Profile) => void;
-  onOpenMistakeTracker?: () => void;
 }
 
 export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
   profile,
   isGuestPreview = false,
   onUpdateProfile,
-  onOpenMistakeTracker,
 }) => {
   const [selectedStream, setSelectedStream] = useState<DigrajSstStream>('all');
   const [questions, setQuestions] = useState<DigrajTestQuestion[]>([]);

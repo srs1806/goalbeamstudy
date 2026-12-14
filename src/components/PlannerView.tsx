@@ -4,7 +4,7 @@ import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import {
   buildSuggestedExamDateSheet,
   buildDefaultTimetableSlots,
-} from '../data/flashcardsData';
+} from '../data/plannerPresets';
 import { getLocalStudyDateKey, updateStreak } from '../utils/storage';
 import {
   CalendarDays,
@@ -323,7 +323,6 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   >
                     <option value="study">NCERT Study</option>
                     <option value="mcq">10-MCQ Sprint</option>
-                    <option value="flashcards">Flashcards</option>
                     <option value="revision">PYQ Revision</option>
                   </select>
                 </div>
@@ -370,9 +369,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               const taskLabel =
                 slot.taskType === 'mcq'
                   ? '10-MCQ Sprint'
-                  : slot.taskType === 'flashcards'
-                  ? 'Flashcards'
-                  : slot.taskType === 'revision'
+                  : slot.taskType === 'revision' || String(slot.taskType) === 'flashcards'
                   ? 'Revision'
                   : 'NCERT Study';
 
@@ -421,7 +418,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (slot.taskType === 'mcq' || slot.taskType === 'flashcards') {
+                        if (slot.taskType === 'mcq') {
                           onNavigate('practice');
                         } else if (onOpenSubjectChapters && sub) {
                           onOpenSubjectChapters(sub.id);

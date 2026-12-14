@@ -45,7 +45,6 @@ interface DashboardProps {
   onQuickMarkStageDone: (subjectId: string, chapterId: string, stageKey: any) => void;
   onUpdateProfile?: (profile: Profile) => void;
   onOpenGuide?: () => void;
-  onOpenBoardMastery?: () => void;
   onOpenSignIn?: () => void;
   forceExpandExtras?: boolean;
   isIncompleteProfile?: boolean;
@@ -59,7 +58,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToChapterTarget,
   onNavigateToResources,
   onOpenGuide,
-  onOpenBoardMastery,
   onOpenSignIn,
   forceExpandExtras = false,
   isIncompleteProfile = false,
@@ -396,32 +394,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Day Streak
               </span>
             </div>
-
-            {(() => {
-              const latestMock = (profile.mockPaperAttempts || [])[0];
-              const subSummary = latestMock
-                ? `${latestMock.scoreOutOf80}/80`
-                : '80M Mock';
-              return (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenBoardMastery ? onOpenBoardMastery() : onNavigate('practice')
-                  }
-                  className="dash-btn-mastery w-full h-10 px-3.5 rounded-xl border font-bold text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                  title="Open 95+ Board Exam Hub: Sample Paper /80 Score Tracker & 3-Hr Mocks"
-                >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <Target className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                    <span className="truncate">95+ Exam Hub</span>
-                  </span>
-                  <span className="dash-mastery-meta px-1.5 py-0.5 rounded-md border text-[10px] font-mono tabular-nums font-bold shrink-0 flex items-center gap-1">
-                    <span>{subSummary}</span>
-                    <ArrowRight className="w-3 h-3 shrink-0" />
-                  </span>
-                </button>
-              );
-            })()}
           </div>
         </div>
       </div>
@@ -705,7 +677,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           Master AI Studio
                         </span>
                         <InfoTooltip
-                          text="Deep-dive Class 10 course chapter overviews, flashcards, board scoring tips, and doubt solver."
+                          text="Deep-dive Class 10 course chapter overviews, board scoring tips, and doubt solver."
                           label="Goalbeam AI Studio info"
                         />
                       </div>

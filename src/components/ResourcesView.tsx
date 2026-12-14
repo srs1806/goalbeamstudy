@@ -38,7 +38,6 @@ import {
   Circle,
   Compass,
   Lock,
-  Layers,
 } from 'lucide-react';
 import {
   getLocalizedSubjectName,
@@ -813,7 +812,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               id: 'portals',
               label: 'Official Portals',
               icon: Globe,
-              badge: 7,
+              badge: 9,
             },
           ]}
         />
@@ -823,51 +822,84 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       {/* TAB 3: OFFICIAL PORTALS                                                  */}
       {/* ========================================================================= */}
       {resourceSectionTab === 'portals' && (
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              <span>Official CBSE, NCERT &amp; DIKSHA Portals</span>
-            </h2>
+        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                <Globe className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <span>Official CBSE, NCERT &amp; DIKSHA Portals</span>
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Direct verified government links for sample papers, question banks, textbooks, PYQs &amp; model copies.
+              </p>
+            </div>
             <InfoTooltip
-              text="Direct links to official CBSE Academic, NCERT Exemplar, Model Answer Copies, and DIKSHA national portals."
+              text="Direct links to official CBSE Academic, NCERT Textbooks & Exemplar, Model Answer Copies, and DIKSHA national portals."
               label="Official portals info"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
               {
                 title: 'SQP Table 2026-27',
+                tag: 'CBSE Academic',
+                domain: 'cbseacademic.nic.in',
                 desc: 'Official Class X Sample Papers & Marking Schemes',
                 url: 'https://cbseacademic.nic.in/SQP_CLASSX_2026-27.html',
               },
               {
                 title: 'CBSE Question Bank',
+                tag: 'Competency',
+                domain: 'cbseacademic.nic.in',
                 desc: 'Official Class 10 Competency Question Bank PDFs',
                 url: 'https://cbseacademic.nic.in/qbclass10.html',
               },
               {
                 title: 'Additional Practice Papers',
+                tag: 'CBSE Academic',
+                domain: 'cbseacademic.nic.in',
                 desc: 'CBSE Official Additional Practice Question Sets',
                 url: 'https://cbseacademic.nic.in/additionalPQ.html',
               },
               {
+                title: 'NCERT Class 10 Textbooks',
+                tag: 'Official Books',
+                domain: 'ncert.nic.in',
+                desc: 'Chapter-wise official NCERT e-textbooks in all mediums',
+                url: 'https://ncert.nic.in/textbook.php',
+              },
+              {
                 title: 'NCERT Exemplar',
-                desc: 'Official NCERT Exemplar Problem PDFs',
+                tag: 'HOTS Problems',
+                domain: 'ncert.nic.in',
+                desc: 'Official NCERT Exemplar Problem & Solution PDFs',
                 url: 'https://ncert.nic.in/exemplar-problems.php?ln=en',
               },
               {
+                title: 'CBSE Class 10 Curriculum',
+                tag: 'Syllabus 2026-27',
+                domain: 'cbseacademic.nic.in',
+                desc: 'Official subject-wise Class X syllabus & weightage PDFs',
+                url: 'https://cbseacademic.nic.in/curriculum_2026.html',
+              },
+              {
                 title: '10-Yr Board PYQs',
+                tag: 'Past Papers',
+                domain: 'cbse.gov.in',
                 desc: 'CBSE Official Past Question Paper Archive',
                 url: 'https://www.cbse.gov.in/cbsenew/question-paper.html',
               },
               {
                 title: 'Topper Model Copies',
+                tag: 'Presentation',
+                domain: 'cbse.gov.in',
                 desc: 'Handwritten Merit Student Answer Sheets',
                 url: 'https://www.cbse.gov.in/cbsenew/model-answer.html',
               },
               {
                 title: 'DIKSHA Portal',
+                tag: 'Gov. of India',
+                domain: 'diksha.gov.in',
                 desc: 'National Digital Infrastructure for School Study',
                 url: 'https://diksha.gov.in',
               },
@@ -878,17 +910,26 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onRecordStudyActivity?.()}
-                className="p-3.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/60 transition-colors flex items-start justify-between gap-2.5 group"
+                className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-2.5 group min-w-0"
               >
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
-                    {portal.title}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] mb-1">
+                      {portal.tag}
+                    </span>
+                    <div className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors break-words">
+                      {portal.title}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">
+                      {portal.desc}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-                    {portal.desc}
-                  </p>
+                  <ExternalLink className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
                 </div>
-                <ExternalLink className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                <div className="pt-2 border-t border-[var(--border-color)]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[var(--text-secondary)]">
+                  <span className="truncate">{portal.domain}</span>
+                  <span className="text-[var(--accent-primary)] font-bold shrink-0">Open Portal</span>
+                </div>
               </a>
             ))}
           </div>
@@ -908,10 +949,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                 <span className="text-sm font-extrabold text-[var(--text-primary)]">
-                  Quick Quiz &amp; Flashcard Launchers
+                  Quick Quiz &amp; Digraj SST Launchers
                 </span>
                 <InfoTooltip
-                  text="Launch chapter-locked 10-MCQ practice, recall flashcards, or Digraj Sir Class 10 SST quizzes."
+                  text="Launch chapter-locked 10-MCQ practice or Digraj Sir Class 10 SST quizzes."
                   label="Quick launchers info"
                 />
               </div>
@@ -930,19 +971,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                 >
                   <CheckSquare className="w-3.5 h-3.5 shrink-0" />
                   <span>Start 10-MCQ Quiz</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenPractice(
-                      'flashcards',
-                      selectedSubject !== 'all' ? selectedSubject : undefined
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-normal text-center max-w-full transition-colors"
-                >
-                  <Layers className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                  <span>Flashcards</span>
                 </button>
                 <button
                   type="button"

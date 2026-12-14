@@ -1094,7 +1094,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                         All enrolled syllabus chapters are complete!
                       </p>
                       <p className="text-[11px] text-[var(--text-secondary)]">
-                        Take an 80-Mark Mock or Digraj Test to uncover any final micro-topics.
+                        Take a 10-MCQ Sprint or Digraj Test to uncover any final micro-topics.
                       </p>
                     </div>
                   ) : (

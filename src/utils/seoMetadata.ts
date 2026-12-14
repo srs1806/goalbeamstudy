@@ -26,7 +26,7 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Home',
     title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
     description:
-      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 95+ board mastery hub. Instant access with cross-device sync.',
+      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 3D focus garden. Instant access with cross-device sync.',
     keywords: 'goalbeam, cbse class 10 course, syllabus tracker, notes pdf, pyq, sample papers, mcq, ncert',
   },
   chapters: {
@@ -40,12 +40,12 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
   },
   practice: {
     path: '/practice',
-    pageName: '10-MCQ Quizzes & Flashcards',
+    pageName: '10-MCQ Quizzes & Competency Drills',
     shortName: 'Practice MCQs',
-    title: 'Class 10 Course 10-MCQ Quizzes & Formula Flashcards — Goalbeam',
+    title: 'Class 10 Course 10-MCQ Quizzes & Competency Drills — Goalbeam',
     description:
-      'Practice chapter-wise 10-question CBSE Class 10 MCQ sprints anytime on Goalbeam with instant answers, Google Search grounding, and formula flashcards.',
-    keywords: 'goalbeam quiz, class 10 mcq quiz, cbse mock test, chapter quiz, flashcards, formulas',
+      'Practice chapter-wise 10-question CBSE Class 10 MCQ sprints anytime on Goalbeam with instant answers, Digraj Sir SST tests, and 2M/3M/5M subjective drills.',
+    keywords: 'goalbeam quiz, class 10 mcq quiz, cbse sample test, chapter quiz, digraj sst, competency',
   },
   planner: {
     path: '/planner',
@@ -198,6 +198,9 @@ export function applyRouteSEOMetadata(screen: ActiveScreen): void {
   setMeta('meta[property="og:description"]', 'property', 'og:description', cfg.description);
   setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
   setMeta('meta[property="og:image"]', 'property', 'og:image', ogImageUrl);
+  setMeta('meta[property="og:image:width"]', 'property', 'og:image:width', '1200');
+  setMeta('meta[property="og:image:height"]', 'property', 'og:image:height', '630');
+  setMeta('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image');
   setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', cfg.title);
   setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', cfg.description);
   setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', ogImageUrl);

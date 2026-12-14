@@ -67,13 +67,15 @@ if (import.meta.env.PROD) {
 }
 
 (window as any).__goalbeamAppMounted = true;
-try {
-  sessionStorage.removeItem('goalbeam_boot_retry');
-  sessionStorage.removeItem('goalbeam_chunk_retry');
-  sessionStorage.removeItem('goalbeam_hook_recover');
-} catch {
-  // Ignore sessionStorage errors in restricted iframes
-}
+window.setTimeout(() => {
+  try {
+    sessionStorage.removeItem('goalbeam_boot_retry');
+    sessionStorage.removeItem('goalbeam_chunk_retry');
+    sessionStorage.removeItem('goalbeam_hook_recover');
+  } catch {
+    // Ignore sessionStorage errors in restricted iframes
+  }
+}, 4000);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

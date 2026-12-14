@@ -7,18 +7,13 @@ import {
   QuizQuestion,
   QuizSourceLink,
   QuizAttempt,
-  FlashcardItem,
-  FlashcardProgress,
 } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { getChapterPriorityZone, PRIORITY_ZONE_META } from '../data/priorityZones';
-import { CLASS_10_FLASHCARDS } from '../data/flashcardsData';
 import { generateCuratedFallbackQuiz } from '../data/mcqFallbackBank';
-import { getLocalStudyDateKey, updateStreak } from '../utils/storage';
+import { updateStreak } from '../utils/storage';
 import { mergeMistakesIntoBank } from './practice/mistakeUtils';
 import { CompetencySubjectiveStudio } from './practice/CompetencySubjectiveStudio';
-import { MockPaperSimulator } from './practice/MockPaperSimulator';
-import { MistakeAndScoreTracker } from './practice/MistakeAndScoreTracker';
 import {
   buildDigrajChapterTest,
   buildDigrajTestSet,
@@ -35,17 +30,12 @@ import {
   XCircle,
   ExternalLink,
   RotateCcw,
-  Layers,
-  Plus,
-  Trash2,
-  Eye,
   Award,
   AlertCircle,
   Loader2,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Target,
   FileText,
   BookOpen,
   Compass,
@@ -67,18 +57,6 @@ interface PracticeViewProps {
   language?: LanguageMode;
 }
 
-function addDaysToDateKey(baseDateKey: string, days: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(baseDateKey);
-  const dt = m
-    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-    : new Date();
-  dt.setDate(dt.getDate() + days);
-  const y = dt.getFullYear();
-  const mo = String(dt.getMonth() + 1).padStart(2, '0');
-  const d = String(dt.getDate()).padStart(2, '0');
-  return `${y}-${mo}-${d}`;
-}
-
 export const PracticeView: React.FC<PracticeViewProps> = ({
   profile,
   isGuestPreview = false,
@@ -88,14 +66,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   initialChapterId,
   initialMcqSource,
   initialPresetStamp,
-  onNavigateToChapter,
 }) => {
-  const [activeTab, setActiveTab] = useState<BoardPracticeTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<BoardPracticeTab>(
+    initialTab === 'competency' ? 'competency' : 'mcq'
+  );
 
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
+    setActiveTab(initialTab === 'competency' ? 'competency' : 'mcq');
   }, [initialTab, initialPresetStamp]);
 
   const enrolledSubjects = useMemo(() => {
@@ -436,129 +413,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
-  // =========================================================================
-  // 2. Smart Flashcards & Spaced-Repetition State
-  // =========================================================================
-  const todayKey = getLocalStudyDateKey();
-  const [fcSubjectFilter, setFcSubjectFilter] = useState<string>(initialSubjectId || 'all');
-  useEffect(() => {
-    if (initialSubjectId) {
-      setFcSubjectFilter(initialSubjectId);
-    }
-  }, [initialSubjectId, initialPresetStamp]);
-  const [fcQueueFilter, setFcQueueFilter] = useState<'all' | 'due' | 'mastered'>('all');
-  const [fcIndex, setFcIndex] = useState<number>(0);
-  const [isFlipped, setIsFlipped] = useState<boolean>(false);
-  const [showHint, setShowHint] = useState<boolean>(false);
-  const [showAddCard, setShowAddCard] = useState<boolean>(false);
-  const [newCardSubject, setNewCardSubject] = useState<string>(enrolledSubjects[0]?.id || 'maths');
-  const [newCardChapter, setNewCardChapter] = useState<string>('');
-  const [newCardFront, setNewCardFront] = useState<string>('');
-  const [newCardBack, setNewCardBack] = useState<string>('');
-  const [newCardHint, setNewCardHint] = useState<string>('');
-
-  const allFlashcards = useMemo<FlashcardItem[]>(() => {
-    return [...(profile.customFlashcards || []), ...CLASS_10_FLASHCARDS];
-  }, [profile.customFlashcards]);
-
-  const flashcardProgressMap = profile.flashcardProgress || {};
-
-  const filteredFlashcards = useMemo(() => {
-    return allFlashcards.filter((card) => {
-      if (fcSubjectFilter !== 'all' && card.subjectId !== fcSubjectFilter) return false;
-      const prog = flashcardProgressMap[card.id];
-      if (fcQueueFilter === 'due') {
-        if (!prog) return true;
-        return prog.status === 'review' || prog.nextReviewDate <= todayKey;
-      }
-      if (fcQueueFilter === 'mastered') {
-        return prog?.status === 'mastered';
-      }
-      return true;
-    });
-  }, [allFlashcards, fcSubjectFilter, fcQueueFilter, flashcardProgressMap, todayKey]);
-
-  const safeFcIdx = filteredFlashcards.length > 0 ? fcIndex % filteredFlashcards.length : 0;
-  const activeFlashcard = filteredFlashcards[safeFcIdx] || null;
-  const activeFcProgress = activeFlashcard ? flashcardProgressMap[activeFlashcard.id] : undefined;
-
-  const masteredCount = useMemo(
-    () =>
-      allFlashcards.filter((c) => flashcardProgressMap[c.id]?.status === 'mastered').length,
-    [allFlashcards, flashcardProgressMap]
-  );
-
-  const handleGradeFlashcard = (cardId: string, grade: 'review' | 'mastered') => {
-    if (isGuestPreview) {
-      setIsFlipped(false);
-      setShowHint(false);
-      setFcIndex((prev) => (prev + 1) % Math.max(1, filteredFlashcards.length));
-      return;
-    }
-
-    const prevEntry = flashcardProgressMap[cardId];
-    const nextReviewDate =
-      grade === 'mastered'
-        ? addDaysToDateKey(todayKey, 7)
-        : addDaysToDateKey(todayKey, 1);
-
-    const updatedEntry: FlashcardProgress = {
-      status: grade,
-      reviewCount: (prevEntry?.reviewCount || 0) + 1,
-      lastReviewedDate: todayKey,
-      nextReviewDate,
-    };
-
-    const updated = updateStreak({
-      ...profile,
-      xp: (profile.xp || 0) + (grade === 'mastered' ? 15 : 5),
-      flashcardProgress: {
-        ...flashcardProgressMap,
-        [cardId]: updatedEntry,
-      },
-    });
-    onUpdateProfile(updated);
-    setIsFlipped(false);
-    setShowHint(false);
-    setFcIndex((prev) => (prev + 1) % Math.max(1, filteredFlashcards.length));
-  };
-
-  const handleAddCustomFlashcard = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCardFront.trim() || !newCardBack.trim() || isGuestPreview) return;
-
-    const newItem: FlashcardItem = {
-      id: `fc-custom-${Date.now()}`,
-      subjectId: newCardSubject,
-      chapterName: newCardChapter.trim() || 'Personal Revision',
-      front: newCardFront.trim(),
-      back: newCardBack.trim(),
-      hint: newCardHint.trim() || undefined,
-      isCustom: true,
-    };
-
-    onUpdateProfile({
-      ...profile,
-      customFlashcards: [newItem, ...(profile.customFlashcards || [])],
-    });
-    setNewCardChapter('');
-    setNewCardFront('');
-    setNewCardBack('');
-    setNewCardHint('');
-    setShowAddCard(false);
-    setFcIndex(0);
-  };
-
-  const handleDeleteCustomCard = (cardId: string) => {
-    if (isGuestPreview) return;
-    onUpdateProfile({
-      ...profile,
-      customFlashcards: (profile.customFlashcards || []).filter((c) => c.id !== cardId),
-    });
-    setFcIndex(0);
-    setIsFlipped(false);
-  };
-
   const recentAttempts = profile.quizHistory || [];
   const averageAccuracy = useMemo(() => {
     if (recentAttempts.length === 0) return 0;
@@ -589,10 +443,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             </p>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)] [text-wrap:balance]">
-                Board Practice, Quizzes &amp; 80-Mark Mocks
+                Board Practice &amp; Quizzes
               </h1>
               <InfoTooltip
-                text="Master chapter-locked MCQs, DIGRAJ SINGH RAJPUT test series, Assertion-Reason, Case-Studies, Subjective 2/3/5-mark answers, and full 3-hour mocks."
+                text="Master chapter-locked MCQs, DIGRAJ SINGH RAJPUT SST test series, Assertion-Reason, Case-Studies, and Subjective 2/3/5-mark answers."
                 label="Board practice details"
               />
             </div>
@@ -608,19 +462,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             tabs={[
               { id: 'mcq', label: '10-MCQ & DIGRAJ Test', icon: CheckSquare },
               { id: 'competency', label: 'Competency & Subjective', icon: FileText },
-              { id: 'mock', label: '80-Mark Mock Paper', icon: Clock },
-              {
-                id: 'tracker',
-                label: 'Score Tracker (/80)',
-                icon: Target,
-                badge: (profile.mockPaperAttempts || []).length,
-              },
-              {
-                id: 'flashcards',
-                label: 'Flashcards',
-                icon: Layers,
-                badge: allFlashcards.length,
-              },
             ]}
           />
         </div>
@@ -1042,10 +883,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('flashcards')}
+                    onClick={() => setActiveTab('competency')}
                     className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] font-bold text-xs cursor-pointer"
                   >
-                    Practice Offline Flashcards Instead
+                    Practice Competency Studio Instead
                   </button>
                 </div>
               </div>
@@ -1412,312 +1253,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           profile={profile}
           isGuestPreview={isGuestPreview}
           onUpdateProfile={onUpdateProfile}
-          onOpenMistakeTracker={() => setActiveTab('tracker')}
         />
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 3: FULL 3-HOUR 80-MARK CBSE MOCK PAPER SIMULATOR                   */}
-      {/* ===================================================================== */}
-      {activeTab === 'mock' && (
-        <MockPaperSimulator
-          profile={profile}
-          isGuestPreview={isGuestPreview}
-          onUpdateProfile={onUpdateProfile}
-          onOpenScoreTracker={() => setActiveTab('tracker')}
-        />
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 4: AUTOMATIC MISTAKE NOTEBOOK & SAMPLE PAPER /80 TRACKER          */}
-      {/* ===================================================================== */}
-      {activeTab === 'tracker' && (
-        <MistakeAndScoreTracker
-          profile={profile}
-          isGuestPreview={isGuestPreview}
-          onUpdateProfile={onUpdateProfile}
-          onNavigateToChapter={onNavigateToChapter}
-          onLaunchMockPaper={() => setActiveTab('mock')}
-        />
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 5: SMART FLASHCARDS & FORMULA RECALL DECK                         */}
-      {/* ===================================================================== */}
-      {activeTab === 'flashcards' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Controls & Custom Card Creator */}
-          <div className="lg:col-span-4 space-y-4">
-            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-[var(--text-primary)]">
-                  Deck Filters
-                </h2>
-                <span className="text-xs font-mono tabular-nums font-bold text-emerald-400">
-                  {masteredCount}/{allFlashcards.length} Mastered
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Subject
-                  </label>
-                  <select
-                    value={fcSubjectFilter}
-                    onChange={(e) => {
-                      setFcSubjectFilter(e.target.value);
-                      setFcIndex(0);
-                      setIsFlipped(false);
-                      setShowHint(false);
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)]"
-                  >
-                    <option value="all">All Class 10 Subjects</option>
-                    {enrolledSubjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
-                    Revision Queue
-                  </label>
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
-                    {(
-                      [
-                        ['all', 'All'],
-                        ['due', 'Due'],
-                        ['mastered', 'Mastered'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => {
-                          setFcQueueFilter(key);
-                          setFcIndex(0);
-                          setIsFlipped(false);
-                        }}
-                        className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                          fcQueueFilter === key
-                            ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] font-bold'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {!isGuestPreview && (
-                <button
-                  type="button"
-                  onClick={() => setShowAddCard((p) => !p)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-cyan-400 text-xs font-bold text-[var(--text-primary)] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 text-cyan-400 shrink-0" />
-                  <span>{showAddCard ? 'Close Card Form' : 'Create Custom Flashcard'}</span>
-                </button>
-              )}
-
-              {showAddCard && (
-                <form
-                  onSubmit={handleAddCustomFlashcard}
-                  className="space-y-2.5 pt-3 border-t border-[var(--border-color)]/60"
-                >
-                  <select
-                    value={newCardSubject}
-                    onChange={(e) => setNewCardSubject(e.target.value)}
-                    className="w-full min-w-0 max-w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/60 text-xs font-semibold text-[var(--text-primary)]"
-                  >
-                    {enrolledSubjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={newCardChapter}
-                    onChange={(e) => setNewCardChapter(e.target.value)}
-                    placeholder="Chapter / Topic name"
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
-                  />
-                  <textarea
-                    value={newCardFront}
-                    onChange={(e) => setNewCardFront(e.target.value)}
-                    placeholder="Question, formula prompt, or historical date..."
-                    rows={2}
-                    required
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
-                  />
-                  <textarea
-                    value={newCardBack}
-                    onChange={(e) => setNewCardBack(e.target.value)}
-                    placeholder="Complete answer / equation..."
-                    rows={3}
-                    required
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
-                  />
-                  <input
-                    type="text"
-                    value={newCardHint}
-                    onChange={(e) => setNewCardHint(e.target.value)}
-                    placeholder="Optional memory cue"
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 border border-cyan-300/70 text-slate-950 font-black text-xs cursor-pointer"
-                  >
-                    Save Flashcard
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-
-          {/* Interactive Flashcard Stage */}
-          <div className="lg:col-span-8 min-w-0">
-            {!activeFlashcard ? (
-              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 sm:p-8 text-center space-y-3">
-                <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-                <h3 className="text-lg font-extrabold text-[var(--text-primary)]">
-                  No Flashcards in This Filter Queue
-                </h3>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  Switch back to All Cards or pick another Class 10 subject to keep drilling.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFcSubjectFilter('all');
-                    setFcQueueFilter('all');
-                  }}
-                  className="px-4 py-2 rounded-xl bg-cyan-500 border border-blue-500/70 text-slate-950 font-black text-xs cursor-pointer"
-                >
-                  Show All Flashcards
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-7 shadow-sm space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-color)]/60">
-                  <div className="text-xs font-semibold text-[var(--text-secondary)] min-w-0">
-                    Card {safeFcIdx + 1} of {filteredFlashcards.length} ·{' '}
-                    {CLASS_10_SUBJECTS.find((s) => s.id === activeFlashcard.subjectId)?.name ||
-                      activeFlashcard.subjectId}{' '}
-                    · {activeFlashcard.chapterName}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-xs font-bold ${
-                        activeFcProgress?.status === 'mastered'
-                          ? 'text-emerald-400'
-                          : activeFcProgress?.status === 'review'
-                          ? 'text-amber-400'
-                          : 'text-cyan-400'
-                      }`}
-                    >
-                      {activeFcProgress?.status === 'mastered'
-                        ? '● Mastered'
-                        : activeFcProgress?.status === 'review'
-                        ? '▲ Review Due'
-                        : 'New Card'}
-                    </span>
-                    {activeFlashcard.isCustom && !isGuestPreview && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCustomCard(activeFlashcard.id)}
-                        title="Delete custom card"
-                        className="p-1.5 rounded-lg border border-rose-500/75 text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Flip Surface */}
-                <button
-                  type="button"
-                  onClick={() => setIsFlipped((prev) => !prev)}
-                  className="w-full min-h-[220px] rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/60 p-5 sm:p-8 flex flex-col items-center justify-center text-center transition-all cursor-pointer"
-                >
-                  <span className="text-xs font-bold text-cyan-400 mb-3">
-                    {isFlipped ? 'Answer & Key Concept (Tap to flip back)' : 'Recall Prompt (Tap card to reveal answer)'}
-                  </span>
-                  <p className="text-base sm:text-xl font-bold text-[var(--text-primary)] whitespace-pre-line leading-relaxed max-w-2xl break-words">
-                    {isFlipped ? activeFlashcard.back : activeFlashcard.front}
-                  </p>
-                  {!isFlipped && activeFlashcard.hint && showHint && (
-                    <p className="mt-4 text-xs text-amber-300 font-semibold">
-                      Hint: {activeFlashcard.hint}
-                    </p>
-                  )}
-                </button>
-
-                {/* Controls */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFcIndex((p) =>
-                          (p - 1 + filteredFlashcards.length) % filteredFlashcards.length
-                        );
-                        setIsFlipped(false);
-                        setShowHint(false);
-                      }}
-                      className="px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-                    >
-                      Previous
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsFlipped((p) => !p)}
-                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-cyan-400 text-xs font-bold text-cyan-400 inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5 shrink-0" />
-                      <span>{isFlipped ? 'Show Prompt' : 'Reveal Answer'}</span>
-                    </button>
-                    {!isFlipped && activeFlashcard.hint && (
-                      <button
-                        type="button"
-                        onClick={() => setShowHint((p) => !p)}
-                        className="px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-amber-500/70 text-xs font-bold text-amber-300 cursor-pointer"
-                      >
-                        {showHint ? 'Hide Hint' : 'Hint'}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleGradeFlashcard(activeFlashcard.id, 'review')}
-                      className="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/70 text-amber-300 font-black text-xs cursor-pointer whitespace-normal text-center"
-                    >
-                      Review Again (1d)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGradeFlashcard(activeFlashcard.id, 'mastered')}
-                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 border border-emerald-300/70 text-slate-950 font-black text-xs cursor-pointer whitespace-normal text-center"
-                    >
-                      Mastered (+7d)
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
       )}
     </div>
   );

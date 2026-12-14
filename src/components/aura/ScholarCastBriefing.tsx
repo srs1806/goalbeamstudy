@@ -66,7 +66,6 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [currentTurnIndex, setCurrentTurnIndex] = useState<number>(0);
   const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
-  const [flippedCardIndex, setFlippedCardIndex] = useState<number | null>(null);
   const [copiedStatus, setCopiedStatus] = useState<string | null>(null);
 
   const synthRef = useRef<SpeechSynthesis | null>(null);
@@ -139,7 +138,7 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
         },
         {
           speaker: 'Diya',
-          text: `Review the flashcards and 5-mark evaluation breakdown below right after listening!`,
+          text: `Review the key definitions and 5-mark evaluation breakdown below right after listening!`,
           slideIndex: 2,
         },
       ],
@@ -471,31 +470,21 @@ export const ScholarCastBriefing: React.FC<{ initialTopic?: string }> = ({ initi
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
           <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2.5">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-black uppercase tracking-wider">Revision Flashcards</h4>
-              <span className="text-[11px] font-mono text-indigo-400 font-bold">Tap to flip</span>
+              <h4 className="text-xs font-black uppercase tracking-wider">Key Definitions &amp; Recall Notes</h4>
+              <span className="text-[11px] font-mono text-indigo-400 font-bold">NCERT Summary</span>
             </div>
             <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-              {studioPackage.flashcards.map((fc, idx) => {
-                const isFlipped = flippedCardIndex === idx;
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => setFlippedCardIndex(isFlipped ? null : idx)}
-                    className={`p-3 rounded-xl border text-xs cursor-pointer ${
-                      isFlipped
-                        ? 'bg-emerald-500/15 border-emerald-400 text-emerald-200'
-                        : 'bg-[var(--bg-card)] border-[var(--border-color)] hover:border-indigo-400'
-                    }`}
-                  >
-                    <div className="font-bold">{fc.front}</div>
-                    {isFlipped && (
-                      <div className="mt-2 pt-2 border-t border-emerald-500/30 text-emerald-300">
-                        {fc.back}
-                      </div>
-                    )}
+              {(studioPackage.flashcards || []).map((fc, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs space-y-1.5"
+                >
+                  <div className="font-bold text-[var(--text-primary)]">{fc.front}</div>
+                  <div className="pt-1.5 border-t border-[var(--border-color)]/60 text-emerald-300">
+                    {fc.back}
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
 
