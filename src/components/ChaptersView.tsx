@@ -5,8 +5,12 @@ import {
   computeZoneSummary,
   getChapterPriorityZone,
   PRIORITY_ZONE_META,
-  PRIORITY_ZONE_PDF_URL,
 } from '../data/priorityZones';
+import {
+  buildPriorityZoneBlueprintDocument,
+  InAppReaderDocument,
+} from '../data/inAppResourceReader';
+import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { getProfileStages } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import confetti from 'canvas-confetti';
@@ -37,7 +41,6 @@ import {
 import { ResourceCategory } from '../data/resourcesData';
 import { InfoTooltip } from './InfoTooltip';
 import { AutoGrowPromptInput } from './ui/ResponsiveTextControls';
-import { SubTabs } from './ui/SubTabs';
 
 interface ChaptersViewProps {
   profile: Profile;
@@ -346,10 +349,10 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
     onCompleteProfile?.();
   };
 
-  const [activeSubTab, setActiveSubTab] = useState<'tracker' | 'zones'>('tracker');
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'completed' | 'highYield'>('all');
-  const [zoneFilter, setZoneFilter] = useState<'all' | PriorityZone>('all');
+  const [unifiedFilter, setUnifiedFilter] = useState<
+    'all' | 'pending' | 'completed' | 'highYield' | 'zone:red' | 'zone:yellow' | 'zone:green'
+  >('all');
   const [expandedChapterId, setExpandedChapterId] = useState<string | null>(null);
 
   // Mobile icon-triggered panels (revealed only on user tap)
@@ -377,10 +380,10 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!zoneSummary.hasEnrolledZoneSubjects && zoneFilter !== 'all') {
-      setZoneFilter('all');
+    if (!zoneSummary.hasEnrolledZoneSubjects && unifiedFilter.startsWith('zone:')) {
+      setUnifiedFilter('all');
     }
-  }, [zoneSummary.hasEnrolledZoneSubjects, zoneFilter]);
+  }, [zoneSummary.hasEnrolledZoneSubjects, unifiedFilter]);
 
   useEffect(() => {
     if (mobileSearchOpen) {
@@ -392,7 +395,6 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   // Auto-scroll and expand targeted chapter on app-native redirect
   useEffect(() => {
     if (!targetChapterFocus?.chapterId) return;
-    setActiveSubTab('tracker');
     setExpandedChapterId(`${targetChapterFocus.subjectId}:${targetChapterFocus.chapterId}`);
     const timer = setTimeout(() => {
       const el = document.getElementById(`chapter-card-${targetChapterFocus.chapterId}`);
@@ -469,6 +471,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
   const [quietToast, setQuietToast] = useState<string | null>(null);
+  const [zoneBlueprintDoc, setZoneBlueprintDoc] = useState<InAppReaderDocument | null>(null);
 
   useEffect(() => {
     if (!quietToast) return;
@@ -549,21 +552,12 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   };
 
   const hasActiveSearch = searchQuery.trim() !== '';
-  const hasActiveFilter =
-    filterMode !== 'all' || zoneFilter !== 'all' || activeSubTab === 'zones';
+  const hasActiveFilter = unifiedFilter !== 'all';
 
   const clearAllFilters = () => {
     setSearchQuery('');
-    setFilterMode('all');
-    setZoneFilter('all');
+    setUnifiedFilter('all');
   };
-
-  const filterOptions: { id: 'all' | 'pending' | 'completed' | 'highYield'; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'pending', label: 'Pending' },
-    { id: 'completed', label: 'Completed' },
-    { id: 'highYield', label: 'High-Yield' },
-  ];
 
   let renderedAnyChapter = false;
 
@@ -607,6 +601,32 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
             }}
             variant="mobile"
           />
+
+          {isGuestLocked ? (
+            <button
+              type="button"
+              onClick={triggerCompleteProfile}
+              title="Unlock Fast Catch-Up"
+              className="h-11 px-2.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/70 hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <span>Catch-Up</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSearchOpen(false);
+                setMobileFilterOpen(false);
+                setIsBatchModalOpen(true);
+              }}
+              title="Fast Catch-Up: Batch complete stages"
+              className="h-11 px-2.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/70 hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Zap className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <span>Fast Catch-Up</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -664,10 +684,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                 ref={mobileSearchInputRef}
                 type="text"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (activeSubTab !== 'tracker') setActiveSubTab('tracker');
-                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search chapter name or number..."
                 className="w-full h-11 pl-10 pr-10 rounded-xl bg-[var(--bg-elevated)] border border-[var(--accent-primary)]/55 text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
               />
@@ -685,87 +702,57 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
           </div>
         )}
 
-        {/* MOBILE EXPANDABLE FILTER & ZONES TRAY */}
+        {/* MOBILE EXPANDABLE UNIFIED FILTER DRAWER */}
         {mobileFilterOpen && (
-          <div className="lg:hidden pt-2 border-t border-[var(--border-color)] space-y-2.5 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between gap-2">
-              <SubTabs
-                ariaLabel="Chapters sub-views"
-                activeTab={activeSubTab}
-                onChange={(tab) => {
-                  setActiveSubTab(tab);
-                  if (tab === 'zones') setMobileFilterOpen(false);
-                }}
-                className="flex-1"
-                tabs={[
-                  { id: 'tracker', label: 'Tracker', icon: BookOpen },
-                  {
-                    id: 'zones',
-                    label: 'Zones & Catch-Up',
-                    icon: Zap,
-                    badge: zoneSummary.hasEnrolledZoneSubjects ? zoneSummary.totalMappedChapters : undefined,
-                  },
-                ]}
-              />
+          <div className="lg:hidden pt-2 border-t border-[var(--border-color)] space-y-2 animate-in fade-in duration-150">
+            <div className="relative">
+              <select
+                aria-label="Filter chapters and priority zones"
+                value={unifiedFilter}
+                onChange={(e) => setUnifiedFilter(e.target.value as typeof unifiedFilter)}
+                className="w-full appearance-none h-10 pl-3 pr-9 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 focus:border-[var(--accent-primary)] text-xs font-bold text-[var(--text-primary)] cursor-pointer outline-none"
+              >
+                <option value="all">Filter: All Chapters</option>
+                <optgroup label="By Completion Status">
+                  <option value="pending">Pending Chapters</option>
+                  <option value="completed">Completed Chapters</option>
+                  <option value="highYield">High-Yield Chapters</option>
+                </optgroup>
+                {zoneSummary.hasEnrolledZoneSubjects && (
+                  <optgroup label="By 90-Day Priority Zone">
+                    {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
+                      const meta = PRIORITY_ZONE_META[zKey];
+                      const bucket = zoneSummary.buckets[zKey];
+                      if (bucket.totalChapters === 0) return null;
+                      return (
+                        <option key={zKey} value={`zone:${zKey}`}>
+                          {meta.emoji} {meta.shortLabel} Zone ({bucket.completedChapters}/{bucket.totalChapters} · {bucket.percentComplete}%)
+                        </option>
+                      );
+                    })}
+                  </optgroup>
+                )}
+              </select>
+              <ChevronDown className="w-4 h-4 text-[var(--text-muted)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
             </div>
 
-            {activeSubTab === 'tracker' && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {filterOptions.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setFilterMode(f.id)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border whitespace-nowrap ${
-                      filterMode === f.id
-                        ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)] font-bold'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-color)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-                {zoneFilter !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setZoneFilter('all')}
-                    className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] border border-rose-500/75 text-rose-400 cursor-pointer whitespace-nowrap"
-                  >
-                    {PRIORITY_ZONE_META[zoneFilter].shortLabel} ✕
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              {isGuestLocked ? (
+            <div className="flex items-center justify-between gap-2">
+              {zoneSummary.hasEnrolledZoneSubjects && (
                 <button
                   type="button"
-                  onClick={triggerCompleteProfile}
-                  className="min-h-[40px] flex-1 px-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/70 hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  onClick={() => setZoneBlueprintDoc(buildPriorityZoneBlueprintDocument())}
+                  className="min-h-[38px] flex-1 px-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 text-[var(--accent-primary)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>Fast Catch-Up</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileFilterOpen(false);
-                    setIsBatchModalOpen(true);
-                  }}
-                  className="min-h-[40px] flex-1 px-3 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-blue-500/70 text-[var(--text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Zap className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>Fast Catch-Up</span>
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>Zone Guide</span>
                 </button>
               )}
 
-              {(hasActiveSearch || filterMode !== 'all' || zoneFilter !== 'all') && (
+              {(hasActiveSearch || unifiedFilter !== 'all') && (
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="min-h-[40px] px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
                 >
                   Reset
                 </button>
@@ -774,9 +761,9 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
           </div>
         )}
 
-        {/* DESKTOP HEADER (>= lg): Full inline control toolbar */}
-        <div className="hidden lg:block space-y-3">
-          <div className="flex items-center justify-between gap-3">
+        {/* DESKTOP HEADER (>= lg): Full inline unified toolbar */}
+        <div className="hidden lg:block space-y-2.5">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
@@ -786,7 +773,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   Chapters &amp; Stage Mastery
                 </h1>
                 <InfoTooltip
-                  text="Tap any stage to cycle: Start → Doing (amber) → Done (green ✓). Completing all stages unlocks chapter mastery."
+                  text="Tap any stage to cycle: Start → Doing (amber) → Done (green ✓). Use the unified filter for status & 90-day priority zones."
                   label="Stage mastery guide"
                 />
               </div>
@@ -824,183 +811,67 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
               )}
             </div>
 
-            {activeSubTab === 'tracker' && (
-              <div className="relative w-72 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              {/* Single Unified Filter Dropdown (Status + 90-Day Priority Zones) */}
+              <div className="relative min-w-[215px]">
+                <select
+                  aria-label="Filter chapters and priority zones"
+                  value={unifiedFilter}
+                  onChange={(e) => setUnifiedFilter(e.target.value as typeof unifiedFilter)}
+                  className="w-full appearance-none h-9 pl-3 pr-8 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-[var(--accent-primary)] focus:border-[var(--accent-primary)] text-xs font-bold text-[var(--text-primary)] cursor-pointer outline-none"
+                >
+                  <option value="all">Filter: All Chapters</option>
+                  <optgroup label="By Completion Status">
+                    <option value="pending">Pending Chapters</option>
+                    <option value="completed">Completed Chapters</option>
+                    <option value="highYield">High-Yield Chapters</option>
+                  </optgroup>
+                  {zoneSummary.hasEnrolledZoneSubjects && (
+                    <optgroup label="By 90-Day Priority Zone">
+                      {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
+                        const meta = PRIORITY_ZONE_META[zKey];
+                        const bucket = zoneSummary.buckets[zKey];
+                        if (bucket.totalChapters === 0) return null;
+                        return (
+                          <option key={zKey} value={`zone:${zKey}`}>
+                            {meta.emoji} {meta.shortLabel} Zone ({bucket.completedChapters}/{bucket.totalChapters} · {bucket.percentComplete}%)
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+
+              {zoneSummary.hasEnrolledZoneSubjects && (
+                <button
+                  type="button"
+                  onClick={() => setZoneBlueprintDoc(buildPriorityZoneBlueprintDocument())}
+                  className="h-9 px-2.5 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-[var(--accent-primary)] text-[var(--accent-primary)] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+                  title="Read Red/Yellow/Green 90-Day Priority Zone Blueprint"
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>Zone Guide</span>
+                </button>
+              )}
+
+              <div className="relative w-60 shrink-0">
                 <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-2.5 pointer-events-none" />
                 <AutoGrowPromptInput
                   value={searchQuery}
                   onValueChange={setSearchQuery}
-                  placeholder="Search chapter name or number..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
+                  placeholder="Search chapter..."
+                  className="w-full h-9 pl-9 pr-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
                 />
               </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--border-color)]">
-            <SubTabs
-              ariaLabel="Chapters sub-views"
-              activeTab={activeSubTab}
-              onChange={setActiveSubTab}
-              tabs={[
-                { id: 'tracker', label: 'Chapter Tracker', icon: BookOpen },
-                {
-                  id: 'zones',
-                  label: '90-Day Zones & Catch-Up',
-                  icon: Zap,
-                  badge: zoneSummary.hasEnrolledZoneSubjects ? zoneSummary.totalMappedChapters : undefined,
-                },
-              ]}
-            />
-
-            {activeSubTab === 'tracker' && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {filterOptions.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setFilterMode(f.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border whitespace-nowrap ${
-                      filterMode === f.id
-                        ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)] font-bold'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/50 hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-                {zoneFilter !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setZoneFilter('all')}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--bg-elevated)] border border-rose-500/75 text-rose-400 cursor-pointer whitespace-nowrap"
-                    title="Clear active 90-day zone filter"
-                  >
-                    Zone: {PRIORITY_ZONE_META[zoneFilter].shortLabel} ✕
-                  </button>
-                )}
-              </div>
-            )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* SUB-TAB 2: 90-Day Priority Zones & Batch Catch-Up */}
-      {activeSubTab === 'zones' && (
-        <div className="space-y-4 animate-in fade-in">
-          <div className="flex lg:hidden">
-            <button
-              type="button"
-              onClick={() => setActiveSubTab('tracker')}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>Back to Chapter Tracker</span>
-            </button>
-          </div>
-          <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
-                  Fast Stage Catch-Up Wizard
-                </h2>
-              </div>
-              <InfoTooltip
-                text="Mark completed NCERT, notes, or PYQ stages across multiple chapters in seconds."
-                label="Fast catch-up info"
-              />
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Already completed earlier chapters offline? Batch-update any study stage across enrolled subjects in one step.
-            </p>
-            {isGuestLocked ? (
-              <button
-                type="button"
-                onClick={triggerCompleteProfile}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/70 hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Unlock Fast Catch-Up</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsBatchModalOpen(true)}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--accent-primary)] border border-blue-400/75 hover:opacity-90 text-[var(--text-inverse)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Open Fast Catch-Up</span>
-              </button>
-            )}
-          </div>
-
-          {zoneSummary.hasEnrolledZoneSubjects && (
-            <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
-                    90-Day Red / Yellow / Green Priority Zones
-                  </h2>
-                  <InfoTooltip
-                    text="Chapters grouped by CBSE board weightage and difficulty across Science, Maths & SST."
-                    label="Priority zone info"
-                  />
-                </div>
-                <a
-                  href={PRIORITY_ZONE_PDF_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--accent-primary)] inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <span>Zone Chart PDF</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
-                  const meta = PRIORITY_ZONE_META[zKey];
-                  const bucket = zoneSummary.buckets[zKey];
-                  if (bucket.totalChapters === 0) return null;
-                  return (
-                    <div
-                      key={zKey}
-                      className={`rounded-xl p-4 border space-y-3 ${meta.cardSurfaceClass}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`text-xs font-bold ${meta.accentTextClass}`}>
-                          {meta.emoji} {meta.label}
-                        </span>
-                        <span className="text-xs font-mono tabular-nums font-bold text-[var(--text-primary)]">
-                          {bucket.completedChapters}/{bucket.totalChapters} ({bucket.percentComplete}%)
-                        </span>
-                      </div>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {meta.weightageLabel} — {meta.actionHint}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setZoneFilter(zKey);
-                          setActiveSubTab('tracker');
-                        }}
-                        className="w-full min-h-[42px] py-2 px-3 rounded-lg bg-[var(--bg-card)] border border-blue-500/60 hover:border-[var(--accent-primary)] text-xs font-bold text-[var(--text-primary)] cursor-pointer transition-colors"
-                      >
-                        Filter {meta.label} Chapters
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* SUB-TAB 1: Chapters Listing */}
-      {activeSubTab === 'tracker' && (
-        <div className="space-y-4 pb-2">
+      {/* Unified Chapters Listing */}
+      <div className="space-y-4 pb-2">
           {visibleSubjects.map((subject) => {
             const allowedIds = profile.examSyllabus[subject.id] || [];
             const subProg = profile.progress[subject.id] || {};
@@ -1051,11 +922,11 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   ).length;
                   const isCompleted = doneCount === activeStages.length;
 
-                  if (filterMode === 'completed' && !isCompleted) return false;
-                  if (filterMode === 'pending' && isCompleted) return false;
-                  if (filterMode === 'highYield' && !ch.highYield) return false;
+                  if (unifiedFilter === 'completed' && !isCompleted) return false;
+                  if (unifiedFilter === 'pending' && isCompleted) return false;
+                  if (unifiedFilter === 'highYield' && !ch.highYield) return false;
                   const chZone = ch.priorityZone || getChapterPriorityZone(ch.id);
-                  if (zoneFilter !== 'all' && chZone !== zoneFilter) return false;
+                  if (unifiedFilter.startsWith('zone:') && chZone !== unifiedFilter.slice(5)) return false;
 
                   return true;
                 });
@@ -1466,7 +1337,6 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
             </div>
           )}
         </div>
-      )}
 
       {/* Fast Catch-Up Multi-Chapter Batch Wizard Modal */}
       {isBatchModalOpen && (
@@ -1481,6 +1351,11 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
           onApplyBatch={handleBatchComplete}
         />
       )}
+
+      <InAppDocumentReaderModal
+        document={zoneBlueprintDoc}
+        onClose={() => setZoneBlueprintDoc(null)}
+      />
     </div>
   );
 };

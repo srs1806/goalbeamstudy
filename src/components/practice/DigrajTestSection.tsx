@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { MistakeEntry, Profile } from '../../types/tracker';
 import {
   buildDigrajTestSet,
@@ -12,8 +12,6 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
-  Clock,
-  ExternalLink,
   Loader2,
   PlayCircle,
   RotateCcw,
@@ -40,22 +38,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [loadingLive, setLoadingLive] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(600);
   const [startedAt, setStartedAt] = useState(0);
-
-  useEffect(() => {
-    if (questions.length === 0 || isSubmitted) return;
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [questions.length, isSubmitted]);
-
-  useEffect(() => {
-    if (questions.length > 0 && !isSubmitted && secondsLeft === 0) {
-      handleSubmitTest();
-    }
-  }, [secondsLeft, questions.length, isSubmitted]);
 
   const startCuratedDsrTest = (streamToRun: DigrajSstStream) => {
     const seed = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -66,9 +49,8 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
     setCurrentIdx(0);
     setIsSubmitted(false);
     setStatusNote(
-      'Instant offline-ready Class 10 SST test modeled on Digraj Singh Rajput (digrajsinghrajput.com/test-series).'
+      'In-app untimed Class 10 SST test modeled on Digraj Singh Rajput SST curriculum.'
     );
-    setSecondsLeft(set.length * 60);
     setStartedAt(Date.now());
   };
 
@@ -93,7 +75,9 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
     if (score >= Math.ceil(questions.length * 0.7)) {
       try {
         confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
-      } catch {}
+      } catch {
+        // ignore
+      }
     }
 
     if (!isGuestPreview) {
@@ -150,23 +134,20 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
     (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
     0
   );
-  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-  const secs = String(secondsLeft % 60).padStart(2, '0');
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Left Config & Official Digraj Test Series Links */}
       <div className="lg:col-span-4 space-y-4">
         <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-5 shadow-sm space-y-4">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[var(--text-secondary)]">
-              Class 10 SST · digrajsinghrajput.com
+              Class 10 SST · Built-In Bank
             </p>
             <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
               DIGRAJ SINGH RAJPUT test
             </h2>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Practice chapter-wise and full-book Social Science board MCQs modeled on Digraj Sir’s test series. Weak topics surface automatically inside Insights.
+              Practice chapter-wise and full-book Social Science board questions untimed inside Goalbeam. Weak topics surface automatically inside Insights.
             </p>
           </div>
 
@@ -208,7 +189,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
               className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 border border-blue-500/70 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-normal text-center max-w-full"
             >
               <PlayCircle className="w-4 h-4 shrink-0" />
-              <span>Start Instant DSR SST Test</span>
+              <span>Start DSR SST Test</span>
             </button>
 
             <button
@@ -222,37 +203,13 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
               ) : (
                 <Sparkles className="w-4 h-4 shrink-0 text-cyan-400" />
               )}
-              <span>Generate Fresh Online SST Set</span>
+              <span>Generate Fresh SST Set</span>
             </button>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-color)] space-y-2 text-xs">
-            <div className="font-bold text-[var(--text-primary)]">
-              DIGRAJ SINGH RAJPUT RESOURCE Portal
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <a
-                href="https://digrajsinghrajput.com/test-series"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/50 text-cyan-400 font-semibold"
-              >
-                <span>Open MCQs With DSR (Official Site)</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              </a>
-              <a
-                href="https://digrajsinghrajput.com/study-materials"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-primary)] font-semibold"
-              >
-                <span className="flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>DSR Study Materials &amp; Notes</span>
-                </span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              </a>
-            </div>
+          <div className="pt-3 border-t border-[var(--border-color)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>100% Built-In Class 10 SST Test Series</span>
           </div>
         </div>
       </div>
@@ -265,9 +222,6 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
             <h3 className="text-base font-extrabold text-[var(--text-primary)]">
               Preparing DIGRAJ SINGH RAJPUT test Set...
             </h3>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Fetching Class 10 NCERT SST board questions with step-by-step explanations.
-            </p>
           </div>
         ) : questions.length === 0 ? (
           <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-8 text-center space-y-4">
@@ -279,7 +233,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
                 DIGRAJ SINGH RAJPUT test — Ready
               </h3>
               <p className="text-sm text-[var(--text-secondary)]">
-                Pick History, Geography, Political Science, Economics, or All 4 Books on the left and launch an interactive timed Class 10 SST board MCQ test.
+                Pick History, Geography, Political Science, Economics, or All 4 Books on the left and start an untimed Class 10 SST practice session.
               </p>
             </div>
             <button
@@ -287,7 +241,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
               onClick={() => startCuratedDsrTest(selectedStream)}
               className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
             >
-              Launch Instant DSR SST Test
+              Launch DSR SST Test
             </button>
           </div>
         ) : !isSubmitted && activeQ ? (
@@ -306,10 +260,6 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
                 <div className="text-sm font-black font-mono tabular-nums text-[var(--text-primary)] mt-0.5">
                   Question {currentIdx + 1} of {questions.length}
                 </div>
-              </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] font-mono tabular-nums text-xs font-black text-cyan-400">
-                <Clock className="w-3.5 h-3.5 shrink-0" />
-                <span>{mins}:{secs}</span>
               </div>
             </div>
 

@@ -21,9 +21,7 @@ let practicePromise: Promise<typeof import('../components/PracticeView')> | null
 let plannerPromise: Promise<typeof import('../components/PlannerView')> | null = null;
 let insightsPromise: Promise<typeof import('../components/InsightsView')> | null = null;
 let resourcesPromise: Promise<typeof import('../components/ResourcesView')> | null = null;
-let focusPromise: Promise<typeof import('../components/FocusTimerView')> | null = null;
 let settingsPromise: Promise<typeof import('../components/SettingsView')> | null = null;
-let auraAIPromise: Promise<typeof import('../components/AuraAIStudio')> | null = null;
 
 export const loadOnboarding = () =>
   onboardingPromise ??
@@ -61,22 +59,10 @@ export const loadResourcesView = () =>
     resourcesPromise = p;
   });
 
-export const loadFocusTimerView = () =>
-  focusPromise ??
-  loadWithRetry(() => import('../components/FocusTimerView'), (p) => {
-    focusPromise = p;
-  });
-
 export const loadSettingsView = () =>
   settingsPromise ??
   loadWithRetry(() => import('../components/SettingsView'), (p) => {
     settingsPromise = p;
-  });
-
-export const loadAuraAIStudio = () =>
-  auraAIPromise ??
-  loadWithRetry(() => import('../components/AuraAIStudio'), (p) => {
-    auraAIPromise = p;
   });
 
 export function preloadScreenChunk(screen: ActiveScreen): Promise<unknown> {
@@ -93,12 +79,8 @@ export function preloadScreenChunk(screen: ActiveScreen): Promise<unknown> {
       return loadInsightsView().catch(() => {});
     case 'resources':
       return loadResourcesView().catch(() => {});
-    case 'focus':
-      return loadFocusTimerView().catch(() => {});
     case 'settings':
       return loadSettingsView().catch(() => {});
-    case 'aura-ai':
-      return loadAuraAIStudio().catch(() => {});
     case 'dashboard':
     default:
       return Promise.resolve();

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "GOALBEAM — Class 10 Study App",
   "short_name": "Goalbeam",
-  "description": "Installable offline CBSE Class 10 course & board syllabus app with chapter checklists, NCERT/PYQ Vault, Pomodoro Focus Garden, and AI Study Studio.",
+  "description": "Goalbeam: Free CBSE Class 10 course & syllabus tracker, in-app NCERT notes, PYQs, sample papers, interactive SST map atlas & Digraj Sir SST tests. Instant access — no signup wall.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -45,13 +45,13 @@
       "icons": [{ "src": "./favicon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "3D Focus Garden",
-      "short_name": "Focus",
-      "url": "./focus-garden",
+      "name": "Digraj SST Tests",
+      "short_name": "SST Test",
+      "url": "./practice",
       "icons": [{ "src": "./favicon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "CBSE & NCERT Vault",
+      "name": "In-App Resources & Maps",
       "short_name": "Resources",
       "url": "./resources",
       "icons": [{ "src": "./favicon-192x192.png", "sizes": "192x192", "type": "image/png" }]

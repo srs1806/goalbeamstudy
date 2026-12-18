@@ -359,7 +359,7 @@ I am programmed exclusively to assist with school curriculum, study subjects, an
 • 📚 **Social Science & Languages**: Timelines, maps, grammar rules & analytical answers
 • 🎨 **Educational Diagrams**: Scientific schematics, circuit diagrams, organ structures
 • 🎬 **Study Videos & Animations**: Conceptual visualizations and step-by-step breakdowns
-• 📅 **Board Exam Strategies**: High-yield 5-mark answer keys & revision timetables
+• 📅 **Board Exam Strategies**: High-yield 5-mark answer keys & revision checklists
 
 *Please ask a question related to your Class 10 studies or educational preparation!*`;
 
@@ -1221,10 +1221,10 @@ app.post('/api/search-education-catalog', async (req: Request, res: Response) =>
   const { type = 'subjects', query = '', language = 'en' } = req.body || {};
   const board = 'CBSE';
   const promptMap: Record<string, string> = {
-    subjects: `Search Google for the complete official CBSE Class 10 examination subjects list including Language Group-L (Hindi, English, Urdu, Regional & Foreign languages), Compulsory Main Subjects (Mathematics Standard/Basic, Science, Social Science), Academic Electives (Computer Applications, Home Science, Painting, Carnatic/Hindustani Music, NCC, Elements of Business, Elements of Book Keeping), and Skill Subjects (Codes 401-422). Focus on query: "${query || 'All CBSE Class 10 subjects & official syllabus PDFs'}". Return exact official subject codes and direct syllabus PDF links from cbseacademic.nic.in.`,
-    boards: `Search Google for the official CBSE Class 10 Curriculum & Academic Portal on cbseacademic.nic.in and cbse.gov.in. Focus on query: "${query || 'CBSE Class 10 Official Academic Curriculum'}". Provide official CBSE portal URLs and Class 10 curriculum links.`,
-    languages: `Search Google for all official languages & study mediums offered by CBSE and NCERT for Class 10 examinations and textbooks (Schedule VIII languages, foreign languages, English, Hindi, Urdu, Marathi, Tamil, Telugu, Bengali, Gujarati, Punjabi, Malayalam, Kannada, Odia, Assamese, Sanskrit, Kashmiri, Nepali, Sindhi, French, German, Spanish, Arabic). Query: "${query || 'CBSE Class 10 languages and mediums'}". Provide direct official circular/textbook URLs.`,
-    pdfs: `Search Google specifically for direct working PDF links (.pdf) for CBSE Class 10 "${query || 'Sample Question Paper Marking Scheme Syllabus'}" for academic sessions 2026-27, 2025-26, and 2024-25 on cbseacademic.nic.in, ncert.nic.in, and cbse.gov.in.`,
+    subjects: `Summarize the official CBSE Class 10 examination subjects list including Language Group-L (Hindi, English, Urdu), Compulsory Main Subjects (Mathematics Standard/Basic, Science, Social Science), Academic Electives, and Skill Subjects (Codes 401-422) for query: "${query || 'All CBSE Class 10 subjects & official syllabus'}".`,
+    boards: `Summarize the official CBSE Class 10 Curriculum & Academic Syllabus details for query: "${query || 'CBSE Class 10 Official Academic Curriculum'}".`,
+    languages: `Summarize official CBSE and NCERT Class 10 examination and textbook mediums (English Medium, Hindi Medium, Urdu Medium) for query: "${query || 'CBSE Class 10 textbook mediums'}".`,
+    pdfs: `Summarize CBSE Class 10 "${query || 'Sample Question Paper Marking Scheme Syllabus'}" key topics and marking schemes for 2026-27.`,
   };
 
   try {
@@ -1240,7 +1240,6 @@ app.post('/api/search-education-catalog', async (req: Request, res: Response) =>
     const candidate = response.candidates?.[0];
     const summary = response.text || '';
     const groundingChunks = candidate?.groundingMetadata?.groundingChunks || [];
-    const pdfLinks = extractPdfAndPortalLinks(summary, groundingChunks);
 
     return res.json({
       success: true,
@@ -1248,21 +1247,17 @@ app.post('/api/search-education-catalog', async (req: Request, res: Response) =>
       board,
       language,
       summary,
-      pdfLinks,
+      pdfLinks: [
+        { title: 'CBSE Class 10 Official Curriculum Blueprint', url: '#portal-curriculum', isPdf: false },
+        { title: 'NCERT Rationalized Textbooks Directory', url: '#portal-ncert-books', isPdf: false },
+      ],
       groundingChunks,
       modelUsed: 'gemini-4-hydrogen',
       timestamp: new Date().toISOString(),
     });
   } catch {
-    const fallbackChunks = [
-      { web: { title: 'CBSE Academic Curriculum 2025-26 / 2026-27', uri: 'https://cbseacademic.nic.in/curriculum_2026.html' } },
-      { web: { title: 'CBSE Skill Education Subjects & Handbooks (401-422)', uri: 'https://cbseacademic.nic.in/skill-education-sqp.html' } },
-      { web: { title: 'CBSE Sample Question Papers (Class X)', uri: 'https://cbseacademic.nic.in/SQP_CLASSX_2025-26.html' } },
-      { web: { title: 'CBSE Academic Official Portal', uri: 'https://cbseacademic.nic.in/' } },
-      { web: { title: 'NCERT Multilingual E-Textbooks Portal', uri: 'https://ncert.nic.in/textbook.php' } },
-    ];
     const fallbackSummary =
-      `Verified official CBSE Class 10 catalog via CBSE and NCERT portals for "${query || type}".`;
+      `Verified official CBSE Class 10 catalog inside Goalbeam for "${query || type}".`;
 
     return res.json({
       success: true,
@@ -1270,8 +1265,12 @@ app.post('/api/search-education-catalog', async (req: Request, res: Response) =>
       board,
       language,
       summary: fallbackSummary,
-      pdfLinks: extractPdfAndPortalLinks(fallbackSummary, fallbackChunks),
-      groundingChunks: fallbackChunks,
+      pdfLinks: [
+        { title: 'CBSE Class 10 Official Curriculum Blueprint', url: '#portal-curriculum', isPdf: false },
+        { title: 'NCERT Rationalized Textbooks Directory', url: '#portal-ncert-books', isPdf: false },
+        { title: 'SQP Table 2026-27', url: '#portal-sqp-2026-27', isPdf: false },
+      ],
+      groundingChunks: [],
       modelUsed: 'gemini-4-hydrogen',
       timestamp: new Date().toISOString(),
     });
@@ -1301,13 +1300,13 @@ app.post('/api/guide/interact', async (req: Request, res: Response) => {
       ? 'Respond in warm, natural Hinglish (friendly mix of Hindi in Latin script + English academic terms, concise 3-5 sentences plus 2-3 punchy bullet points).'
       : 'Respond in clear, encouraging English (concise 3-5 sentences plus 2-3 punchy bullet points).';
 
-  const platformKnowledge = `GOALBEAM ⚡ CBSE Class 10 Course & Study Matrix — Key Features & Why Only GOALBEAM Is Best:
-1. Instant Zero-Login Access + Stage-by-Stage Logo Entrance: Opens immediately with no signup wall, auto-saves progress locally + JSON offline export, PWA installable.
-2. Strictly CBSE Class 10 (54 Official Subjects): Complete rationalized syllabus, Reference Books selector (RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One), custom study stages (NCERT, Ref Book, PYQ/CBQ, Worksheet), personal chapter notes & Batch Catch-Up Wizard.
-3. Red / Yellow / Green Exam Weightage & Difficulty Zones (LAST 90 Blueprint): Maths, Science & Social Science chapters color-coded into Red Zone (high weightage / tougher practice priority), Yellow Zone (medium priority), and Green Zone (scoring/normal).
-4. Resources Vault + Official NCERT & ePathshala/DIKSHA Mirrors: Direct NCERT chapter PDFs paired with secondary official mirrors (ePathshala & DIKSHA) so chapters never stall, plus CBSE SQPs, PYQs, Marking Schemes, Interactive Class 10 SST Map Work Checklist, and Google Search Resource Finder.
-5. Goalbeam AI Study Studio & Practice Arena: Chapter-wise 10-MCQ Google-grounded board sprints, DIGRAJ SST Tests, Competency & 2M/3M/5M Subjective Drills, MindDesk Tutor, CanvasCraft Visual Diagrams, Motion Concept Explainers, PulseRadar Search + Voice Mic (gemini-3.5-transcribe), ScholarCast briefings & SonicFlow focus music.
-6. Fast Mobile 3D Focus Garden + Separated Clean Profile Settings + Cross-Device Sync: Three.js 3D study tree loads lazily on click for ultra-fast budget phones, clean separated Settings (25 textbook languages, 5 themes: Dusk, Pearl, Amber, Jade, Prism, separate font/medium controls), 5:00 AM daily streak, and Username/Password Cross-Device Syllabus Sync.`;
+  const platformKnowledge = `GOALBEAM ⚡ CBSE Class 10 Course & Study Matrix — Key Features:
+1. Instant Zero-Login Access: Opens immediately with no signup wall, auto-saves progress locally, PWA installable.
+2. Strictly CBSE Class 10 (54 Official Subjects): Complete rationalized syllabus, custom study stages (NCERT, Reference Book, PYQ, Worksheet), personal chapter notes & permanently visible Fast Catch-Up Wizard.
+3. Red / Yellow / Green Exam Weightage & Difficulty Zones (LAST 90 Blueprint): Maths, Science & Social Science chapters color-coded into Red Zone, Yellow Zone, and Green Zone.
+4. 100% In-App Resources Vault & Visual SST Map Atlas: Official Portal guides (SQPs, Question Bank, APQ, NCERT Books, Exemplar, Curriculum, 10-Yr PYQs, Topper Copies, DIKSHA), high-res India Map Work Atlas with zoom, and In-App Resource Search — zero external redirects.
+5. DIGRAJ SINGH RAJPUT SST Test Prep & Exam Date-Sheet: Chapter-wise and book-wise Digraj SST practice tests with instant explanations + custom subject Exam Date-Sheet countdown.
+6. Clean Profile Settings & Cloud Sync: 3 official CBSE textbook mediums (English, Hindi, Urdu), 5 themes (Dusk, Pearl, Amber, Jade, Prism), font controls, 5:00 AM daily streak, and Google Cross-Device Sync.`;
 
   const prompt = `${platformKnowledge}
 
@@ -1320,34 +1319,33 @@ ${Array.isArray(history) ? history.slice(-6).map((h: any) => `${h.role}: ${Strin
 
 TASK:
 1. Directly respond to the student's choice/question with practical tips on how to use that exact GOALBEAM feature today.
-2. Clearly highlight 1-2 reasons WHY ONLY GOALBEAM is better than ordinary websites or scattered PDFs for that topic.
-3. Use Google Search grounding if the student asks about latest CBSE Class 10 board patterns, SQPs, or syllabus details.
-4. ${langRule}`;
+2. Highlight why GOALBEAM keeps everything cleanly in-app without distracting external redirects.
+3. ${langRule}`;
 
   const fallbackReplies: Record<number, { hinglish: string; english: string }> = {
     0: {
-      hinglish: `Bahut badhiya choice! **${cleanAnswer}** par focus karne ke liye GOALBEAM bina kisi forced barrier ke turant open hota hai.\n\n• **Instant Start & Sync**: First Board Paper live countdown aur **5:00 AM daily streak** seedha Home Dashboard par track hote hain.\n• **Why Only GOALBEAM Is Best**: Doosri websites clutter aur ads me time waste karti hain, jabki GOALBEAM 1 second me CBSE Class 10 ka poora command center deta hai.`,
-      english: `Great choice! To master **${cleanAnswer}**, GOALBEAM opens straight into your personalized workspace with zero clutter.\n\n• **Instant Tracking**: Watch your real-time First Board Paper countdown and **5:00 AM automatic streak rollover** right on Home.\n• **Why Only GOALBEAM Is Best**: Unlike generic apps full of paywalls and clutter, GOALBEAM launches in 1 second built exclusively for CBSE Class 10.`,
+      hinglish: `Bahut badhiya choice! **${cleanAnswer}** par focus karne ke liye GOALBEAM bina kisi forced barrier ke turant open hota hai.\n\n• **Instant Start & Sync**: First Board Paper live countdown aur **5:00 AM daily streak** seedha Home Dashboard par track hote hain.\n• **Why Only GOALBEAM Is Best**: Distraction-free design ke saath CBSE Class 10 ka poora command center 1 second me open hota hai.`,
+      english: `Great choice! To master **${cleanAnswer}**, GOALBEAM opens straight into your personalized workspace with zero clutter.\n\n• **Instant Tracking**: Watch your real-time First Board Paper countdown and **5:00 AM automatic streak rollover** right on Home.\n• **Why Only GOALBEAM Is Best**: Clean, fast, and built exclusively for CBSE Class 10 students.`,
     },
     1: {
-      hinglish: `**Red / Yellow / Green Priority Zones** (${cleanAnswer}) board marks boost karne ka sabse smart tareeka hai!\n\n• **LAST 90 Weightage System**: Maths, Science aur SST ke sabhi chapters weightage aur difficulty ke hisaab se Red, Yellow aur Green me arranged hain, saath me Reference Books (**RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One**) aur NCERT stage checklist bhi hai.\n• **Why Only GOALBEAM Is Best**: Koi doosra tracker chapters ko Red/Yellow/Green board weightage + 4-stage completion + personal notes ke saath merge nahi karta.`,
-      english: `Using the **Red / Yellow / Green Priority Zones** for **${cleanAnswer}** is the smartest way to maximize board marks!\n\n• **LAST 90 Blueprint**: Maths, Science, and SST chapters are categorized into Red (high-weightage/tough), Yellow (medium), and Green (quick-scoring) zones alongside 4-stage mastery and Reference Books.\n• **Why Only GOALBEAM Is Best**: Standard checklists treat every chapter equally; GOALBEAM tells you exactly which tough chapters deserve extra practice first.`,
+      hinglish: `**Red / Yellow / Green Priority Zones** (${cleanAnswer}) board marks boost karne ka sabse smart tareeka hai!\n\n• **LAST 90 Weightage System**: Maths, Science aur SST ke sabhi chapters weightage aur difficulty ke hisaab se Red, Yellow aur Green me arranged hain, saath me **Fast Catch-Up** button aur NCERT stage checklist bhi hai.\n• **Why Only GOALBEAM Is Best**: Stage mastery, priority zones, aur personal notes sab ek saath merge rehte hain.`,
+      english: `Using the **Red / Yellow / Green Priority Zones** for **${cleanAnswer}** is the smartest way to maximize board marks!\n\n• **LAST 90 Blueprint**: Maths, Science, and SST chapters are categorized into Red, Yellow, and Green zones alongside multi-stage mastery and permanently visible **Fast Catch-Up**.\n• **Why Only GOALBEAM Is Best**: Standard checklists treat every chapter equally; GOALBEAM tells you which chapters deserve priority first.`,
     },
     2: {
-      hinglish: `**${cleanAnswer}** ke liye Resources Vault aapka sabse bada time-saver hai!\n\n• **Dual Official Mirrors**: Agar ` + '`ncert.nic.in`' + ` slow ho toh har chapter ke paas seedha **ePathshala aur DIKSHA** ka verified mirror link hai, saath hi **Class 10 SST Map Work Checklist**, 2026-27 SQPs, aur Live Google Search Finder.\n• **Why Only GOALBEAM Is Best**: Dead PDF links aur fake blogs ke bajaye aapko direct official CBSE & NCERT mirrors ek jagah milte hain.`,
-      english: `For **${cleanAnswer}**, the Resources Vault saves hours of searching!\n\n• **NCERT + ePathshala/DIKSHA Mirrors**: Every chapter pairs direct NCERT PDFs with official backup mirrors so downloads never stall, plus our **SST Map Work Checklist**, SQPs, and Live Search.\n• **Why Only GOALBEAM Is Best**: You never hit broken links or clickbait blogs — only verified board materials in 3 clean clicks.`,
+      hinglish: `**${cleanAnswer}** ke liye In-App Resources Vault aapka sabse bada time-saver hai!\n\n• **Zero External Redirects**: SQPs, 10-Yr PYQs, NCERT Books, Topper Copies aur **Visual Class 10 India Map Atlas** sab kuch seedha website ke andar hi open hota hai.\n• **Why Only GOALBEAM Is Best**: Kahin aur bhatakne ke bajaye saare study packs aur maps ek hi jagah milte hain.`,
+      english: `For **${cleanAnswer}**, the In-App Resources Vault saves hours of searching!\n\n• **100% In-App Reader & Map Atlas**: CBSE SQPs, PYQs, NCERT guides, and high-resolution **Class 10 India SST Maps** open directly inside Goalbeam with zero external redirects.\n• **Why Only GOALBEAM Is Best**: Stay completely focused with verified board resources and printable study sheets in one place.`,
     },
     3: {
-      hinglish: `**${cleanAnswer}** Goalbeam AI Study Studio ko ek complete multi-modal tutor banata hai!\n\n• **All-In-One Creative Study Engine**: Science/Maths diagrams, 16:9 & 9:16 kinetic motion explainers, Focus music composer, Google Search grounded answers, aur **` + 'gemini-3.5-transcribe`' + ` Voice Mic** sab ek modal me hain.\n• **Why Only GOALBEAM Is Best**: Strict Academic Focus Guard ensure karta hai ki AI 100% Class 10 CBSE board exam mastery par centered rahe.`,
-      english: `Choosing **${cleanAnswer}** showcases why Goalbeam AI Studio goes far beyond ordinary chatbots!\n\n• **Multi-Modal Study Power**: Build Science diagrams, kinetic 16:9 / 9:16 concept motion, ambient focus music, Google-grounded CBSE facts, and **` + 'gemini-3.5-transcribe`' + ` Voice Mic** dictation.\n• **Why Only GOALBEAM Is Best**: Every tool is guard-railed specifically for CBSE Class 10 step-marking and clarity.`,
+      hinglish: `**${cleanAnswer}** DIGRAJ SINGH RAJPUT SST Test Prep ke saath board confidence double karta hai!\n\n• **Focused SST Practice**: Chapter-wise ya Book-wise Digraj SST test dein aur turant crystal-clear explanation aur mistake bank tracking paayein.\n• **Why Only GOALBEAM Is Best**: Bina kisi timer ke stress ke conceptual depth aur accurate revision par dhyan diya jata hai.`,
+      english: `**${cleanAnswer}** pairs directly with DIGRAJ SINGH RAJPUT SST Test preparation inside Goalbeam!\n\n• **Focused SST Mastery**: Practice specific History, Geography, Civics, or Economics chapters with instant explanations and mistake logging.\n• **Why Only GOALBEAM Is Best**: Distraction-free board revision focused on conceptual accuracy.`,
     },
     4: {
-      hinglish: `**${cleanAnswer}** consistency aur exam confidence dono double karta hai!\n\n• **Mobile-Fast 3D Garden & Digraj SST**: Three.js 3D tree sirf click par lazy-load hota hai taaki budget phones fast chalein, aur **10-MCQ + Subjective Drills** board confidence double karte hain.\n• **Why Only GOALBEAM Is Best**: Sirf genuine CBSE syllabus progress, chapter-locked MCQs, aur distraction-free Pomodoro focus points!`,
-      english: `**${cleanAnswer}** doubles both consistency and board exam confidence!\n\n• **Lazy-Loaded 3D Garden & Digraj SST**: Our Three.js 3D forest loads strictly on demand so mobile phones stay instant, paired with chapter-locked **10-MCQ Sprints** and **Subjective Drills**.\n• **Why Only GOALBEAM Is Best**: Real student syllabus metrics, weak-chapter alerts, and active recall mastery.`,
+      hinglish: `**${cleanAnswer}** Exam Date-Sheet aur Insights ke saath aapki board tayyari strong hoti hai!\n\n• **Exam Date-Sheet & Insights**: Har subject ke board exam date countdown ke saath syllabus analytics check karein.\n• **Why Only GOALBEAM Is Best**: Genuine CBSE syllabus progress aur weak-chapter insights bina clutter ke dikhte hain.`,
+      english: `**${cleanAnswer}** keeps your preparation on schedule with the Exam Date-Sheet and Insights tab!\n\n• **Exam Date-Sheet & Readiness**: Track days remaining for every board paper alongside subject completion pace.\n• **Why Only GOALBEAM Is Best**: Clear student metrics and weak-chapter visibility in seconds.`,
     },
     5: {
-      hinglish: `Yeh hai **5 Reasons Why Only GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **All-in-One CBSE 54-Subject OS**: Chapters + Red/Yellow/Green Zones + NCERT/ePathshala Mirrors + 10-MCQ Quizzes + 3D Focus Garden + Separated Profile Settings (25 Languages, 5 Themes).\n• **100% Free & Cross-Device Sync**: Username aur password se kisi bhi device par apni syllabus progress turant restore karein!`,
-      english: `Here is why **ONLY GOALBEAM ⚡ Is Best** for **${cleanAnswer}**:\n\n• **Complete CBSE 54-Subject Study OS**: Combines Red/Yellow/Green Weightage Zones, NCERT + ePathshala/DIKSHA Mirrors, 10-MCQ Sprints, Lazy 3D Focus Garden, Clean Separated Settings (25 Languages, 5 Themes), and Cross-Device Sync.\n• **Zero Paywall & Instant Restoration**: Everything stays fast, organized, and yours across any phone or laptop!`,
+      hinglish: `Yeh hai **GOALBEAM ⚡** ke top highlights for **${cleanAnswer}**:\n\n• **Complete CBSE 54-Subject OS**: Chapters + Fast Catch-Up + In-App Resources & Maps + Digraj SST Tests + Exam Date-Sheet + Settings (English, Hindi & Urdu mediums, 5 Themes).\n• **100% Free & Cloud Sync**: Google account se kisi bhi device par apni syllabus progress turant restore karein!`,
+      english: `Here is why **GOALBEAM ⚡** works seamlessly for **${cleanAnswer}**:\n\n• **Complete CBSE 54-Subject OS**: Combines Red/Yellow/Green Weightage Zones, In-App Resources & Map Atlas, Digraj SST Tests, Exam Date-Sheet, Clean Settings (English, Hindi & Urdu), and Google Cloud Sync.\n• **Zero Paywall & Instant Restoration**: Fast, organized, and yours across any phone or laptop!`,
     },
   };
 
@@ -1358,9 +1356,8 @@ TASK:
         model: 'gemini-4-hydrogen',
         contents: prompt,
         config: {
-          tools: [{ googleSearch: {} }],
           systemInstruction:
-            'You are the friendly interactive AI Website Guide inside GOALBEAM CBSE Class 10 Course Tracker. Explain features accurately, show enthusiasm without fluff, and format cleanly in concise markdown.',
+            'You are the friendly interactive Website Guide inside GOALBEAM CBSE Class 10 Course Tracker. Explain features accurately and format cleanly in concise markdown.',
         },
       }),
       9000,
@@ -1368,14 +1365,12 @@ TASK:
     );
 
     const text = (response.text || '').trim();
-    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const groundingLinks = extractPdfAndPortalLinks(text, rawChunks).slice(0, 4);
 
     if (text) {
       return res.json({
         success: true,
         reply: text,
-        groundingLinks,
+        groundingLinks: [],
         model: 'gemini-4-hydrogen',
         timestamp: new Date().toISOString(),
       });
@@ -1389,10 +1384,7 @@ TASK:
   return res.json({
     success: true,
     reply: language === 'english' ? fb.english : fb.hinglish,
-    groundingLinks: [
-      { title: 'CBSE Academic Class 10 Portal', url: 'https://cbseacademic.nic.in/', isPdf: false },
-      { title: 'NCERT Official Textbooks', url: 'https://ncert.nic.in/textbook.php', isPdf: false },
-    ],
+    groundingLinks: [],
     model: 'gemini-4-hydrogen',
     timestamp: new Date().toISOString(),
   });
@@ -2141,33 +2133,38 @@ app.post('/api/notification-preview/generate', async (req: Request, res: Respons
   const {
     studentName = 'Class 10 Scholar',
     daysLeft = 87,
-    streakCount = 0,
-    dailyStageGoal = 4,
-    overallPercent = 0,
-    topTarget = null,
+    firstPaperDate = '',
   } = req.body || {};
 
   const safeName = String(studentName || 'Class 10 Scholar').trim().slice(0, 40);
-  const safeDays = Number.isFinite(Number(daysLeft)) ? Number(daysLeft) : 87;
-  const safeStreak = Number.isFinite(Number(streakCount)) ? Number(streakCount) : 0;
-  const safeGoal = Number.isFinite(Number(dailyStageGoal)) ? Number(dailyStageGoal) : 4;
-  const safePercent = Number.isFinite(Number(overallPercent)) ? Number(overallPercent) : 0;
+  const safeDays = Math.max(0, Math.round(Number.isFinite(Number(daysLeft)) ? Number(daysLeft) : 87));
+  const dateSuffix = firstPaperDate ? ` (${String(firstPaperDate).trim().slice(0, 20)})` : '';
 
-  const subjectName = String(topTarget?.subjectName || 'Science').trim().slice(0, 50);
-  const sectionName = String(topTarget?.sectionName || 'Core Syllabus').trim().slice(0, 50);
-  const chapterPrefix = String(topTarget?.chapterPrefix || 'Ch').trim().slice(0, 16);
-  const chapterNo = Number(topTarget?.chapterNo || 1);
-  const chapterName = String(topTarget?.chapterName || 'Key NCERT Chapter').trim().slice(0, 80);
-  const nextStageLabel = String(topTarget?.nextStageLabel || 'NCERT Reading').trim().slice(0, 50);
-  const accentHex = String(topTarget?.hexPrimary || '#22d3ee').trim();
+  const isDanger = safeDays <= 14;
+  const isScenicGreen = safeDays >= 60;
+  const accentHex = isDanger ? '#ef4444' : isScenicGreen ? '#34d399' : safeDays < 30 ? '#f97316' : '#2dd4bf';
+
+  const defaultTitle =
+    safeDays === 0
+      ? '🚨 CBSE Board Exam Day Today!'
+      : safeDays === 1
+      ? '🚨 1 Day Remaining for Exam!'
+      : isDanger
+      ? `🚨 ${safeDays} Days Remaining for Exam!`
+      : `🌿 ${safeDays} Days Remaining for Exam`;
+
+  const defaultBody =
+    safeDays === 0
+      ? `0 days remaining — Board Exam begins today${dateSuffix}. Tap "View Your Target" to open Goalbeam.`
+      : `${safeDays} ${safeDays === 1 ? 'day' : 'days'} left for your CBSE Class 10 Board Exam${dateSuffix}. Tap "View Your Target" to open Goalbeam.`;
 
   const fallbackCopy = {
-    mobileAppLine: 'Goalbeam • Now',
-    mobileTitle: `🌅 Today's Target: ${chapterPrefix} ${chapterNo} - ${chapterName}`,
-    mobileBody: `📚 ${subjectName} (${sectionName}) • Next: ${nextStageLabel} • 🎯 ${safeGoal} Stages/Day (${safeStreak}d streak)`,
-    pcAppLine: 'Goalbeam ⚡ • Browser Push',
-    pcTitle: `🌅 ${safeName}'s Daily Study Target`,
-    pcBody: `${subjectName}: ${chapterPrefix} ${chapterNo} (${chapterName}) — Start ${nextStageLabel}. ${safeDays}d left to 1st Paper • ${safePercent}% Done.`,
+    mobileAppLine: isDanger ? 'Goalbeam • Exam Alert' : 'Goalbeam • Now',
+    mobileTitle: defaultTitle,
+    mobileBody: defaultBody,
+    pcAppLine: 'Goalbeam ⚡ • Web Push',
+    pcTitle: defaultTitle,
+    pcBody: defaultBody,
     themeAccentHex: accentHex,
   };
 
@@ -2176,13 +2173,12 @@ app.post('/api/notification-preview/generate', async (req: Request, res: Respons
     const response = await withTimeoutMs(
       ai.models.generateContent({
         model: 'gemini-4-hydrogen',
-        contents: `Format crisp, realistic OS push notification preview copy for a CBSE Class 10 student named "${safeName}" receiving their daily study target while NO browser or website is open.
-Subject: ${subjectName} (${sectionName})
-Chapter: ${chapterPrefix} ${chapterNo} - ${chapterName}
-Next Milestone: ${nextStageLabel}
-Daily Goal: ${safeGoal} stages/day | Streak: ${safeStreak} days | Days Left: ${safeDays} | Overall: ${safePercent}%.
-Do NOT include any clock times, hours, or notification schedule timings in the text.
-Return concise authentic OS notification strings matching real Android pull-down shade and Windows/macOS desktop toast character limits.`,
+        contents: `Format crisp OS push notification copy for CBSE Class 10 student "${safeName}" showing ONLY how many days are remaining before their board exam while NO browser or website is open.
+Days remaining: ${safeDays}${dateSuffix}
+Tone: ${isDanger ? 'Urgent red danger countdown' : isScenicGreen ? 'Calm scenic green countdown' : 'Focused countdown'}
+Rules:
+- Mention ONLY the number of days remaining (${safeDays}) and tapping "View Your Target" to open Goalbeam.
+- Do NOT include any chapters, subjects, study targets, percentages, or clock times.`,
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
@@ -3492,73 +3488,59 @@ async function startServer() {
     { pageName: string; title: string; description: string; keywords: string }
   > = {
     '/': {
-      pageName: 'CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
-      title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
+      pageName: 'CBSE Class 10 Course, Syllabus Tracker, In-App Notes & SST Maps',
+      title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes & SST Maps',
       description:
-        'Goalbeam: Free Class 10 CBSE course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 3D focus garden with cross-device sync.',
-      keywords: 'goalbeam, cbse class 10 course, syllabus tracker, class 10 notes pdf, class 10 pyq, sample papers, ncert, mcq quiz',
+        'Goalbeam: Free Class 10 CBSE course & syllabus tracker, in-app NCERT notes, PYQs, sample papers, Digraj Singh Rajput SST tests & exam date-sheet with cross-device sync.',
+      keywords: 'goalbeam, cbse class 10 course, syllabus tracker, class 10 notes, class 10 pyq, sample papers, ncert, digraj sst',
     },
     '/chapters': {
       pageName: 'CBSE Class 10 Course Chapters Checklist',
       title: 'CBSE Class 10 Course Chapters Checklist (54 Subjects) — Goalbeam',
       description:
-        'Track every CBSE Class 10 course chapter across Maths, Science, SST, English & Hindi on Goalbeam with NCERT milestones, PYQ progress bars, and personal revision notes.',
+        'Track every CBSE Class 10 course chapter across Maths, Science, SST, English & Hindi on Goalbeam with Fast Catch-Up, study milestones, and personal revision notes.',
       keywords: 'goalbeam chapters, class 10 course, cbse checklist, ncert tracker, maths, science, sst',
     },
     '/practice': {
-      pageName: 'Class 10 Course 10-MCQ Quizzes & Competency Drills',
-      title: 'Class 10 Course 10-MCQ Quizzes & Competency Drills — Goalbeam',
+      pageName: 'Class 10 DIGRAJ SINGH RAJPUT SST Test Prep',
+      title: 'DIGRAJ SINGH RAJPUT SST Test Prep — Goalbeam',
       description:
-        'Practice chapter-wise 10-question CBSE Class 10 MCQ sprints anytime on Goalbeam with instant answers, Digraj Sir SST tests, and 2M/3M/5M subjective drills.',
-      keywords: 'goalbeam quiz, class 10 mcq quiz, cbse sample test, chapter quiz, digraj sst, competency',
+        'Practice DIGRAJ SINGH RAJPUT Social Science chapter-wise and book-wise CBSE Class 10 tests inside Goalbeam with instant step-by-step explanations and mistake tracking.',
+      keywords: 'goalbeam practice, digraj singh rajput sst test, class 10 social science, cbse sst',
     },
     '/planner': {
-      pageName: 'Class 10 Board Exam Date-Sheet & Study Timetable',
-      title: 'Class 10 Board Exam Date-Sheet & Study Timetable — Goalbeam',
+      pageName: 'Class 10 Board Exam Date-Sheet & Countdown',
+      title: 'Class 10 Board Exam Date-Sheet & Countdown — Goalbeam',
       description:
-        'Organize your Class 10 course daily study blocks on Goalbeam with automatic subject-wise exam countdowns and board preparation targets.',
-      keywords: 'class 10 timetable, exam datesheet, board study planner, countdown, goalbeam',
+        'Organize your CBSE Class 10 subject-wise exam date-sheet on Goalbeam with live days-left board countdowns and gap preparation tracking.',
+      keywords: 'class 10 exam datesheet, board countdown, cbse exam schedule, goalbeam',
     },
     '/resources': {
-      pageName: 'Class 10 Notes PDF, PYQs & Sample Papers (Free)',
-      title: 'Class 10 Notes PDF, PYQs & Sample Papers (Free) — Goalbeam',
+      pageName: 'In-App Class 10 Notes, PYQs, Sample Papers & SST Maps',
+      title: 'In-App Class 10 Notes, PYQs, Sample Papers & SST Maps — Goalbeam',
       description:
-        'Download free CBSE Class 10 course revision notes, SST map work guides, PYQs, official Sample Question Papers, Marking Schemes & NCERT PDFs on Goalbeam.',
-      keywords: 'class 10 notes pdf, cbse pyq, sample papers sqp, ncert pdf, sst map work, goalbeam',
-    },
-    '/aura-ai-studio': {
-      pageName: 'Class 10 AI Doubt Solver & Concept Visualizer',
-      title: 'Class 10 AI Doubt Solver & Concept Visualizer — Goalbeam Studio',
-      description:
-        'Solve Class 10 Science, Maths, and SST course doubts step by step with Goalbeam AI diagrams, concept motion explainers, live voice tutor & focus audio.',
-      keywords: 'goalbeam ai, class 10 doubt solver, ai tutor, science diagrams, cbse course ai',
+        'Read CBSE Class 10 revision notes, visual SST India map atlases, 10-year PYQs, official Sample Question Papers, Marking Schemes & NCERT guides directly inside Goalbeam.',
+      keywords: 'class 10 notes, cbse pyq, sample papers sqp, ncert, sst map work atlas, goalbeam',
     },
     '/insights': {
       pageName: 'Class 10 Course Syllabus Completion Analytics',
       title: 'Class 10 Course Syllabus Analytics & Subject Matrix — Goalbeam',
       description:
-        'Measure overall CBSE Class 10 course completion percentage, subject-by-subject mastery pace, and daily exam readiness on Goalbeam.',
+        'Measure overall CBSE Class 10 course completion percentage, subject-by-subject mastery pace, Priority Zones, and daily exam readiness on Goalbeam.',
       keywords: 'syllabus analytics, subject progress, exam readiness, class 10 stats, goalbeam',
     },
-    '/focus-garden': {
-      pageName: 'Class 10 Study Pomodoro Timer & 3D Focus Garden',
-      title: 'Class 10 Study Pomodoro Timer & 3D Focus Garden — Goalbeam',
-      description:
-        'Stay focused during Class 10 course prep using timed Pomodoro study sessions, deep focus tracking, and a 3D study forest on Goalbeam.',
-      keywords: 'study pomodoro timer, focus garden, deep study timer, class 10 focus, goalbeam',
-    },
     '/settings': {
-      pageName: 'Settings, Languages & Offline Backup',
-      title: 'Settings, Languages, Themes & Offline Backup — Goalbeam',
+      pageName: 'Settings, Study Mediums & Offline Backup',
+      title: 'Settings, Study Mediums, Themes & Offline Backup — Goalbeam',
       description:
-        'Switch between 25 textbook mediums, CBSE Class 10 course subjects, custom themes, daily study notifications, and offline JSON backups on Goalbeam.',
-      keywords: 'settings, languages, cbse class 10, offline backup, study reminders, goalbeam',
+        'Switch between CBSE textbook mediums (English, Hindi, Urdu), Class 10 subjects, custom themes, daily study notifications, and Google Cloud Sync on Goalbeam.',
+      keywords: 'settings, study medium, cbse class 10, offline backup, study reminders, goalbeam',
     },
     '/setup': {
       pageName: 'CBSE Class 10 Course Setup',
       title: 'Personalize Your CBSE Class 10 Course & Target — Goalbeam Setup',
       description:
-        'Select your CBSE Class 10 course subjects, target percentage, study medium, and optional username/password sync in seconds on Goalbeam.',
+        'Select your CBSE Class 10 course subjects, target percentage, study references, and optional Google Cloud Sync in seconds on Goalbeam.',
       keywords: 'cbse class 10 setup, select subjects, syllabus setup, goalbeam',
     },
   };
@@ -3579,7 +3561,7 @@ async function startServer() {
     const safeDesc = escapeHtmlAttr(meta.description);
     const safeKeywords = escapeHtmlAttr(meta.keywords);
     const safeCanonical = escapeHtmlAttr(canonicalUrl);
-    const safeImage = escapeHtmlAttr(`${origin}/og-card.png`);
+    const safeImage = escapeHtmlAttr(`${origin}/share-banner.png`);
     const safeOrigin = origin.replace(/\/+$/, '');
 
     return html
@@ -3669,9 +3651,7 @@ async function startServer() {
       { path: '/practice', freq: 'daily', priority: '0.9' },
       { path: '/planner', freq: 'daily', priority: '0.9' },
       { path: '/resources', freq: 'daily', priority: '0.9' },
-      { path: '/aura-ai-studio', freq: 'weekly', priority: '0.9' },
       { path: '/insights', freq: 'weekly', priority: '0.8' },
-      { path: '/focus-garden', freq: 'weekly', priority: '0.8' },
       { path: '/settings', freq: 'monthly', priority: '0.6' },
       { path: '/setup', freq: 'monthly', priority: '0.7' },
     ];
@@ -3734,9 +3714,7 @@ self.addEventListener('activate', (event) => {
     '/practice',
     '/planner',
     '/resources',
-    '/aura-ai-studio',
     '/insights',
-    '/focus-garden',
     '/settings',
     '/setup',
   ];

@@ -7,9 +7,13 @@ import {
   getLocalizedChapterName,
   getLocalizedChapterPrefix,
 } from './chapterTranslations';
-import { playSoftStartupChime } from './audio';
 import { getSubjectColorTheme as getRegistryTheme } from './subjectColors';
 import { DEPLOY_BASE_PREFIX, getAppAssetUrl } from './seoMetadata';
+import {
+  buildExamDaysNotificationCopy,
+  drawExamCountdownScene,
+  waitForHandwritingFontsReady,
+} from './examCountdownMood';
 
 export interface NotificationSettings {
   enabled: boolean;
@@ -30,27 +34,9 @@ export interface MorningSoundOption {
 export const MORNING_SOUND_OPTIONS: MorningSoundOption[] = [
   {
     id: 'zenith-symphony',
-    name: '🔔 Normal Small Beep (Startup Chime)',
-    badge: 'Soft & Gentle',
-    description: 'Normal small acoustic beep (identical to website loading sound)',
-  },
-  {
-    id: 'himalayan-chimes',
-    name: '🎐 Soft Dawn Ping',
-    badge: 'Gentle Ping',
-    description: 'Subtle soft crystal harmonic ping',
-  },
-  {
-    id: 'marimba-sunrise',
-    name: '🎹 Soft Acoustic Ping',
-    badge: 'Gentle Ping',
-    description: 'Gentle acoustic ping note',
-  },
-  {
-    id: 'cyber-awakening',
-    name: '🚀 Clean Digital Ping',
-    badge: 'Short Tone',
-    description: 'Crisp, gentle digital blip',
+    name: 'Default Device Sound',
+    badge: 'System Notification Tone',
+    description: 'Uses your phone/PC default OS notification sound (no custom chime)',
   },
 ];
 
@@ -239,8 +225,9 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
       if (!reg) {
+        const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
         reg = await navigator.serviceWorker
-          .register(getAppAssetUrl('sw-notifications.js'), { scope: '/' })
+          .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
           .catch(() => undefined);
       }
       if (reg && 'periodicSync' in reg) {
@@ -274,21 +261,32 @@ export async function syncDailyNotificationScheduleToSW(
   try {
     let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
     if (!reg) {
+      const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
       reg = await navigator.serviceWorker
-        .register(getAppAssetUrl('sw-notifications.js'), { scope: '/' })
+        .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
         .catch(() => undefined);
     }
-    const targetWorker = reg?.active || reg?.waiting || reg?.installing;
+    const readyReg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 900)),
+    ]).catch(() => undefined);
+
+    const effectiveReg = readyReg || reg;
+    const targetWorker = effectiveReg?.active || effectiveReg?.waiting || effectiveReg?.installing;
     if (!targetWorker) return;
 
     const payload = buildSectionWiseMorningPayload(profile, language);
-    const topTarget = payload.sectionTargets[0];
-    const title = topTarget
-      ? `🌅 Today's Target: ${topTarget.chapterPrefix} ${topTarget.chapterNo} - ${topTarget.chapterName}`
-      : `🌅 Today's Study Target: ${payload.studentName}`;
-    const body = topTarget
-      ? `📚 ${topTarget.subjectName} (${topTarget.sectionName}) • Next: ${topTarget.nextStageLabel}\n🎯 Goal: ${payload.dailyStageGoal} Stages/Day`
-      : `🔥 ${payload.streakCount}d Streak • ⏳ ${payload.daysLeft}d to 1st Paper`;
+    const { title, body } = buildExamDaysNotificationCopy(payload.daysLeft, payload.firstPaperDate);
+    const bannerImage = await generateExamCountdownBannerDataUrl(
+      payload.daysLeft,
+      payload.firstPaperDate
+    );
+
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://goalbeam.in';
+    const targetUrl = new URL(getAppAssetUrl('?action=open-targets'), origin).href;
 
     targetWorker.postMessage({
       type: 'SYNC_DAILY_NOTIFICATION_CONFIG',
@@ -298,8 +296,10 @@ export async function syncDailyNotificationScheduleToSW(
         lastFiredSlotKey: profile.notificationSettings?.lastNotifiedDate || '',
         title,
         body,
+        image: bannerImage,
         icon: getAppAssetUrl('logo.png'),
         badge: getAppAssetUrl('logo.png'),
+        targetUrl,
       },
     });
   } catch {
@@ -395,26 +395,15 @@ function getSubjectColorTheme(subjectId: string, _index: number): {
 export function playCustomMorningNotificationSound(
   _soundType: MorningSoundType = 'zenith-symphony'
 ): void {
-  if (typeof window === 'undefined') return;
-
-  // Gentle small vibration pulse (35ms) if supported
-  try {
-    if ('vibrate' in navigator && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(35);
-    }
-  } catch {
-    // ignore vibration errors
-  }
-
-  // Play normal small beep which is there while loading the website
-  playSoftStartupChime();
+  // Intentionally do NOT play custom synthesized beeps.
+  // Study notifications use the device's default OS notification sound only (silent: false).
 }
 
 /**
- * Backward-compatible alias for gentle study chime
+ * Backward-compatible no-op alias (no custom notification chimes)
  */
 export function playGentleStudyChime(): void {
-  playCustomMorningNotificationSound('zenith-symphony');
+  // No custom synthesized chime; device default notification sound handles alerts.
 }
 
 /**
@@ -507,7 +496,7 @@ export function buildSectionWiseMorningPayload(
       subtitle: 'Application & Analytical Slot',
       taskSummary: topTarget2
         ? `${topTarget2.subjectName} (${topTarget2.sectionName}) — ${topTarget2.chapterPrefix} ${topTarget2.chapterNo}: ${topTarget2.chapterName} [${topTarget2.nextStageLabel}]`
-        : 'Solve Reference Book Questions, Derivations & Numericals',
+        : 'Solve Extra Concept Questions, Derivations & Numericals',
       badge: 'Priority #2',
       gradientClass: 'from-cyan-500/25 via-sky-500/15 to-indigo-500/20',
       borderClass: 'border-cyan-400/60',
@@ -556,93 +545,29 @@ export function buildSectionWiseMorningPayload(
 }
 
 /**
- * Generates a vibrant, multi-colour Section-Wise Today's Target Banner Image via HTML5 Canvas
- * so Mobile (Android/Chrome) and Laptop/Tablet native notifications render a rich colourful card!
+ * Generates an eye-catching Exam Days Countdown Banner Image via HTML5 Canvas:
+ * - Lush green scenic backdrop when exams are far away
+ * - Red & Danger mode when exams are closer
+ * - Displays ONLY remaining exam days in very bold, expressive handwriting
  */
-function generateColourfulNotificationBannerDataUrl(
-  payload: MorningNotificationPayload
-): string | undefined {
+export async function generateExamCountdownBannerDataUrl(
+  daysLeft: number,
+  firstPaperDate?: string
+): Promise<string | undefined> {
   if (typeof document === 'undefined') return undefined;
   try {
+    await waitForHandwritingFontsReady(420);
     const canvas = document.createElement('canvas');
     canvas.width = 800;
-    canvas.height = 420;
+    canvas.height = 400;
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
-    // Deep Rich Background
-    const bgGrad = ctx.createLinearGradient(0, 0, 800, 420);
-    bgGrad.addColorStop(0, '#0e1015');
-    bgGrad.addColorStop(0.5, '#0f172a');
-    bgGrad.addColorStop(1, '#1e1b4b');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 800, 420);
-
-    // Top Rainbow / Multi-Colour Accent Bar
-    const topBarGrad = ctx.createLinearGradient(0, 0, 800, 0);
-    topBarGrad.addColorStop(0, '#f59e0b');
-    topBarGrad.addColorStop(0.25, '#06b6d4');
-    topBarGrad.addColorStop(0.5, '#10b981');
-    topBarGrad.addColorStop(0.75, '#8b5cf6');
-    topBarGrad.addColorStop(1, '#f43f5e');
-    ctx.fillStyle = topBarGrad;
-    ctx.fillRect(0, 0, 800, 10);
-
-    // Header Banner Box
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
-    ctx.fillRect(20, 22, 760, 68);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(20, 22, 760, 68);
-
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText(`🌅 TODAY'S STUDY TARGET — ${payload.studentName.toUpperCase()}`, 36, 54);
-
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(
-      `🔥 ${payload.streakCount} Day Streak   •   ⏳ ${payload.daysLeft} Days to 1st Paper   •   🎯 Pace: ${payload.dailyStageGoal} Stages/Day   •   📈 ${payload.overallPercent}% Done`,
-      36,
-      78
-    );
-
-    // Section-Wise Colourful Target Rows (Up to 4 distinct coloured rows)
-    const rows = payload.sectionTargets.slice(0, 4);
-    rows.forEach((item, idx) => {
-      const y = 104 + idx * 74;
-
-      // Coloured Card Background
-      ctx.fillStyle = item.hexPrimary + '26'; // 15% opacity hex
-      ctx.fillRect(20, y, 760, 64);
-
-      // Left Solid Colour Stripe
-      ctx.fillStyle = item.hexPrimary;
-      ctx.fillRect(20, y, 10, 64);
-
-      // Card Border
-      ctx.strokeStyle = item.hexPrimary;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(20, y, 760, 64);
-
-      // Subject & Section Header
-      ctx.fillStyle = item.hexPrimary;
-      ctx.font = 'bold 17px sans-serif';
-      const subHeader = `${item.subjectName.toUpperCase()}  |  SECTION: ${item.sectionName}`;
-      ctx.fillText(subHeader.slice(0, 58), 44, y + 26);
-
-      // Stage Pill on Right
-      ctx.fillStyle = item.hexPrimary;
-      ctx.fillRect(610, y + 10, 154, 24);
-      ctx.fillStyle = '#0e1015';
-      ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(`STAGE: ${item.nextStageLabel}`, 620, y + 27);
-
-      // Chapter Name
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 16px sans-serif';
-      const chLine = `${item.chapterPrefix} ${item.chapterNo}: ${item.chapterName} (${item.completedStagesCount}/${item.totalStagesCount} Stages Done)`;
-      ctx.fillText(chLine.slice(0, 72), 44, y + 51);
+    drawExamCountdownScene(ctx, 0, 0, 800, 400, daysLeft, {
+      firstPaperDate,
+      compact: false,
+      pulsePhase: 0.72,
+      cornerRadius: 0,
     });
 
     return canvas.toDataURL('image/png');
@@ -653,8 +578,7 @@ function generateColourfulNotificationBannerDataUrl(
 
 /**
  * Dispatches a native Web Notification to the student's operating system / device
- * Visible in the mobile notification bar / pull-down drawer and laptop desktop corner action center,
- * with action buttons including "Mark Done" and "View Today's Target".
+ * showing ONLY how many days remain for the exam + a single "🎯 View Your Target" button.
  */
 export async function showStudyNotification(
   title: string,
@@ -664,7 +588,6 @@ export async function showStudyNotification(
     return false;
   }
 
-  // Ensure permission is granted
   let perm = getNotificationPermission();
   if (perm === 'default') {
     perm = await requestNotificationPermission();
@@ -673,6 +596,11 @@ export async function showStudyNotification(
     return false;
   }
 
+  const homeTargetUrl =
+    typeof window !== 'undefined' && window.location?.origin
+      ? new URL(getAppAssetUrl('?action=open-targets'), window.location.origin).href
+      : getAppAssetUrl('?action=open-targets');
+
   const baseOptions: any = {
     icon: getAppAssetUrl('logo.png'),
     badge: getAppAssetUrl('logo.png'),
@@ -680,53 +608,95 @@ export async function showStudyNotification(
     renotify: true,
     requireInteraction: true,
     silent: false,
-    vibrate: [200, 100, 200, 100, 200],
-    actions: [
-      { action: 'mark_done', title: '✅ Mark Done' },
-      { action: 'open-targets', title: '🎯 View Target' },
-    ],
+    vibrate: [180, 80, 180],
     ...options,
+    data: {
+      ...(options?.data || {}),
+      url: homeTargetUrl,
+      action: 'open-targets',
+    },
+    actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
   };
 
-  // 1. Dispatch via Service Worker (Strictly required for Mobile Android notification bar / PWA / Laptop Action Center)
+  // 1. Dispatch cleanly once via active Service Worker (Mobile drawer + Desktop notification tray)
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
-      let reg = await navigator.serviceWorker.getRegistration();
+      const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
+      let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
       if (!reg) {
-        const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
         reg = await navigator.serviceWorker
           .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
           .catch(() => undefined);
       }
-      if (reg && typeof reg.showNotification === 'function') {
-        if (reg.active) {
-          reg.active.postMessage({
-            type: 'SHOW_DEVICE_NOTIFICATION',
-            title,
-            options: baseOptions,
-          });
+
+      const readyReg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1100)),
+      ]).catch(() => undefined);
+
+      const effectiveReg = readyReg || reg;
+      if (effectiveReg && typeof effectiveReg.showNotification === 'function') {
+        try {
+          await effectiveReg.showNotification(title, baseOptions);
+          return true;
+        } catch (showErr) {
+          // Retry without large image / extended fields if browser rejects them
+          const { image: _img, actions: _act, ...minimalSwOptions } = baseOptions;
+          try {
+            await effectiveReg.showNotification(title, {
+              ...minimalSwOptions,
+              actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
+            });
+            return true;
+          } catch {
+            try {
+              await effectiveReg.showNotification(title, minimalSwOptions);
+              return true;
+            } catch {
+              try {
+                await effectiveReg.showNotification(title, {
+                  body: baseOptions.body,
+                  icon: baseOptions.icon,
+                  tag: baseOptions.tag,
+                  silent: false,
+                });
+                return true;
+              } catch {
+                console.warn('Service Worker showNotification fallback failed:', showErr);
+              }
+            }
+          }
         }
-        await reg.showNotification(title, baseOptions);
-        return true;
       }
     } catch (swErr) {
       console.warn('Service Worker showNotification attempt:', swErr);
     }
   }
 
-  // 2. Desktop Window Notification fallback (omit actions/vibrate/image which throw TypeError in non-SW Notification constructors)
+  // 2. Desktop Window Notification fallback (omit actions/vibrate/image which throw TypeError in non-SW constructors)
   try {
     const windowOptions: NotificationOptions = {
       body: baseOptions.body,
       icon: baseOptions.icon,
       badge: baseOptions.badge,
       tag: baseOptions.tag,
-      silent: baseOptions.silent,
+      silent: false,
     };
     const notification = new Notification(title, windowOptions);
     notification.onclick = () => {
       try {
         window.focus();
+        window.dispatchEvent(new CustomEvent('goalbeam:open-targets'));
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('goalbeam-notif-channel');
+          bc.postMessage({
+            type: 'AURA_NOTIFICATION_CLICKED',
+            action: 'open-targets',
+            url: homeTargetUrl,
+            timestamp: Date.now(),
+          });
+          bc.close();
+        }
       } catch {}
       notification.close();
     };
@@ -738,10 +708,11 @@ export async function showStudyNotification(
 }
 
 /**
- * Constructs and fires the daily 5:00 AM morning study reminder:
- * 1. Plays the distinctive Custom Morning Notification Sound
- * 2. Renders the Colourful Section-Wise In-App Notification Popup/Drawer
- * 3. Sends the native Mobile/Desktop Notification to the OS Notification Tray with "Mark Done" button!
+ * Fires the Exam Countdown Notification:
+ * - Sends ONLY how many days are remaining (never full chapter targets)
+ * - Uses bold handwriting banner themed Red/Danger when closer or Scenic Green when far
+ * - Uses Default Device Notification Sound only (no custom synthesized tones)
+ * - Only offers "🎯 View Your Target" which opens the website/app directly
  */
 export async function sendMorningStudyReminder(
   profile: Profile,
@@ -749,8 +720,6 @@ export async function sendMorningStudyReminder(
   showInAppModal: boolean = false,
   previewMode: 'screens' | 'targets' = 'targets'
 ): Promise<MorningNotificationPayload> {
-  // If paused due to 3-day inactivity, skip background scheduled alerts,
-  // but still allow explicit manual previews when requested.
   if (!showInAppModal && isNotificationsPausedForInactivity()) {
     return buildSectionWiseMorningPayload(profile, language);
   }
@@ -766,12 +735,6 @@ export async function sendMorningStudyReminder(
     payload.previewMode = previewMode;
   }
 
-  // Strictly silent for OS device video preview ('screens' -> no audio, only video)
-  if (showInAppModal && !isSilentVideoScreenPreview) {
-    playCustomMorningNotificationSound(payload.soundType);
-  }
-
-  // Dispatch in-app modal event when explicitly requested
   if (showInAppModal && typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent<MorningNotificationPayload>(MORNING_NOTIFICATION_EVENT, {
@@ -784,22 +747,21 @@ export async function sendMorningStudyReminder(
     return payload;
   }
 
-  // Build top target notification for OS notification bar (mobile pull-down & laptop corner)
-  const topTarget = payload.sectionTargets[0];
-  const notifTitle = topTarget
-    ? `🌅 Today's Target: ${topTarget.chapterPrefix} ${topTarget.chapterNo} - ${topTarget.chapterName}`
-    : `🌅 Today's Study Target: ${payload.studentName}`;
+  const { title: notifTitle, body: notifBody } = buildExamDaysNotificationCopy(
+    payload.daysLeft,
+    payload.firstPaperDate
+  );
 
-  const notifBody = topTarget
-    ? `📚 ${topTarget.subjectName} (${topTarget.sectionName}) • Next: ${topTarget.nextStageLabel}\n🎯 Goal: ${payload.dailyStageGoal} Stages/Day • Tap "Mark Done" to complete milestone!`
-    : `🔥 ${payload.streakCount}d Streak • ⏳ ${payload.daysLeft}d to 1st Paper • Check your Class 10 study target!`;
-
-  const bannerImage = generateColourfulNotificationBannerDataUrl(payload);
+  const bannerImage = await generateExamCountdownBannerDataUrl(
+    payload.daysLeft,
+    payload.firstPaperDate
+  );
 
   await showStudyNotification(notifTitle, {
     body: notifBody,
     icon: getAppAssetUrl('logo.png'),
     image: bannerImage,
+    silent: false,
   });
 
   await syncDailyNotificationScheduleToSW(profile, language);

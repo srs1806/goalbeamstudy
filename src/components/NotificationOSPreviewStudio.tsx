@@ -28,15 +28,10 @@ const getPhaseLabel = (
   device: NotificationPreviewDevice,
   scenario: NotificationActionScenario
 ): string => {
-  if (scenario === 'mark_done') {
-    if (progress < 0.45) return 'Moving to "✅ Mark Done" inside device alert...';
-    if (progress < 0.65) return 'Tapping "✅ Mark Done" directly on notification...';
-    return 'Stage completed & synced without opening website ✓';
-  }
   if (scenario === 'open_target') {
-    if (progress < 0.45) return 'Moving to "🎯 View Target" inside device alert...';
-    if (progress < 0.65) return 'Tapping "🎯 View Target" on notification...';
-    return 'Jumps directly to today’s study chapter ✓';
+    if (progress < 0.45) return 'Moving to "🎯 View Your Target" inside device alert...';
+    if (progress < 0.60) return 'Tapping "🎯 View Your Target" on notification...';
+    return 'Opens Goalbeam Home Screen with Today\'s Target visible ✓';
   }
   if (progress < 0.22) {
     return device === 'mobile'
@@ -52,7 +47,7 @@ const getPhaseLabel = (
       ? 'Opening tablet notification drawer...'
       : 'Opening desktop notification tray...';
   }
-  return 'GOALBEAM daily target in device notification bar ✓';
+  return 'GOALBEAM exam countdown in device notification bar ✓';
 };
 
 export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioProps> = ({
@@ -73,7 +68,7 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressRef = useRef<number>(0);
 
-  // Fetch personalized OS copy for the video frames (silent — zero audio)
+  // Fetch personalized OS copy (days remaining only, silent — zero audio)
   useEffect(() => {
     let active = true;
     setCopy(buildDefaultPreviewCopy(payload));
@@ -83,28 +78,13 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
 
     const fetchPersonalizedCopy = async () => {
       try {
-        const top = payload.sectionTargets?.[0] || null;
         const res = await fetch('/api/notification-preview/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             studentName: payload.studentName,
-            reminderTime: payload.reminderTime,
             daysLeft: payload.daysLeft,
-            streakCount: payload.streakCount,
-            dailyStageGoal: payload.dailyStageGoal,
-            overallPercent: payload.overallPercent,
-            topTarget: top
-              ? {
-                  subjectName: top.subjectName,
-                  sectionName: top.sectionName,
-                  chapterPrefix: top.chapterPrefix,
-                  chapterNo: top.chapterNo,
-                  chapterName: top.chapterName,
-                  nextStageLabel: top.nextStageLabel,
-                  hexPrimary: top.hexPrimary,
-                }
-              : null,
+            firstPaperDate: payload.firstPaperDate,
           }),
         });
         const data = await res.json();
@@ -219,7 +199,7 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
           </button>
         </div>
 
-        {/* Action Scenario Selector: What you can do with the notification */}
+        {/* Action Scenario Selector: How It Arrives & Tap View Your Target */}
         <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)]">
           <button
             type="button"
@@ -234,17 +214,6 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
           </button>
           <button
             type="button"
-            onClick={() => handleSelectScenario('mark_done')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-              scenario === 'mark_done'
-                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-extrabold'
-                : 'border-emerald-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Tap Mark Done
-          </button>
-          <button
-            type="button"
             onClick={() => handleSelectScenario('open_target')}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
               scenario === 'open_target'
@@ -252,7 +221,7 @@ export const NotificationOSPreviewStudio: React.FC<NotificationOSPreviewStudioPr
                 : 'border-emerald-500/45 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Tap View Target
+            Tap View Your Target
           </button>
         </div>
       </div>

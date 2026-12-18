@@ -52,6 +52,38 @@ function getCurrentSlotKey() {
   return `${todayStr}-${active.id}`;
 }
 
+async function showSafeNotification(title, options) {
+  if (!self.registration || !self.registration.showNotification) return;
+  try {
+    await self.registration.showNotification(title, options);
+  } catch {
+    // Retry without image/actions if the OS/browser rejects extended notification fields
+    const { image: _img, actions: _act, ...minimalOptions } = options || {};
+    try {
+      await self.registration.showNotification(title, {
+        ...minimalOptions,
+        actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
+      });
+    } catch {
+      await self.registration.showNotification(title, minimalOptions).catch(() => {});
+    }
+  }
+}
+
+function getTargetHomeUrl(customUrl) {
+  if (customUrl && typeof customUrl === 'string') {
+    return customUrl;
+  }
+  const scope =
+    (self.registration && self.registration.scope) ||
+    (self.location ? `${self.location.origin}/` : '/');
+  try {
+    return new URL('?action=open-targets', scope).href;
+  } catch {
+    return '/?action=open-targets';
+  }
+}
+
 async function dispatchScheduledDeviceNotificationIfDue() {
   const cfg = await readNotifConfig();
   if (!cfg || !cfg.enabled || cfg.paused) return;
@@ -61,27 +93,27 @@ async function dispatchScheduledDeviceNotificationIfDue() {
   cfg.lastFiredSlotKey = slotKey;
   await saveNotifConfig(cfg);
 
-  if (self.registration && self.registration.showNotification) {
-    await self.registration.showNotification(
-      cfg.title || "🌅 Today's Study Target Ready",
-      {
-        body:
-          cfg.body ||
-          'Open Goalbeam to view today’s chapter targets and keep your streak going!',
-        icon: cfg.icon || '/favicon-192x192.png',
-        badge: cfg.badge || '/favicon.png',
-        tag: 'zenith-today-target',
-        renotify: true,
-        requireInteraction: true,
-        silent: false,
-        vibrate: [120, 60, 120],
-        actions: [
-          { action: 'mark_done', title: '✅ Mark Done' },
-          { action: 'open-targets', title: "🎯 View Today's Target" },
-        ],
-      }
-    );
+  const targetUrl = getTargetHomeUrl(cfg.targetUrl);
+  const notifOptions = {
+    body: cfg.body || 'Tap "View Your Target" to open Goalbeam.',
+    icon: cfg.icon || '/logo.png',
+    badge: cfg.badge || '/logo.png',
+    tag: 'zenith-today-target',
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [140, 60, 140],
+    data: {
+      url: targetUrl,
+      action: 'open-targets',
+    },
+    actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
+  };
+  if (cfg.image) {
+    notifOptions.image = cfg.image;
   }
+
+  await showSafeNotification(cfg.title || '⏳ Board Exam Countdown', notifOptions);
 }
 
 self.addEventListener('message', (event) => {
@@ -89,28 +121,24 @@ self.addEventListener('message', (event) => {
 
   if (event.data.type === 'SHOW_DEVICE_NOTIFICATION') {
     const { title, options } = event.data;
-    if (self.registration && self.registration.showNotification) {
-      event.waitUntil(
-        self.registration
-          .showNotification(title, {
-            icon: '/favicon-192x192.png',
-            badge: '/favicon.png',
-            tag: 'aura-daily-study-target',
-            renotify: true,
-            requireInteraction: true,
-            silent: false,
-            vibrate: [60],
-            actions: [
-              { action: 'mark_done', title: '✅ Mark Done' },
-              { action: 'open-targets', title: "🎯 View Today's Target" },
-            ],
-            ...options,
-          })
-          .catch((err) => {
-            console.error('SW showNotification error:', err);
-          })
-      );
-    }
+    const targetUrl = getTargetHomeUrl(options && options.data && options.data.url);
+    const mergedOptions = {
+      icon: '/logo.png',
+      badge: '/logo.png',
+      tag: 'zenith-today-target',
+      renotify: true,
+      requireInteraction: true,
+      silent: false,
+      vibrate: [120, 60, 120],
+      ...options,
+      data: {
+        ...(options && options.data ? options.data : {}),
+        url: targetUrl,
+        action: 'open-targets',
+      },
+      actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
+    };
+    event.waitUntil(showSafeNotification(title || '⏳ Board Exam Countdown', mergedOptions));
     return;
   }
 
@@ -137,29 +165,56 @@ self.addEventListener('sync', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-  const action = event.action;
+  const action = event.action || 'open-targets';
+  const notifData = (event.notification && event.notification.data) || {};
+  const targetHomeUrl = getTargetHomeUrl(notifData.url);
   event.notification.close();
 
   if (action === 'dismiss') {
     return;
   }
 
+  const clickPayload = {
+    type: 'AURA_NOTIFICATION_CLICKED',
+    action: 'open-targets',
+    url: targetHomeUrl,
+    timestamp: Date.now(),
+  };
+
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel('goalbeam-notif-channel');
+      bc.postMessage(clickPayload);
+      bc.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if ('focus' in client) {
-          client.focus();
-          client.postMessage({
-            type: 'AURA_NOTIFICATION_CLICKED',
-            action: action || 'open-targets',
-            timestamp: Date.now(),
-          });
-          return;
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(async (clientList) => {
+        let focused = false;
+        for (const client of clientList) {
+          try {
+            client.postMessage(clickPayload);
+          } catch {
+            // Ignore client postMessage errors
+          }
+          if (!focused && 'focus' in client) {
+            try {
+              await client.focus();
+              focused = true;
+            } catch {
+              // Continue trying other clients or openWindow
+            }
+          }
         }
-      }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow('/?action=' + encodeURIComponent(action || 'open-targets'));
-      }
-    })
+        if (!focused && self.clients.openWindow) {
+          return self.clients.openWindow(targetHomeUrl);
+        }
+        return undefined;
+      })
   );
 });

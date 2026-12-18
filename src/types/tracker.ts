@@ -172,7 +172,7 @@ export interface QuizAttempt {
   completedAt: string;
 }
 
-export type BoardPracticeTab = 'mcq' | 'competency';
+export type BoardPracticeTab = 'digraj';
 
 export interface AssertionReasonItem {
   id: string;
@@ -331,32 +331,10 @@ export interface MockPaperDraft {
 
 export type FontMode = 'sans' | 'cursive' | 'dancing' | 'serif' | 'rounded' | 'mono' | 'display';
 
-export type LanguageMode = 
+export type LanguageMode =
   | 'en' // English Medium
   | 'hi' // Hindi Medium
-  | 'ur' // Urdu Medium
-  | 'mr' // Marathi Medium
-  | 'sa' // Sanskrit Medium
-  | 'bn' // Bengali Medium
-  | 'gu' // Gujarati Medium
-  | 'ta' // Tamil Medium
-  | 'te' // Telugu Medium
-  | 'pa' // Punjabi Medium
-  | 'ml' // Malayalam Medium
-  | 'kn' // Kannada Medium
-  | 'or' // Odia Medium
-  | 'as' // Assamese Medium
-  | 'ne' // Nepali Medium
-  | 'ks' // Kashmiri Medium
-  | 'sd' // Sindhi Medium
-  | 'kok' // Konkani Medium
-  | 'mni' // Manipuri Medium
-  | 'brx' // Bodo Medium
-  | 'mai' // Maithili Medium
-  | 'fr' // French
-  | 'de' // German
-  | 'es' // Spanish
-  | 'ar'; // Arabic
+  | 'ur'; // Urdu Medium
 
 export interface TrackerState {
   version: number;
@@ -371,17 +349,15 @@ export interface TrackerState {
 
 export type ThemeMode = 'dark' | 'light' | 'gold' | 'matrix' | 'cyberpunk';
 
-export type ActiveScreen = 
-  | 'onboarding' 
-  | 'dashboard' 
-  | 'chapters' 
+export type ActiveScreen =
+  | 'onboarding'
+  | 'dashboard'
+  | 'chapters'
   | 'practice'
   | 'planner'
   | 'resources'
-  | 'focus' 
-  | 'insights' 
-  | 'settings'
-  | 'aura-ai';
+  | 'insights'
+  | 'settings';
 
 export interface SubjectPaceCalculation {
   subjectId: string;

@@ -13,15 +13,17 @@ interface LaunchPortalTransitionProps {
   firstPaperDate?: string;
   streakDays?: number;
   selectedSubjectsCount?: number;
+  forcePlay?: boolean;
   onBeforeMeasure?: () => void;
   onGlideStart?: (targetKind: BrandLogoTargetKind) => void;
   onComplete: (targetKind: BrandLogoTargetKind) => void;
   autoDurationMs?: number;
 }
 
-type EntranceStage = 'preloading' | 'video' | 'transforming' | 'gliding';
+type EntranceStage = 'video' | 'transforming' | 'gliding';
 
 const ENTRANCE_SQUARE_VIDEO_URL = getAppAssetUrl('assets/goalbeam-entrance-square.mp4?v=2');
+const ENTRANCE_SQUARE_VIDEO_FALLBACK_URL = '/assets/goalbeam-entrance-square.mp4?v=2';
 
 export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   mode,
@@ -32,11 +34,10 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   onComplete,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [stage, setStage] = useState<EntranceStage>('preloading');
+  const [stage, setStage] = useState<EntranceStage>('video');
   const [activeBeat, setActiveBeat] = useState<number>(1);
   const [isPainted, setIsPainted] = useState<boolean>(false);
-  const [preloadProgress, setPreloadProgress] = useState<number>(6);
-  const [preloadedVideoUrl, setPreloadedVideoUrl] = useState<string | null>(null);
+  const [videoSrc, setVideoSrc] = useState<string>(ENTRANCE_SQUARE_VIDEO_URL);
   const [videoReady, setVideoReady] = useState<boolean>(false);
   const [videoFailed, setVideoFailed] = useState<boolean>(false);
   const [isLogoReady, setIsLogoReady] = useState<boolean>(false);
@@ -48,8 +49,11 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   const emblemRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const logoImgRef = useRef<HTMLImageElement>(null);
-  const objectUrlRef = useRef<string | null>(null);
   const isLogoReadyRef = useRef<boolean>(false);
+  const videoFailedRef = useRef<boolean>(false);
+  const triedDirectFallbackRef = useRef<boolean>(
+    ENTRANCE_SQUARE_VIDEO_URL === ENTRANCE_SQUARE_VIDEO_FALLBACK_URL
+  );
   const onBeforeMeasureRef = useRef(onBeforeMeasure);
   const onGlideStartRef = useRef(onGlideStart);
   const onCompleteRef = useRef(onComplete);
@@ -82,167 +86,8 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     };
   }, []);
 
-  // Preload entrance video completely before switching into playback so it runs uninterrupted
   useEffect(() => {
     if (!isPainted) return;
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-
-    if (prefersReduced) {
-      onCompleteRef.current('hero');
-      return;
-    }
-
-    let cancelled = false;
-    const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    let progressIntervalId = 0;
-
-    const finishPreloadFallback = () => {
-      if (cancelled) return;
-      setPreloadProgress(100);
-      setPreloadedVideoUrl((prev) => prev || ENTRANCE_SQUARE_VIDEO_URL);
-      setStage((cur) => (cur === 'preloading' ? 'video' : cur));
-    };
-
-    // Smooth visual progress floor while headers/stream arrive
-    progressIntervalId = window.setInterval(() => {
-      setPreloadProgress((prev) => (prev < 82 ? Math.min(82, prev + 3) : prev));
-    }, 180);
-
-    // 9s slow-network safety guard so startup never stalls indefinitely
-    const maxPreloadTimerId = window.setTimeout(() => {
-      abortCtrl?.abort();
-      finishPreloadFallback();
-    }, 9000);
-
-    const preloadVideoStream = async () => {
-      try {
-        const res = await fetch(ENTRANCE_SQUARE_VIDEO_URL, {
-          signal: abortCtrl?.signal,
-          cache: 'force-cache',
-        });
-        if (!res.ok) {
-          throw new Error(`Video HTTP ${res.status}`);
-        }
-
-        const totalBytes = Number(res.headers.get('content-length') || 0);
-        let blob: Blob;
-
-        if (res.body && typeof res.body.getReader === 'function') {
-          const reader = res.body.getReader();
-          const chunks: Uint8Array[] = [];
-          let loadedBytes = 0;
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (cancelled) return;
-            if (done) break;
-            if (value) {
-              chunks.push(value);
-              loadedBytes += value.byteLength;
-              if (totalBytes > 0) {
-                const pct = Math.max(10, Math.min(98, Math.round((loadedBytes / totalBytes) * 100)));
-                setPreloadProgress(pct);
-              } else {
-                setPreloadProgress((prev) => Math.min(94, prev + 4));
-              }
-            }
-          }
-          blob = new Blob(chunks as BlobPart[], {
-            type: res.headers.get('content-type') || 'video/mp4',
-          });
-        } else {
-          blob = await res.blob();
-        }
-
-        if (cancelled) return;
-        window.clearInterval(progressIntervalId);
-        window.clearTimeout(maxPreloadTimerId);
-
-        if (blob.size > 0 && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-          const objUrl = URL.createObjectURL(blob);
-          objectUrlRef.current = objUrl;
-          setPreloadProgress(100);
-          setPreloadedVideoUrl(objUrl);
-        } else {
-          finishPreloadFallback();
-        }
-      } catch {
-        if (!cancelled) {
-          window.clearInterval(progressIntervalId);
-          window.clearTimeout(maxPreloadTimerId);
-          finishPreloadFallback();
-        }
-      }
-    };
-
-    void preloadVideoStream();
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(progressIntervalId);
-      window.clearTimeout(maxPreloadTimerId);
-      abortCtrl?.abort();
-    };
-  }, [isPainted]);
-
-  // Revoke object URL on unmount
-  useEffect(() => {
-    return () => {
-      if (objectUrlRef.current && typeof URL !== 'undefined') {
-        try {
-          URL.revokeObjectURL(objectUrlRef.current);
-        } catch {}
-        objectUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  // Once the buffered <video> is decoded & ready (canplaythrough), transition smoothly into video playback
-  useEffect(() => {
-    if (stage !== 'preloading' || !preloadedVideoUrl) return;
-    if (videoFailed) {
-      setStage('video');
-      return;
-    }
-
-    const v = videoRef.current;
-    let active = true;
-
-    const enterVideoStage = () => {
-      if (!active) return;
-      setVideoReady(true);
-      setPreloadProgress(100);
-      setStage('video');
-    };
-
-    if (v && v.readyState >= 3) {
-      enterVideoStage();
-      return () => {
-        active = false;
-      };
-    }
-
-    const waitCap = window.setTimeout(enterVideoStage, 1200);
-    return () => {
-      active = false;
-      window.clearTimeout(waitCap);
-    };
-  }, [stage, preloadedVideoUrl, videoReady, videoFailed]);
-
-  useEffect(() => {
-    if (!isPainted || stage === 'preloading') return;
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-
-    if (prefersReduced) {
-      onCompleteRef.current('hero');
-      return;
-    }
 
     let cancelled = false;
     let glideStarted = false;
@@ -369,30 +214,35 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       }, TRANSFORM_HOLD_MS);
     };
 
+    const triggerVideoFallbackFinish = () => {
+      if (cancelled || finishingStarted) return;
+      videoFailedRef.current = true;
+      setVideoFailed(true);
+      setActiveBeat(6);
+      setLoadingProgress(86);
+      fallbackTimerId = window.setTimeout(beginFinishingSequence, 1000);
+    };
+
     const startVideoPlayback = async () => {
       const v = videoRef.current;
-      if (!v || cancelled) return;
+      if (!v || cancelled || videoFailedRef.current) return;
 
-      // Keep muted on initial welcome launch so every browser autoplays reliably;
-      // try unmuted cleanly after interactive transitions (onboarding/tour complete) with muted fallback.
+      // Always default to muted so browsers autoplay reliably without blocking;
+      // allow unmuted attempt only on interactive replays with instant muted fallback.
       const allowSoundAttempt = mode !== 'welcome-launch';
       v.muted = !allowSoundAttempt;
-      v.currentTime = 0;
+      v.defaultMuted = !allowSoundAttempt;
 
       try {
         await v.play();
       } catch {
         if (cancelled) return;
         v.muted = true;
+        v.defaultMuted = true;
         try {
           await v.play();
         } catch {
-          if (!cancelled) {
-            setVideoFailed(true);
-            setActiveBeat(6);
-            setLoadingProgress(86);
-            fallbackTimerId = window.setTimeout(beginFinishingSequence, 1100);
-          }
+          // Wait for canplay event or stall check instead of immediately aborting
         }
       }
     };
@@ -400,7 +250,14 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     const syncTimelineFromVideo = () => {
       if (cancelled || finishingStarted) return;
       const v = videoRef.current;
-      if (v && !videoFailed) {
+      if (v && !videoFailedRef.current) {
+        if (v.readyState >= 2 && !videoReady) {
+          setVideoReady(true);
+        }
+        if (v.paused && !v.ended && v.readyState >= 2) {
+          v.muted = true;
+          v.play().catch(() => {});
+        }
         const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
         const cur = Math.max(0, v.currentTime || 0);
         if (cur > lastObservedVideoTime) {
@@ -439,22 +296,24 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       rafId = window.requestAnimationFrame(syncTimelineFromVideo);
     };
 
-    // Guard against sluggish video decoding so the app never stalls indefinitely
+    // Guard against unplayable/offline video only if nothing decoded or buffered after 5.5s
     stallCheckTimerId = window.setTimeout(() => {
       if (cancelled || finishingStarted) return;
       const v = videoRef.current;
-      if (!v || v.currentTime < 0.2) {
-        setVideoFailed(true);
-        setActiveBeat(6);
-        setLoadingProgress(86);
-        fallbackTimerId = window.setTimeout(beginFinishingSequence, 1000);
+      if (!v) {
+        triggerVideoFallbackFinish();
+        return;
       }
-    }, 3800);
+      const isActivelyPlaying = v.currentTime >= 0.1 || (!v.paused && v.readyState >= 2);
+      if (!isActivelyPlaying && v.readyState < 2 && v.networkState !== 2) {
+        triggerVideoFallbackFinish();
+      }
+    }, 5500);
 
-    // Hard 11.2s safety ceiling
+    // Hard 12.5s safety ceiling
     const maxCeilingTimer = window.setTimeout(() => {
       beginFinishingSequence();
-    }, 11200);
+    }, 12500);
 
     void startVideoPlayback();
     rafId = window.requestAnimationFrame(syncTimelineFromVideo);
@@ -468,7 +327,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       window.clearTimeout(stallCheckTimerId);
       window.clearTimeout(maxCeilingTimer);
     };
-  }, [isPainted, stage === 'preloading', mode, targetPercentage, videoFailed]);
+  }, [isPainted, mode, targetPercentage]);
 
   const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -484,7 +343,25 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     markLogoReady();
   };
 
-  const isPreloading = stage === 'preloading';
+  const handleVideoReady = () => {
+    setVideoReady(true);
+    const v = videoRef.current;
+    if (v && v.paused && !v.ended && !videoFailedRef.current) {
+      v.muted = true;
+      v.play().catch(() => {});
+    }
+  };
+
+  const handleVideoError = () => {
+    if (!triedDirectFallbackRef.current) {
+      triedDirectFallbackRef.current = true;
+      setVideoSrc(ENTRANCE_SQUARE_VIDEO_FALLBACK_URL);
+      return;
+    }
+    videoFailedRef.current = true;
+    setVideoFailed(true);
+  };
+
   const isTransforming = stage === 'transforming';
   const isGliding = stage === 'gliding';
   const showSettledLogo = isTransforming || isGliding || videoFailed;
@@ -530,152 +407,93 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         />
       </div>
 
-      {/* Pre-Video Loading Screen: Strictly Bold Text + Clean Linear Bar (Zero Circles / Geometric Line Shapes) */}
-      {isPreloading && (
-        <div className="relative z-20 w-full max-w-sm px-4 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-none">
-            <span className="brand-wordmark">GOALBEAM</span>
-          </div>
-
-          <h2
-            className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            Website is starting, please wait...
-          </h2>
-
-          <p
-            className="text-xs sm:text-sm font-medium"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            Preparing entrance experience for smooth playback
-          </p>
-
-          <div className="w-full max-w-[280px] sm:max-w-[320px] space-y-2 pt-1">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span style={{ color: 'var(--text-secondary)' }}>Buffering Entrance</span>
-              <span
-                className="font-mono font-extrabold tabular-nums"
-                style={{ color: 'var(--accent-primary)' }}
-              >
-                {preloadProgress}%
-              </span>
-            </div>
-
-            <div
-              className="w-full h-2 rounded-sm overflow-hidden"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                border: '1px solid var(--border-color)',
-              }}
-            >
-              <div
-                className="h-full transition-all duration-150"
-                style={{
-                  width: `${preloadProgress}%`,
-                  background: 'linear-gradient(90deg, var(--accent-primary), #38bdf8, #fbbf24)',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Hidden while buffering so browser decodes video stream immediately without flicker */}
-      {preloadedVideoUrl && !videoFailed && isPreloading && (
-        <video
-          ref={videoRef}
-          src={preloadedVideoUrl}
-          playsInline
-          muted
-          preload="auto"
-          onCanPlayThrough={() => setVideoReady(true)}
-          onCanPlay={() => setVideoReady(true)}
-          onError={() => setVideoFailed(true)}
-          className="sr-only"
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Centered 1:1 Square Animated Logo Stage (Revealed once video is ready) */}
-      {!isPreloading && (
-        <div className="relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible">
+      {/* Centered 1:1 Square Animated Logo Video Stage (Visible Immediately on Open) */}
+      <div
+        className="relative z-10 w-full max-w-md flex flex-col items-center justify-center text-center overflow-visible"
+        style={{
+          opacity: isPainted ? 1 : 0,
+          transition: 'opacity 220ms ease-out',
+        }}
+      >
+        <div
+          ref={emblemRef}
+          className="relative flex items-center justify-center overflow-visible"
+          style={{
+            width: 'clamp(12rem, 42vmin, 18.5rem)',
+            height: 'clamp(12rem, 42vmin, 18.5rem)',
+            borderRadius: isGliding ? '9999px' : '1.5rem',
+            transform: glideTransform,
+            transformOrigin: 'center center',
+            transition: isGliding
+              ? 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 520ms ease-out'
+              : 'border-radius 400ms ease-out',
+            willChange: 'transform',
+          }}
+        >
+          {/* Subtle Architectural Corner Frame While Square Animation Plays */}
           <div
-            ref={emblemRef}
-            className="relative flex items-center justify-center overflow-visible"
+            aria-hidden="true"
+            className="absolute -inset-2 pointer-events-none"
             style={{
-              width: 'clamp(12rem, 42vmin, 18.5rem)',
-              height: 'clamp(12rem, 42vmin, 18.5rem)',
-              borderRadius: isGliding ? '9999px' : '1.5rem',
-              transform: glideTransform,
-              transformOrigin: 'center center',
-              transition: isGliding
-                ? 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 520ms ease-out'
-                : 'border-radius 400ms ease-out',
-              willChange: 'transform',
+              borderRadius: isGliding ? '9999px' : '1.75rem',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              opacity: isGliding ? 0 : 1,
+              transition: 'opacity 320ms ease-out',
             }}
-          >
-            {/* Subtle Architectural Corner Frame While Square Animation Plays */}
+          />
+
+          {isTransforming && (
             <div
               aria-hidden="true"
-              className="absolute -inset-2 pointer-events-none"
+              className="absolute -inset-1.5 rounded-3xl pointer-events-none logo-fusion-ring"
               style={{
-                borderRadius: isGliding ? '9999px' : '1.75rem',
-                border: '1px solid rgba(56, 189, 248, 0.24)',
-                opacity: isGliding ? 0 : 1,
-                transition: 'opacity 320ms ease-out',
+                border: '1.5px solid rgba(56, 189, 248, 0.78)',
+                boxShadow: '0 0 24px rgba(56, 189, 248, 0.45)',
               }}
             />
+          )}
 
-            {isTransforming && (
-              <div
-                aria-hidden="true"
-                className="absolute -inset-1.5 rounded-3xl pointer-events-none logo-fusion-ring"
+          {/* Square Obsidian Frame Matching Cropped 1:1 Video */}
+          <div
+            className="keep-dark-surface relative w-full h-full aspect-square overflow-hidden"
+            style={{
+              backgroundColor: '#050811',
+              borderRadius: isGliding ? '9999px' : '1.5rem',
+              border: isGliding
+                ? '1px solid rgba(56, 189, 248, 0.25)'
+                : isTransforming
+                ? '2px solid rgba(103, 232, 249, 0.85)'
+                : '1.5px solid rgba(56, 189, 248, 0.42)',
+              boxShadow: isGliding
+                ? '0 0 12px rgba(6, 182, 212, 0.16)'
+                : isTransforming
+                ? '0 0 42px rgba(56, 189, 248, 0.46), 0 0 24px rgba(251, 191, 36, 0.28)'
+                : '0 22px 52px rgba(2, 6, 23, 0.68), 0 0 30px rgba(56, 189, 248, 0.16)',
+              transition:
+                'box-shadow 480ms ease-out, border-color 480ms ease-out, border-radius 520ms ease-out',
+            }}
+          >
+            {/* 1:1 Cropped 10-Second Square AI Reveal Video */}
+            {!videoFailed && (
+              <video
+                ref={videoRef}
+                src={videoSrc}
+                autoPlay
+                playsInline
+                muted
+                preload="auto"
+                onLoadedData={handleVideoReady}
+                onCanPlay={handleVideoReady}
+                onCanPlayThrough={handleVideoReady}
+                onPlaying={handleVideoReady}
+                onError={handleVideoError}
+                className="relative z-10 w-full h-full object-cover object-center block pointer-events-none select-none"
                 style={{
-                  border: '1.5px solid rgba(56, 189, 248, 0.78)',
-                  boxShadow: '0 0 24px rgba(56, 189, 248, 0.45)',
+                  opacity: showSettledLogo ? 0 : videoReady ? 1 : 0.96,
+                  transition: 'opacity 360ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
             )}
-
-            {/* Square Obsidian Frame Matching Cropped 1:1 Video */}
-            <div
-              className="keep-dark-surface relative w-full h-full aspect-square overflow-hidden"
-              style={{
-                backgroundColor: '#050811',
-                borderRadius: isGliding ? '9999px' : '1.5rem',
-                border: isGliding
-                  ? '1px solid rgba(56, 189, 248, 0.25)'
-                  : isTransforming
-                  ? '2px solid rgba(103, 232, 249, 0.85)'
-                  : '1.5px solid rgba(56, 189, 248, 0.42)',
-                boxShadow: isGliding
-                  ? '0 0 12px rgba(6, 182, 212, 0.16)'
-                  : isTransforming
-                  ? '0 0 42px rgba(56, 189, 248, 0.46), 0 0 24px rgba(251, 191, 36, 0.28)'
-                  : '0 22px 52px rgba(2, 6, 23, 0.68), 0 0 30px rgba(56, 189, 248, 0.16)',
-                transition:
-                  'box-shadow 480ms ease-out, border-color 480ms ease-out, border-radius 520ms ease-out',
-              }}
-            >
-              {/* 1:1 Cropped 10-Second Square AI Reveal Video */}
-              {!videoFailed && (
-                <video
-                  ref={videoRef}
-                  src={preloadedVideoUrl || ENTRANCE_SQUARE_VIDEO_URL}
-                  playsInline
-                  autoPlay
-                  muted
-                  preload="auto"
-                  onCanPlay={() => setVideoReady(true)}
-                  onError={() => setVideoFailed(true)}
-                  className="relative z-10 w-full h-full object-cover object-center block pointer-events-none select-none"
-                  style={{
-                    opacity: showSettledLogo ? 0 : videoReady ? 1 : 0.92,
-                    transition: 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)',
-                  }}
-                />
-              )}
 
               {/* Official Logo Lock Layer (Seamless Crossfade at End / Fallback) */}
               {!useLogoFallback ? (
@@ -813,7 +631,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
             </div>
           </div>
         </div>
-      )}
     </div>
   );
 };

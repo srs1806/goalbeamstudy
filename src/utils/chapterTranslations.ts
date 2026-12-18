@@ -11,7 +11,7 @@ import { LanguageMode } from '../types/tracker';
  *   always keep their chapters in English.
  */
 
-const SUBJECT_NAMES: Partial<Record<LanguageMode, Record<string, string>>> = {
+const SUBJECT_NAMES: Partial<Record<string, Record<string, string>>> = {
   en: {},
   or: { science: 'ବିଜ୍ଞାନ (Science)', maths: 'ଗଣିତ (Mathematics)', sst: 'ସାମାଜିକ ବିଜ୍ଞାନ (Social Science)', odia_013: 'ଓଡ଼ିଆ (Odia)' },
   as: { science: 'বিজ্ঞান (Science)', maths: 'গণিত (Mathematics)', sst: 'সমাজ বিজ্ঞান (Social Science)', assamese_014: 'অসমীয়া (Assamese)' },
@@ -173,7 +173,7 @@ const SUBJECT_NAMES: Partial<Record<LanguageMode, Record<string, string>>> = {
  * Non-medium subjects (English, Communicative English, IT 402, AI 417, Computer Applications, etc.)
  * are intentionally NOT in this map so their chapters always remain in English.
  */
-const CHAPTER_TRANSLATIONS: Record<string, Partial<Record<LanguageMode, string>>> = {
+const CHAPTER_TRANSLATIONS: Record<string, Partial<Record<string, string>>> = {
   // ============================================================================
   // 1. SCIENCE (086) - Printed in CBSE Mediums
   // ============================================================================
@@ -831,7 +831,7 @@ const CHAPTER_TRANSLATIONS: Record<string, Partial<Record<LanguageMode, string>>
   },
 };
 
-const GROUP_TRANSLATIONS: Record<string, Partial<Record<LanguageMode, string>>> = {
+const GROUP_TRANSLATIONS: Record<string, Partial<Record<string, string>>> = {
   Chemistry: {
     ur: 'کیمیا (Chemistry)',
     hi: 'रसायन विज्ञान (Chemistry)',
@@ -1021,7 +1021,7 @@ export function getLocalizedGroupName(
   let actualName = groupNameOrId;
   let targetLang: LanguageMode = 'en';
 
-  if (typeof nameOrLang === 'string' && ['en', 'ur', 'hi', 'ta', 'te', 'mr', 'bn', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'sa'].includes(nameOrLang)) {
+  if (typeof nameOrLang === 'string' && ['en', 'ur', 'hi'].includes(nameOrLang)) {
     targetLang = nameOrLang as LanguageMode;
   } else if (typeof nameOrLang === 'string') {
     actualName = nameOrLang;

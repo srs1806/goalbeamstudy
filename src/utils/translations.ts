@@ -15,32 +15,15 @@ export interface LanguageOption {
  * of medium-specific subjects into that medium's language.
  */
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  { code: 'en', name: 'English Medium', nativeName: 'English Medium', flag: '🇬🇧', badge: 'English Medium' },
-  { code: 'hi', name: 'Hindi Medium', nativeName: 'हिंदी माध्यम', flag: '🇮🇳', badge: 'Hindi Medium' },
-  { code: 'ur', name: 'Urdu Medium', nativeName: 'اردو میڈیم', flag: '✍️', badge: 'Urdu Medium' },
-  { code: 'mr', name: 'Marathi Medium', nativeName: 'मराठी माध्यम', flag: '🚩', badge: 'Marathi Medium' },
-  { code: 'ta', name: 'Tamil Medium', nativeName: 'தமிழ் வழி', flag: '🇮🇳', badge: 'Tamil Medium' },
-  { code: 'te', name: 'Telugu Medium', nativeName: 'తెలుగు మీడియం', flag: '🇮🇳', badge: 'Telugu Medium' },
-  { code: 'bn', name: 'Bengali Medium', nativeName: 'বাংলা মাধ্যম', flag: '🇮🇳', badge: 'Bengali Medium' },
-  { code: 'gu', name: 'Gujarati Medium', nativeName: 'ગુજરાતી માધ્યમ', flag: '🇮🇳', badge: 'Gujarati Medium' },
-  { code: 'pa', name: 'Punjabi Medium', nativeName: 'ਪੰਜਾਬੀ ਮਾਧਿਅਮ', flag: '🇮🇳', badge: 'Punjabi Medium' },
-  { code: 'sa', name: 'Sanskrit Medium', nativeName: 'संस्कृत माध्यमम्', flag: '🕉️', badge: 'Sanskrit Medium' },
-  { code: 'ml', name: 'Malayalam Medium', nativeName: 'മലയാളം മീഡിയം', flag: '🇮🇳', badge: 'Malayalam Medium' },
-  { code: 'kn', name: 'Kannada Medium', nativeName: 'ಕನ್ನಡ ಮಾಧ್ಯಮ', flag: '🇮🇳', badge: 'Kannada Medium' },
-  { code: 'or', name: 'Odia Medium', nativeName: 'ଓଡ଼ିଆ ମାଧ୍ୟମ', flag: '🇮🇳', badge: 'Odia Medium' },
-  { code: 'as', name: 'Assamese Medium', nativeName: 'অসমীয়া মাধ্যম', flag: '🇮🇳', badge: 'Assamese Medium' },
-  { code: 'ne', name: 'Nepali Medium', nativeName: 'नेपाली माध्यम', flag: '🏔️', badge: 'Nepali Medium' },
-  { code: 'ks', name: 'Kashmiri Medium', nativeName: 'کٲشُر / कॉशुर', flag: '🇮🇳', badge: 'Kashmiri Medium' },
-  { code: 'sd', name: 'Sindhi Medium', nativeName: 'सिन्धी / سنڌي', flag: '🇮🇳', badge: 'Sindhi Medium' },
-  { code: 'kok', name: 'Konkani Medium', nativeName: 'कोंकणी माध्यम', flag: '🇮🇳', badge: 'Konkani Medium' },
-  { code: 'mni', name: 'Manipuri Medium', nativeName: 'মৈতৈলোন্ / মণিপুরী', flag: '🇮🇳', badge: 'Manipuri Medium' },
-  { code: 'brx', name: 'Bodo Medium', nativeName: 'बर\' / बोडो', flag: '🇮🇳', badge: 'Bodo Medium' },
-  { code: 'mai', name: 'Maithili Medium', nativeName: 'मैथिली माध्यम', flag: '🇮🇳', badge: 'Maithili Medium' },
-  { code: 'fr', name: 'French Medium', nativeName: 'Français', flag: '🇫🇷', badge: 'French' },
-  { code: 'de', name: 'German Medium', nativeName: 'Deutsch', flag: '🇩🇪', badge: 'German' },
-  { code: 'es', name: 'Spanish Medium', nativeName: 'Español', flag: '🇪🇸', badge: 'Spanish' },
-  { code: 'ar', name: 'Arabic Medium', nativeName: 'العربية', flag: '🇦🇪', badge: 'Arabic' },
+  { code: 'en', name: 'English Medium', nativeName: 'English Medium', flag: '🇬🇧', badge: 'CBSE English' },
+  { code: 'hi', name: 'Hindi Medium', nativeName: 'हिंदी माध्यम', flag: '🇮🇳', badge: 'CBSE Hindi' },
+  { code: 'ur', name: 'Urdu Medium', nativeName: 'اردو میڈیم', flag: '✍️', badge: 'NCERT Urdu' },
 ];
+
+export function normalizeLanguageMode(raw?: string | null): LanguageMode {
+  if (raw === 'hi' || raw === 'ur') return raw;
+  return 'en';
+}
 
 export const ENGLISH_UI_STRINGS: Record<string, string> = {
   // Nav

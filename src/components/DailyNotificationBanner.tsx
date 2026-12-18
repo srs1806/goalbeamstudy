@@ -92,7 +92,7 @@ export const DailyNotificationBanner: React.FC<DailyNotificationBannerProps> = (
               Device Notifications Turned On!
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] truncate">
-              Alerts arrive on your device bar at 5 AM, 12 PM, 4 PM &amp; 9 PM.
+              Exam countdown alerts arrive with 1-tap View Your Target.
             </div>
           </div>
         </div>
@@ -103,7 +103,7 @@ export const DailyNotificationBanner: React.FC<DailyNotificationBannerProps> = (
   return (
     <div
       role="region"
-      aria-label="Daily target device notification prompt"
+      aria-label="Daily exam countdown notification prompt"
       onMouseEnter={() => setIsInteracting(true)}
       onMouseLeave={() => setIsInteracting(false)}
       onFocusCapture={() => setIsInteracting(true)}
@@ -125,7 +125,7 @@ export const DailyNotificationBanner: React.FC<DailyNotificationBannerProps> = (
                 Turn On Device Notifications 🔔
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] leading-snug break-words mt-0.5">
-                Daily target alerts go to your device bar at 5 AM, 12 PM, 4 PM &amp; 9 PM.
+                Get bold exam days remaining alerts with 1-tap &ldquo;View Your Target&rdquo;.
               </p>
             </div>
           </div>

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Sparkles,
-  ExternalLink,
   CheckCircle2,
   ShieldCheck,
   RefreshCw,
@@ -19,6 +18,12 @@ import {
   searchAcrossAllDivisions,
   ResourceItem,
 } from '../data/resourcesData';
+import {
+  InAppReaderDocument,
+  buildInAppDocumentFromResource,
+  IN_APP_OFFICIAL_PORTALS,
+} from '../data/inAppResourceReader';
+import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { LanguageMode } from '../types/tracker';
 import { getLocalizedSubjectName } from '../utils/chapterTranslations';
 import { InfoTooltip } from './InfoTooltip';
@@ -31,26 +36,70 @@ interface LiveResourceSearchProps {
   onRecordStudyActivity?: () => void;
 }
 
-type ResourceTypeFilter = 'all' | 'notes' | 'pyq' | 'sample_papers' | 'pdfs' | 'extra_qa' | 'mcqs' | 'tests';
+type ResourceTypeFilter =
+  | 'all'
+  | 'notes'
+  | 'pyq'
+  | 'sample_papers'
+  | 'pdfs'
+  | 'extra_qa'
+  | 'competency'
+  | 'digraj_sst';
 
-const RESOURCE_TYPE_FILTERS: Array<{ id: ResourceTypeFilter; label: string; categoryMatch?: string[] }> = [
-  { id: 'all', label: 'All Free' },
+const RESOURCE_TYPE_FILTERS: Array<{
+  id: ResourceTypeFilter;
+  label: string;
+  categoryMatch?: string[];
+}> = [
+  { id: 'all', label: 'All Study Packs' },
   { id: 'notes', label: 'Notes & Formulas', categoryMatch: ['revision_notes'] },
   { id: 'pyq', label: 'PYQs', categoryMatch: ['cbse_pyq'] },
   { id: 'sample_papers', label: 'Sample Papers', categoryMatch: ['cbse_sqp'] },
-  { id: 'pdfs', label: 'PDFs & NCERT', categoryMatch: ['ncert_books', 'cfpq_volumes', 'cbse_competency', 'cbse_topper_answers'] },
-  { id: 'extra_qa', label: 'Extra Q&A', categoryMatch: ['extra_qa', 'ncert_solutions', 'reference_books'] },
-  { id: 'mcqs', label: 'MCQs', categoryMatch: ['mcq_tests', 'cbse_competency'] },
-  { id: 'tests', label: 'Online Tests', categoryMatch: ['mcq_tests'] },
+  {
+    id: 'pdfs',
+    label: 'NCERT & Question Banks',
+    categoryMatch: ['ncert_books', 'cfpq_volumes', 'cbse_competency', 'cbse_topper_answers'],
+  },
+  {
+    id: 'extra_qa',
+    label: 'Extra Q&A',
+    categoryMatch: ['extra_qa', 'ncert_solutions', 'reference_books'],
+  },
+  { id: 'competency', label: 'Competency', categoryMatch: ['cbse_competency', 'cfpq_volumes'] },
+  { id: 'digraj_sst', label: 'Digraj SST Pack', categoryMatch: ['digraj_singh_rajput'] },
 ];
 
 const QUICK_SEARCH_PRESETS: Array<{ label: string; query: string; type: ResourceTypeFilter }> = [
-  { label: 'Free Chapter Revision Notes & Formula Sheets', query: 'CBSE Class 10 Chapter Revision Notes Formula Handbook Free PDF', type: 'notes' },
-  { label: 'Past 10-Yr Previous Year Papers (PYQ) & Topper Copies', query: 'CBSE Class 10 Previous Year Board Papers PYQ Solved Toppers Answers PDF', type: 'pyq' },
-  { label: '2026-27 Official SQP, APQ & Marking Schemes', query: 'CBSE Class 10 2026-27 Official Sample Question Paper Additional Practice PDF', type: 'sample_papers' },
-  { label: 'NCERT Textbooks, Exemplar & CBSE Question Bank PDFs', query: 'NCERT Class 10 Textbook Exemplar Problems Official Question Bank PDF', type: 'pdfs' },
-  { label: 'Extra Question Answers, HOTS & Exemplar Solutions', query: 'CBSE Class 10 Extra Important Questions Answers NCERT Exemplar Solutions', type: 'extra_qa' },
-  { label: 'Chapter-wise MCQs & Free Online Timed Mock Tests', query: 'CBSE Class 10 Chapter-wise MCQs Free Online Mock Test Quiz', type: 'tests' },
+  {
+    label: 'Chapter Revision Notes & Formula Sheets',
+    query: 'CBSE Class 10 Chapter Revision Notes Formula Handbook',
+    type: 'notes',
+  },
+  {
+    label: 'Past 10-Yr Previous Year Papers (PYQ) & Topper Playbook',
+    query: 'CBSE Class 10 Previous Year Board Papers PYQ Toppers Answers',
+    type: 'pyq',
+  },
+  {
+    label: '2026-27 Official SQP, APQ & Marking Schemes',
+    query: 'CBSE Class 10 2026-27 Official Sample Question Paper Additional Practice',
+    type: 'sample_papers',
+  },
+  {
+    label: 'NCERT Textbooks, Exemplar & CBSE Question Bank',
+    query: 'NCERT Class 10 Textbook Exemplar Problems Official Question Bank',
+    type: 'pdfs',
+  },
+  {
+    label: 'Extra Question Answers, HOTS & Exemplar Solutions',
+    query: 'CBSE Class 10 Extra Important Questions Answers NCERT Exemplar Solutions',
+    type: 'extra_qa',
+  },
+  {
+    label: 'Digraj Singh Rajput Class 10 SST One-Shot Packs',
+    query: 'Digraj Singh Rajput Class 10 SST History Geography Civics Economics Map Work',
+    type: 'digraj_sst',
+  },
 ];
 
 export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
@@ -61,19 +110,22 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
 }) => {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(defaultSubjectId || 'all');
   const [selectedResourceType, setSelectedResourceType] = useState<ResourceTypeFilter>('all');
+  const [activeDoc, setActiveDoc] = useState<InAppReaderDocument | null>(null);
   const [query, setQuery] = useState<string>(() => {
     if (defaultSubjectId && defaultSubjectId !== 'all') {
       const sub = CLASS_10_SUBJECTS.find((s) => s.id === defaultSubjectId);
-      return sub ? `${sub.name} Notes, PYQs, Sample Papers, MCQs & Tests` : 'CBSE Class 10 2026-27 Free Study Resources';
+      return sub
+        ? `${sub.name} Notes, PYQs, Sample Papers & Solutions`
+        : 'CBSE Class 10 2026-27 Study Resources';
     }
-    return 'CBSE Class 10 2026-27 Notes, PYQs, Sample Papers, MCQs & Mock Tests';
+    return 'CBSE Class 10 2026-27 Notes, PYQs, Sample Papers & NCERT Guides';
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchResult, setSearchResult] = useState<{
     query: string;
-    resultText: string;
-    groundingMetadata: any;
+    summary: string;
+    items: Array<{ title: string; badge: string; portalDoc?: InAppReaderDocument }>;
     timestamp: string;
   } | null>(null);
 
@@ -82,14 +134,14 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
       setSelectedSubjectId(defaultSubjectId);
       const sub = CLASS_10_SUBJECTS.find((s) => s.id === defaultSubjectId);
       if (sub) {
-        const nextQuery = `${sub.name} Notes, PYQs, Sample Paper, MCQs & Online Tests`;
+        const nextQuery = `${sub.name} Notes, PYQs, Sample Paper & Solutions`;
         setQuery(nextQuery);
         handleSearch(nextQuery, defaultSubjectId, selectedResourceType);
       }
     }
   }, [defaultSubjectId]);
 
-  // Instant live matching across all verified local CBSE/NCERT & free study repository items
+  // Instant live matching across all curated local CBSE/NCERT study repository items
   const matchedOfficialDocs = useMemo<ResourceItem[]>(() => {
     let pool = OFFICIAL_RESOURCES;
     if (selectedSubjectId !== 'all') {
@@ -99,9 +151,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
     if (activeFilterMeta?.categoryMatch && activeFilterMeta.categoryMatch.length > 0) {
       pool = pool.filter((r) => activeFilterMeta.categoryMatch!.includes(r.category));
     }
-    const cleanQ = query
-      .replace(/CBSE|Class 10|Official|latest|free|online/gi, '')
-      .trim();
+    const cleanQ = query.replace(/CBSE|Class 10|Official|latest|free|online/gi, '').trim();
     if (cleanQ) {
       const searched = searchAcrossAllDivisions(pool, cleanQ);
       if (searched.length > 0) {
@@ -114,67 +164,15 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
   const buildSmartResult = (q: string, subId: string) => {
     const subObj = CLASS_10_SUBJECTS.find((s) => s.id === subId);
     const subLabel = subObj ? `${subObj.name} (Code ${subObj.code})` : 'All CBSE Class 10 Subjects';
-    const sqpUrl = 'https://cbseacademic.nic.in/SQP_CLASSX_2026-27.html';
-    const qbUrl = 'https://cbseacademic.nic.in/qbclass10.html';
-    const ncertUrl = 'https://ncert.nic.in/exemplar-problems.php?ln=en';
-    const pyqUrl = 'https://www.cbse.gov.in/cbsenew/question-paper.html';
-    const notesUrl = 'https://www.learncbse.in/cbse-class-10-notes/';
-    const testsUrl = 'https://www.selfstudys.com/mcq/cbse/mock-test/class-10th';
-    const googlePdfUrl = `https://www.google.com/search?q=${encodeURIComponent(`CBSE Class 10 ${subObj ? subObj.name : ''} ${q}`)}`;
 
     return {
       query: q,
-      resultText: [
-        `Verified CBSE Class 10 Free Resource Directory (${subLabel})`,
-        ``,
-        `• Official Sample Papers (SQP) & Marking Schemes (2026-27): [Open CBSE Official SQP Table](${sqpUrl})`,
-        `• Official CBSE Question Bank PDFs (Science, Maths, English): [Open CBSE Question Bank](${qbUrl})`,
-        `• NCERT Textbooks & Exemplar Problems: [Open NCERT Exemplar Portal](${ncertUrl})`,
-        `• 10-Year Previous Board Question Papers: [Open CBSE Official PYQ Portal](${pyqUrl})`,
-        `• Free Revision Notes, Extra Q&As & MCQs: [Open LearnCBSE Free Class 10 Notes](${notesUrl})`,
-        `• Free Timed Online MCQ Mock Tests: [Start Free Mock Tests on SelfStudys](${testsUrl})`,
-        `• Direct Web Search for "${q}": [Search CBSE Class 10 Free Resources](${googlePdfUrl})`,
-      ].join('\n'),
-      groundingMetadata: {
-        groundingChunks: [
-          {
-            web: {
-              title: `CBSE Official Sample Question Papers 2026-27 — ${subLabel}`,
-              uri: sqpUrl,
-            },
-          },
-          {
-            web: {
-              title: `CBSE Official Class 10 Question Bank PDFs`,
-              uri: qbUrl,
-            },
-          },
-          {
-            web: {
-              title: `NCERT Official Class 10 Textbooks & Exemplar PDFs`,
-              uri: ncertUrl,
-            },
-          },
-          {
-            web: {
-              title: `Free Chapter Revision Notes & Extra Q&As (LearnCBSE)`,
-              uri: notesUrl,
-            },
-          },
-          {
-            web: {
-              title: `Free Online Timed MCQ Mock Tests (SelfStudys)`,
-              uri: testsUrl,
-            },
-          },
-          {
-            web: {
-              title: `Google Search: ${q}`,
-              uri: googlePdfUrl,
-            },
-          },
-        ],
-      },
+      summary: `In-App CBSE Class 10 Resource Digest ready for ${subLabel}. Tap any verified card below to read complete notes, blueprints, PYQ value points, or NCERT guidelines right inside Goalbeam.`,
+      items: IN_APP_OFFICIAL_PORTALS.slice(0, 6).map((portal) => ({
+        title: portal.title,
+        badge: portal.tag,
+        portalDoc: portal.document,
+      })),
       timestamp: new Date().toISOString(),
     };
   };
@@ -208,8 +206,24 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
       }
 
       const data = await res.json();
-      if (data && (data.resultText || data.groundingMetadata)) {
-        setSearchResult(data);
+      const rawText = typeof data?.resultText === 'string' ? data.resultText : '';
+      const cleanedSummary = rawText
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/^#{1,6}\s+/gm, '')
+        .trim();
+
+      if (cleanedSummary) {
+        setSearchResult({
+          query: q,
+          summary: cleanedSummary,
+          items: IN_APP_OFFICIAL_PORTALS.slice(0, 6).map((portal) => ({
+            title: portal.title,
+            badge: portal.tag,
+            portalDoc: portal.document,
+          })),
+          timestamp: data.timestamp || new Date().toISOString(),
+        });
       } else {
         setSearchResult(buildSmartResult(q, activeSubId));
       }
@@ -225,48 +239,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
     handleSearch();
   }, []);
 
-  // Cleanly format markdown links and strip raw markdown headers/asterisks so mobile cards never overflow
-  const renderFormattedMarkdown = (content: string) => {
-    const cleaned = content
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/\*\*([^*]+)\*\*/g, '$1');
-
-    const linkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
-    const parts: React.ReactNode[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-
-    while ((match = linkRegex.exec(cleaned)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push(cleaned.substring(lastIndex, match.index));
-      }
-      const label = match[1];
-      const url = match[2];
-      parts.push(
-        <a
-          key={match.index}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => onRecordStudyActivity?.()}
-          className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 font-bold underline underline-offset-2 break-words [overflow-wrap:anywhere] max-w-full"
-        >
-          <span className="break-words [overflow-wrap:anywhere]">{label}</span>
-          <ExternalLink className="w-3 h-3 shrink-0" />
-        </a>
-      );
-      lastIndex = match.index + match[0].length;
-    }
-    if (lastIndex < cleaned.length) {
-      parts.push(cleaned.substring(lastIndex));
-    }
-    return parts;
-  };
-
   const activeSubjectObj = CLASS_10_SUBJECTS.find((s) => s.id === selectedSubjectId);
-  const directGoogleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(
-    `CBSE Class 10 ${activeSubjectObj ? activeSubjectObj.name : ''} ${query} free`
-  )}`;
 
   return (
     <div className="rounded-2xl bg-[var(--bg-card)] border border-cyan-500/40 p-3.5 sm:p-5 shadow-xl space-y-4 text-[var(--text-primary)] overflow-hidden min-w-0 max-w-full">
@@ -279,13 +252,13 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm sm:text-base font-black text-[var(--text-primary)] break-words">
-                Live CBSE & NCERT Official Resource Finder
+                In-App CBSE &amp; NCERT Resource Finder
               </h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider border border-emerald-500/40 flex items-center gap-1 max-w-full">
                 <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
-                <span className="break-words">Real-Time Verified</span>
+                <span className="break-words">100% In-App Readers</span>
               </span>
-              <InfoTooltip text="Instant search across verified CBSE SQPs, NCERT books, Competency Banks, and live web portals." />
+              <InfoTooltip text="Instant search across curated CBSE SQPs, NCERT guides, Competency Banks, and study digests — every pack opens right inside Goalbeam." />
             </div>
           </div>
         </div>
@@ -295,56 +268,48 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 border border-rose-500/75 hover:border-rose-400 self-end sm:self-auto cursor-pointer shrink-0 transition-colors"
-            title="Close Live Resource Finder"
+            title="Close Resource Finder"
           >
             <X className="w-5 h-5" />
           </button>
         )}
       </div>
 
-      {/* Subject Filter Selector */}
+      {/* Subject Filter Dropdown */}
       <div className="space-y-1.5 min-w-0">
         <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)] flex-wrap gap-1">
-          <span>Filter by CBSE Subject:</span>
+          <label htmlFor="live-resource-subject-select">Filter by CBSE Subject:</label>
           <span>{CLASS_10_SUBJECTS.length} Subjects Supported</span>
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none max-w-full">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedSubjectId('all');
+        <select
+          id="live-resource-subject-select"
+          aria-label="Filter resources by CBSE subject"
+          value={selectedSubjectId}
+          onChange={(e) => {
+            const val = e.target.value;
+            setSelectedSubjectId(val);
+            if (val === 'all') {
               const newQ = 'CBSE Class 10 2026-27 Official Sample Papers & Syllabus';
               setQuery(newQ);
               handleSearch(newQ, 'all');
-            }}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
-              selectedSubjectId === 'all'
-                ? 'bg-cyan-500 text-slate-950 font-black border-blue-500/70 shadow-sm'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-blue-500/55 hover:border-blue-400'
-            }`}
-          >
-            All Subjects
-          </button>
+            } else {
+              const sub = CLASS_10_SUBJECTS.find((s) => s.id === val);
+              const newQ = sub
+                ? `${sub.name} (Code ${sub.code}) Official Sample Paper Marking Scheme & Syllabus`
+                : 'CBSE Class 10 2026-27 Study Resources';
+              setQuery(newQ);
+              handleSearch(newQ, val);
+            }
+          }}
+          className="w-full px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-cyan-400 focus:border-cyan-400 text-xs sm:text-sm font-bold text-[var(--text-primary)] cursor-pointer outline-none"
+        >
+          <option value="all">All Subjects ({CLASS_10_SUBJECTS.length} Supported)</option>
           {CLASS_10_SUBJECTS.map((sub) => (
-            <button
-              key={sub.id}
-              type="button"
-              onClick={() => {
-                setSelectedSubjectId(sub.id);
-                const newQ = `${sub.name} (Code ${sub.code}) Official Sample Paper Marking Scheme & Syllabus`;
-                setQuery(newQ);
-                handleSearch(newQ, sub.id);
-              }}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
-                selectedSubjectId === sub.id
-                  ? 'bg-cyan-500 text-slate-950 font-black border-blue-500/70 shadow-sm'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-blue-500/55 hover:border-blue-400'
-              }`}
-            >
-              {getLocalizedSubjectName(sub.id, sub.name, language)}
-            </button>
+            <option key={sub.id} value={sub.id}>
+              {getLocalizedSubjectName(sub.id, sub.name, language)} (Code {sub.code})
+            </option>
           ))}
-        </div>
+        </select>
       </div>
 
       {/* Search Input & Action Buttons */}
@@ -357,7 +322,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             onSubmit={() => handleSearch()}
             placeholder="Type chapter, subject code, sample paper, or syllabus topic..."
             maxHeightPx={110}
-            ariaLabel="Search live CBSE and NCERT resources"
+            ariaLabel="Search CBSE and NCERT resources"
             className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs border border-[var(--border-color)] focus:outline-none focus:border-cyan-400 transition-colors"
           />
           {query && (
@@ -387,22 +352,10 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>Find Live Resources</span>
+                <span>Find In-App Packs</span>
               </>
             )}
           </button>
-
-          <a
-            href={directGoogleSearchUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => onRecordStudyActivity?.()}
-            className="px-3 py-2.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/65 text-blue-300 font-bold text-xs flex items-center justify-center gap-1 shrink-0 transition-all"
-            title="Open live Google search for official CBSE & NCERT PDFs"
-          >
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-            <span>Web PDF</span>
-          </a>
         </div>
       </div>
 
@@ -417,8 +370,8 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
               const subName = activeSubjectObj ? activeSubjectObj.name : 'All Subjects';
               const nextQ =
                 rt.id === 'all'
-                  ? `CBSE Class 10 ${subName} Notes, PYQs, Sample Papers, MCQs & Mock Tests`
-                  : `CBSE Class 10 ${subName} ${rt.label} free online`;
+                  ? `CBSE Class 10 ${subName} Notes, PYQs, Sample Papers & NCERT Guides`
+                  : `CBSE Class 10 ${subName} ${rt.label}`;
               setQuery(nextQ);
               handleSearch(nextQ, selectedSubjectId, rt.id);
             }}
@@ -459,15 +412,15 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
         </div>
       )}
 
-      {/* Instant Matched Official Documents Grid */}
+      {/* Instant Matched In-App Documents Grid */}
       <div className="space-y-2.5 pt-1 min-w-0">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-xs font-extrabold text-cyan-400 flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Direct Official Documents ({matchedOfficialDocs.length} Ready to Open)</span>
+            <span>Verified In-App Documents ({matchedOfficialDocs.length} Ready to Read)</span>
           </span>
           <span className="text-[10px] text-[var(--text-secondary)]">
-            Click any card to open official PDF / Portal
+            Click any card to read right inside Goalbeam
           </span>
         </div>
 
@@ -475,15 +428,16 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           {matchedOfficialDocs.map((doc) => {
             const catMeta = RESOURCE_CATEGORIES.find((c) => c.key === doc.category);
             return (
-              <a
+              <button
                 key={doc.id}
-                href={doc.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onRecordStudyActivity?.()}
-                className="p-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-main)] border border-[var(--border-color)] hover:border-cyan-400 transition-all flex flex-col justify-between gap-2 group min-w-0 overflow-hidden"
+                type="button"
+                onClick={() => {
+                  onRecordStudyActivity?.();
+                  setActiveDoc(buildInAppDocumentFromResource(doc, 'primary'));
+                }}
+                className="p-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-main)] border border-[var(--border-color)] hover:border-cyan-400 transition-all flex flex-col justify-between gap-2 group min-w-0 overflow-hidden text-left cursor-pointer"
               >
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-1 w-full">
                   <div className="flex items-center justify-between gap-1.5 flex-wrap min-w-0">
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 break-words max-w-full">
                       {catMeta?.shortLabel || doc.category}
@@ -496,111 +450,82 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
                     <ExpandableText text={doc.title} maxChars={95} />
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-color)]/60 text-[10px] text-[var(--text-secondary)] min-w-0 flex-wrap">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-color)]/60 text-[10px] text-[var(--text-secondary)] min-w-0 flex-wrap w-full">
                   <span className="break-words [overflow-wrap:anywhere]">{doc.source}</span>
                   <span className="font-bold text-cyan-400 flex items-center gap-1 shrink-0 ml-auto">
-                    <span>Open</span>
-                    <ExternalLink className="w-3 h-3 shrink-0" />
+                    <span>Read In-App</span>
+                    <BookOpen className="w-3 h-3 shrink-0" />
                   </span>
                 </div>
-              </a>
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* Loading state for AI Grounding */}
+      {/* Loading state */}
       {isLoading && (
         <div className="p-4 rounded-xl bg-[var(--bg-elevated)]/50 border border-cyan-500/30 text-center space-y-2 animate-in fade-in">
           <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
             <Globe className="w-5 h-5 animate-spin" />
           </div>
           <div className="text-xs font-bold text-[var(--text-primary)]">
-            Verifying Live CBSE & NCERT Portals...
+            Preparing In-App CBSE &amp; NCERT Digests...
           </div>
         </div>
       )}
 
-      {/* Live Grounded Web Result & Citations */}
+      {/* Curated In-App Study Digest & Portal Readers */}
       {searchResult && !isLoading && (
         <div className="space-y-3 p-3 sm:p-4 rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/30 animate-in fade-in overflow-hidden min-w-0">
           <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-[var(--border-color)] min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="text-xs font-bold text-emerald-400 break-words">
-                Live Web Grounded Links & Summary
+                In-App Curated CBSE Digests &amp; Official Portal Readers
               </span>
             </div>
             <span className="text-[10px] text-[var(--text-secondary)] font-mono shrink-0">
-              Updated {new Date(searchResult.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              Updated{' '}
+              {new Date(searchResult.timestamp).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
             </span>
           </div>
 
-          {/* Extracted Direct PDF Links from Google Search Data */}
-          {Array.isArray((searchResult as any).pdfLinks) &&
-            (searchResult as any).pdfLinks.length > 0 && (
-              <div className="space-y-1.5 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 overflow-hidden min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
-                  <FileText className="w-3 h-3 shrink-0" />
-                  <span>Direct PDF &amp; Official Portal Links (Google Search Verified):</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
+            {searchResult.items.map((item, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  onRecordStudyActivity?.();
+                  if (item.portalDoc) {
+                    setActiveDoc(item.portalDoc);
+                  }
+                }}
+                className="px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-[var(--bg-card)] hover:bg-cyan-500/15 text-cyan-300 border border-blue-500/60 hover:border-blue-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden text-left cursor-pointer"
+              >
+                <span className="break-words [overflow-wrap:anywhere] min-w-0 flex-1">
+                  {item.title}
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
-                  {(searchResult as any).pdfLinks.map((pdfItem: { title: string; url: string; isPdf?: boolean }, idx: number) => (
-                    <a
-                      key={idx}
-                      href={pdfItem.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => onRecordStudyActivity?.()}
-                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[var(--bg-card)] hover:bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:border-emerald-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden"
-                    >
-                      <span className="break-words [overflow-wrap:anywhere] min-w-0 flex-1">
-                        {pdfItem.isPdf ? '📄 PDF: ' : '🌐 '}
-                        {pdfItem.title}
-                      </span>
-                      <ExternalLink className="w-3 h-3 shrink-0" />
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
+                <span className="text-[10px] text-emerald-400 font-bold shrink-0">Open</span>
+              </button>
+            ))}
+          </div>
 
-          {/* Grounding Source Citations */}
-          {searchResult.groundingMetadata?.groundingChunks &&
-            searchResult.groundingMetadata.groundingChunks.length > 0 && (
-              <div className="space-y-1.5 p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1">
-                  <BookOpen className="w-3 h-3 text-cyan-400 shrink-0" />
-                  <span>Verified Official Portal Links:</span>
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
-                  {searchResult.groundingMetadata.groundingChunks.map((chunk: any, i: number) => {
-                    const web = chunk.web;
-                    if (!web?.uri) return null;
-                    return (
-                      <a
-                        key={i}
-                        href={web.uri}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => onRecordStudyActivity?.()}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] hover:bg-cyan-500/20 text-cyan-300 border border-blue-500/60 hover:border-blue-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden"
-                      >
-                        <span className="break-words [overflow-wrap:anywhere] min-w-0 flex-1">{web.title || web.uri}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-          {/* Formatted Text Content */}
-          <div className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] space-y-2 bg-[var(--bg-card)]/60 p-3 rounded-xl border border-[var(--border-color)] max-h-80 overflow-y-auto overflow-x-hidden min-w-0">
-            {renderFormattedMarkdown(searchResult.resultText)}
+          <div className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] space-y-2 bg-[var(--bg-card)]/60 p-3 rounded-xl border border-[var(--border-color)] max-h-60 overflow-y-auto overflow-x-hidden min-w-0">
+            {searchResult.summary}
           </div>
         </div>
       )}
+
+      <InAppDocumentReaderModal
+        document={activeDoc}
+        onClose={() => setActiveDoc(null)}
+        onRecordStudyActivity={onRecordStudyActivity}
+      />
     </div>
   );
 };

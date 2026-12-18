@@ -67,7 +67,7 @@ export function buildDefaultTimetableSlots(selectedSubjectIds: string[]): Timeta
       endTime: '17:00',
       subjectId: s2,
       taskType: 'mcq',
-      title: '10-Question Live MCQ Sprint',
+      title: 'DIGRAJ SINGH RAJPUT SST Sprint',
     },
     {
       id: 'slot-evening-recall',

@@ -57,9 +57,7 @@ import {
   loadPlannerView,
   loadInsightsView,
   loadResourcesView,
-  loadFocusTimerView,
   loadSettingsView,
-  loadAuraAIStudio,
 } from './utils/pagePreloader';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
@@ -78,9 +76,7 @@ const PracticeView = lazy(() => loadPracticeView().then((m) => ({ default: m.Pra
 const PlannerView = lazy(() => loadPlannerView().then((m) => ({ default: m.PlannerView })));
 const InsightsView = lazy(() => loadInsightsView().then((m) => ({ default: m.InsightsView })));
 const ResourcesView = lazy(() => loadResourcesView().then((m) => ({ default: m.ResourcesView })));
-const FocusTimerView = lazy(() => loadFocusTimerView().then((m) => ({ default: m.FocusTimerView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
-const AuraAIStudio = lazy(() => loadAuraAIStudio().then((m) => ({ default: m.AuraAIStudio })));
 import { CLASS_10_SUBJECTS, STAGES_CONFIG } from './data/chaptersData';
 import { getProfileStages } from './data/stagesCatalog';
 import type { ResourceCategory } from './data/resourcesData';
@@ -179,16 +175,21 @@ export default function App() {
   });
 
   const [currentScreen, setCurrentScreen] = useState<ActiveScreen>('dashboard');
-  const [practiceInitialTab, setPracticeInitialTab] = useState<BoardPracticeTab>('mcq');
+  const [practiceInitialTab, setPracticeInitialTab] = useState<BoardPracticeTab>('digraj');
   const [practiceInitialSubjectId, setPracticeInitialSubjectId] = useState<string | undefined>(undefined);
   const [practiceInitialChapterId, setPracticeInitialChapterId] = useState<string | undefined>(undefined);
-  const [practiceMcqSource, setPracticeMcqSource] = useState<'standard' | 'digraj'>('standard');
+  const [practiceMcqSource, setPracticeMcqSource] = useState<'standard' | 'digraj'>('digraj');
   const [practicePresetStamp, setPracticePresetStamp] = useState<number>(0);
   const [cloudAuthSessionTick, setCloudAuthSessionTick] = useState<number>(0);
   const [onboardingInitialSignIn, setOnboardingInitialSignIn] = useState<boolean>(false);
   const [firebaseAuthReady, setFirebaseAuthReady] = useState<boolean>(false);
   const [firebaseUid, setFirebaseUid] = useState<string | null>(() => auth.currentUser?.uid || null);
   const hasNormalizedInitialPathRef = useRef<boolean>(false);
+  const initialNotificationActionRef = useRef<string | null>(
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('action')
+      : null
+  );
   const hasVerifiedCookieSessionRef = useRef<boolean>(Boolean(auth.currentUser?.uid || getInMemoryAuthToken()));
   const lastSyncedSignatureRef = useRef<string>('');
   const lastCloudAckSignatureRef = useRef<string>('');
@@ -221,11 +222,7 @@ export default function App() {
     setCurrentScreen('practice');
   };
 
-  const prefersReducedMotion = () =>
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-
-  // Launch & Onboarding transition state (skips cleanly if reduced-motion is enabled or an active Website Guide session is resuming)
+  // Launch & Onboarding transition state (always opens with the GOALBEAM entrance video unless an active Website Guide session is resuming)
   const [transitionState, setTransitionState] = useState<{
     isOpen: boolean;
     mode: LaunchTransitionMode;
@@ -234,8 +231,12 @@ export default function App() {
     firstPaperDate: string;
     streakDays: number;
     selectedSubjectsCount: number;
+    force?: boolean;
   } | null>(() => {
-    if (prefersReducedMotion() || hasActiveGuideSession()) return null;
+    const isNotifDeepLink =
+      initialNotificationActionRef.current === 'open-targets' ||
+      initialNotificationActionRef.current === 'mark_done';
+    if (hasActiveGuideSession() || isNotifDeepLink) return null;
     const prof =
       trackerState.profiles.find((p) => p.id === trackerState.activeProfileId) ||
       trackerState.profiles[0] ||
@@ -251,9 +252,13 @@ export default function App() {
     };
   });
 
-  const [entrancePhase, setEntrancePhase] = useState<'pending' | 'gliding' | 'revealing' | 'ready'>(() =>
-    prefersReducedMotion() || hasActiveGuideSession() ? 'ready' : 'pending'
-  );
+  const [entrancePhase, setEntrancePhase] = useState<'pending' | 'gliding' | 'revealing' | 'ready'>(() => {
+    const isNotifDeepLink =
+      initialNotificationActionRef.current === 'open-targets' ||
+      initialNotificationActionRef.current === 'mark_done';
+    return hasActiveGuideSession() || isNotifDeepLink ? 'ready' : 'pending';
+  });
+  const [forceTargetsTabNonce, setForceTargetsTabNonce] = useState<number>(0);
   const [landingTarget, setLandingTarget] = useState<BrandLogoTargetKind>('hero');
   const entranceRevealTimerRef = useRef<number | null>(null);
 
@@ -264,15 +269,11 @@ export default function App() {
     firstPaperDate: string;
     streakDays: number;
     selectedSubjectsCount: number;
+    force?: boolean;
   }) => {
     if (entranceRevealTimerRef.current) {
       window.clearTimeout(entranceRevealTimerRef.current);
       entranceRevealTimerRef.current = null;
-    }
-    if (prefersReducedMotion()) {
-      setTransitionState(null);
-      setEntrancePhase('ready');
-      return;
     }
     setEntrancePhase('pending');
     setTransitionState({ isOpen: true, ...payload });
@@ -466,7 +467,8 @@ export default function App() {
 
     if (!hasNormalizedInitialPathRef.current) {
       hasNormalizedInitialPathRef.current = true;
-      if (normCurrent !== normTarget || window.location.search.includes('q=')) {
+      const hasNotifAction = window.location.search.includes('action=');
+      if (!hasNotifAction && (normCurrent !== normTarget || window.location.search.includes('q='))) {
         window.history.replaceState({ screen: currentScreen }, '', targetPath);
       }
       return;
@@ -729,23 +731,53 @@ export default function App() {
     }
   }, [activeProfile?.id]);
 
-  // Handle quick notification action (?action=mark_done) while keeping reload strictly on the Home screen
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const action = params.get('action');
-      if (action === 'mark_done' && activeProfile) {
-        const payload = buildSectionWiseMorningPayload(activeProfile, trackerState.language || 'en');
-        if (payload.sectionTargets && payload.sectionTargets.length > 0) {
-          const top = payload.sectionTargets[0];
-          handleUpdateStage(top.subjectId, top.chapterId, top.nextStageKey, 'done');
-        }
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+  const navigateToTodaysTargets = useCallback(() => {
+    if (entranceRevealTimerRef.current) {
+      window.clearTimeout(entranceRevealTimerRef.current);
+      entranceRevealTimerRef.current = null;
     }
-  }, [activeProfile?.id]);
+    setTransitionState(null);
+    setEntrancePhase('ready');
+    setMorningNotificationPayload(null);
+    setShowSecondVisitPromptModal(false);
+    setShowInactivityModal(false);
+    setActiveLegalModal(null);
+    setIsLiveGuideOpen(false);
+    setGuideExpandExtras(false);
+    setNotifBannerDismissedThisLoad(true);
+    setCurrentScreen('dashboard');
+    setForceTargetsTabNonce((n) => n + 1);
 
-  // Listen for global Morning Notification events & Service Worker notification clicks across Mobile, Tablet & Laptop
+    if (typeof window !== 'undefined') {
+      const homeHref = getScreenHref('dashboard');
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      if (currentFull !== homeHref) {
+        window.history.replaceState({ screen: 'dashboard' }, '', homeHref);
+      }
+      window.dispatchEvent(new CustomEvent('goalbeam:force-targets-tab'));
+      window.setTimeout(() => {
+        const el = document.querySelector('[data-guide-target="today-targets"]');
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 180);
+    }
+  }, []);
+
+  // Handle quick notification action (?action=open-targets) so clicking a notification opens the Home Screen & Today's Targets
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const liveAction = new URLSearchParams(window.location.search).get('action');
+    const action = liveAction || initialNotificationActionRef.current;
+    if (action === 'open-targets' || action === 'mark_done') {
+      initialNotificationActionRef.current = null;
+      navigateToTodaysTargets();
+    }
+  }, [navigateToTodaysTargets]);
+
+  // Listen for global Morning Notification events & Service Worker / BroadcastChannel notification clicks across Mobile, Tablet & Laptop
   useEffect(() => {
     const handleMorningEvent = (e: Event) => {
       const customEvt = e as CustomEvent<MorningNotificationPayload>;
@@ -754,41 +786,58 @@ export default function App() {
       }
     };
 
+    const handleOpenTargetsEvent = () => {
+      try {
+        window.focus();
+      } catch {}
+      navigateToTodaysTargets();
+    };
+
     const handleSwMessage = (event: MessageEvent) => {
       if (
         event.data &&
         (event.data.type === 'AURA_NOTIFICATION_CLICKED' ||
           event.data.type === 'ZENITH_NOTIFICATION_CLICKED')
       ) {
-        if (event.data.action === 'open-update') {
+        try {
           window.focus();
+        } catch {}
+        if (event.data.action === 'open-update') {
           return;
         }
-        if (activeProfile) {
-          if (event.data.action === 'mark_done') {
-            const payload = buildSectionWiseMorningPayload(activeProfile, trackerState.language || 'en');
-            if (payload.sectionTargets && payload.sectionTargets.length > 0) {
-              const top = payload.sectionTargets[0];
-              handleUpdateStage(top.subjectId, top.chapterId, top.nextStageKey, 'done');
-            }
-          }
-          sendMorningStudyReminder(activeProfile, trackerState.language || 'en');
-        }
+        navigateToTodaysTargets();
       }
     };
 
     window.addEventListener(MORNING_NOTIFICATION_EVENT, handleMorningEvent);
+    window.addEventListener('goalbeam:open-targets', handleOpenTargetsEvent);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', handleSwMessage);
     }
 
+    let notifBroadcastChannel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        notifBroadcastChannel = new BroadcastChannel('goalbeam-notif-channel');
+        notifBroadcastChannel.onmessage = handleSwMessage;
+      }
+    } catch {
+      notifBroadcastChannel = null;
+    }
+
     return () => {
       window.removeEventListener(MORNING_NOTIFICATION_EVENT, handleMorningEvent);
+      window.removeEventListener('goalbeam:open-targets', handleOpenTargetsEvent);
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', handleSwMessage);
       }
+      if (notifBroadcastChannel) {
+        try {
+          notifBroadcastChannel.close();
+        } catch {}
+      }
     };
-  }, [activeProfile, trackerState.language]);
+  }, [navigateToTodaysTargets]);
 
   // Check and trigger daily scheduled study notifications (including on device wake-up / focus across Laptop, Mobile, Tablet)
   useEffect(() => {
@@ -1062,10 +1111,6 @@ export default function App() {
     modeTransitionTokenRef.current += 1;
     const runToken = modeTransitionTokenRef.current;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-
     const applyStateUpdate = () => {
       if (isGuidePreview) {
         applyThemeToDOM(newTheme);
@@ -1078,12 +1123,7 @@ export default function App() {
       }
     };
 
-    if (prefersReduced || typeof document === 'undefined') {
-      if (typeof document !== 'undefined') {
-        const root = document.documentElement;
-        root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
-        root.removeAttribute('data-theme-logo-anchor');
-      }
+    if (typeof document === 'undefined') {
       setModeTransition(null);
       applyStateUpdate();
       return;
@@ -1816,6 +1856,7 @@ export default function App() {
                   setIsLiveGuideOpen(true);
                 }}
                 forceExpandExtras={guideExpandExtras}
+                forceTargetsTabNonce={forceTargetsTabNonce}
                 language={trackerState.language || 'en'}
               />
             );
@@ -1892,28 +1933,6 @@ export default function App() {
             );
           }
 
-          if (currentScreen === 'focus') {
-            const view = (
-              <FocusTimerView
-                profile={pageProfile}
-                onUpdateProfile={handleUpdateProfile}
-                language={trackerState.language || 'en'}
-                onNavigate={setCurrentScreen}
-              />
-            );
-            return isIncompleteProfile ? (
-              <LockedFeatureOverlay
-                variant="screen"
-                featureLabel="3D Pomodoro Focus Garden"
-                onCompleteProfile={goCompleteProfile}
-              >
-                {view}
-              </LockedFeatureOverlay>
-            ) : (
-              view
-            );
-          }
-
           if (currentScreen === 'insights') {
             return (
               <InsightsView
@@ -1975,7 +1994,6 @@ export default function App() {
                   setSelectedSubjectId(subId);
                   setCurrentScreen('chapters');
                 }}
-                onNavigateToFocus={() => setCurrentScreen('focus')}
                 isIncompleteProfile={isIncompleteProfile}
                 onCompleteProfile={goCompleteProfile}
                 onCloudAccountConnected={(cloudProfile, authInfo) =>
@@ -1987,6 +2005,8 @@ export default function App() {
                 initialOpenSection={settingsInitialSection}
                 onTriggerLaunchTransition={() => {
                   const prof = activeProfile || GUEST_PREVIEW_PROFILE;
+                  setCurrentScreen('dashboard');
+                  resetScrollToTop();
                   startEntranceTransition({
                     mode: 'welcome-launch',
                     studentName: prof.name,
@@ -1994,38 +2014,10 @@ export default function App() {
                     firstPaperDate: prof.firstPaperDate,
                     streakDays: prof.streak?.count ?? 0,
                     selectedSubjectsCount: (prof.selectedSubjectIds || []).length || 5,
+                    force: true,
                   });
                 }}
               />
-            );
-          }
-
-          if (currentScreen === 'aura-ai') {
-            const studioView = (
-              <div className="w-full max-w-7xl mx-auto space-y-5 pb-16 sm:pb-20 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentScreen('dashboard')}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] cursor-pointer transition-colors"
-                  >
-                    <ArrowLeft className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.75} />
-                    <span>Back to Home</span>
-                  </button>
-                </div>
-                <AuraAIStudio onClose={() => setCurrentScreen('dashboard')} />
-              </div>
-            );
-            return isIncompleteProfile ? (
-              <LockedFeatureOverlay
-                variant="screen"
-                featureLabel="Goalbeam AI Studio"
-                onCompleteProfile={goCompleteProfile}
-              >
-                {studioView}
-              </LockedFeatureOverlay>
-            ) : (
-              studioView
             );
           }
 
@@ -2125,6 +2117,7 @@ export default function App() {
           firstPaperDate={transitionState.firstPaperDate}
           streakDays={transitionState.streakDays}
           selectedSubjectsCount={transitionState.selectedSubjectsCount}
+          forcePlay={Boolean(transitionState.force)}
           onBeforeMeasure={resetScrollToTop}
           onGlideStart={(targetKind) => {
             setLandingTarget(targetKind);
@@ -2149,7 +2142,7 @@ export default function App() {
         />
       )}
 
-      {/* 100% Working Colourful Section-Wise 5:00 AM Morning Target Notification Modal (Laptop, Mobile & Tablet) */}
+      {/* Mood-Adaptive Exam Countdown Notification & Device Preview Modal */}
       <MorningNotificationModal
         payload={morningNotificationPayload}
         onClose={() => setMorningNotificationPayload(null)}
@@ -2181,31 +2174,11 @@ export default function App() {
             },
           };
           handleUpdateProfile(updatedProfile);
-          void syncDailyNotificationScheduleToSW(updatedProfile, trackerState.language || 'en');
-          resumeNotificationsAfterInactivity(updatedProfile, trackerState.language || 'en');
+          await syncDailyNotificationScheduleToSW(updatedProfile, trackerState.language || 'en');
+          await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en');
           setMorningNotificationPayload(null);
         }}
-        onMarkStageDone={(subId, chId, stg) => {
-          handleUpdateStage(subId, chId, stg, 'done');
-        }}
-        onOpenSubjectChapter={(subId) => {
-          setSelectedSubjectId(subId);
-          setCurrentScreen('chapters');
-        }}
-        onChangeSoundType={(newSound) => {
-          if (!activeProfile) return;
-          const updatedProfile: Profile = {
-            ...activeProfile,
-            notificationSettings: {
-              ...activeProfile.notificationSettings,
-              enabled: activeProfile.notificationSettings?.enabled ?? true,
-              morningReminderTime:
-                activeProfile.notificationSettings?.morningReminderTime || '05:00',
-              soundType: newSound,
-            },
-          };
-          handleUpdateProfile(updatedProfile);
-        }}
+        onViewYourTarget={navigateToTodaysTargets}
       />
 
       {/* 3-Day Inactivity Notification Resume / Pause Confirmation Prompt */}
@@ -2320,7 +2293,7 @@ export default function App() {
             </div>
 
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Activate daily section-wise study target notifications for <strong className="text-[var(--text-primary)]">{activeProfile.name}</strong>?
+              Activate exam countdown notifications for <strong className="text-[var(--text-primary)]">{activeProfile.name}</strong> with 1-tap &ldquo;View Your Target&rdquo;?
             </p>
 
             <div className="space-y-2.5 pt-1">
@@ -2417,17 +2390,17 @@ export default function App() {
             {activeLegalModal === 'about' && (
               <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
-                  <strong className="brand-wordmark">GOALBEAM</strong> <span className="text-[var(--accent-primary)]">⚡</span> (<em>Goal + Beam</em>) is a free, student-first CBSE Class 10 Board Course &amp; syllabus tracker, revision vault, quiz trainer, and study timer created by <strong className="text-[var(--accent-primary)]">Shahid Shaikh</strong>.
+                  <strong className="brand-wordmark">GOALBEAM</strong> <span className="text-[var(--accent-primary)]">⚡</span> (<em>Goal + Beam</em>) is a free, student-first CBSE Class 10 Board Course &amp; syllabus tracker, in-app revision vault, Digraj SST test prep hub, and exam date-sheet planner created by <strong className="text-[var(--accent-primary)]">Shahid Shaikh</strong>.
                 </p>
                 <p>
-                  It organizes 54 official CBSE Class 10 course subjects, NCERT/SQP/PYQ portals, multilingual study labels, and daily consistency streaks in one distraction-free workspace.
+                  It organizes 54 official CBSE Class 10 course subjects, in-app NCERT/SQP/PYQ readers, visual SST map atlases, English/Hindi/Urdu study mediums, and daily consistency streaks in one distraction-free workspace.
                 </p>
               </div>
             )}
             {activeLegalModal === 'privacy' && (
               <div className="space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
-                  <strong className="text-[var(--text-primary)]">Local-First &amp; Optional Google Cloud Sync:</strong> Your study profiles, chapter progress, notes, and timetable stay saved locally inside your browser storage unless you export a JSON backup or connect your Google account to automatically sync live across devices.
+                  <strong className="text-[var(--text-primary)]">Local-First &amp; Optional Google Cloud Sync:</strong> Your study profiles, chapter progress, revision notes, and exam date-sheet stay saved locally inside your browser storage unless you connect your Google account to sync live across devices.
                 </p>
                 <p>
                   <strong className="text-[var(--text-primary)]">No Hidden Tracking:</strong> We do not sell personal student data. Notifications require your explicit browser permission and can be paused or reset anytime in Settings.
@@ -2440,7 +2413,7 @@ export default function App() {
                   <span className="brand-wordmark font-extrabold">GOALBEAM</span> is an independent educational study companion and is <strong className="text-[var(--text-primary)]">not officially affiliated with CBSE or NCERT</strong>.
                 </p>
                 <p>
-                  All linked sample papers, marking schemes, and textbooks point directly to public educational portals (such as cbseacademic.nic.in, cbse.gov.in, and ncert.nic.in) for convenient student reference. Always verify final board exam circulars on official CBSE portals.
+                  All sample papers, marking schemes, textbooks, and map references are organized directly inside Goalbeam for fast, distraction-free student revision without external redirects. Always verify final board exam dates with your school admit card.
                 </p>
               </div>
             )}

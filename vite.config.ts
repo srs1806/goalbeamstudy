@@ -2,11 +2,35 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
-import { defineConfig } from 'vite';
+import { readFileSync } from 'fs';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { generateShareBannerIfNeeded } from './scripts/generate-share-banner.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+/**
+ * STANDING SYNC RULE (See /AGENTS.md):
+ * Automatically regenerates public/share-banner.png (1200x630) on buildStart whenever
+ * src/data/siteCatalog.json, public/logo.png, or the generator script changes.
+ */
+function goalbeamShareBannerSyncPlugin(): Plugin {
+  return {
+    name: 'goalbeam-share-banner-sync',
+    buildStart() {
+      try {
+        generateShareBannerIfNeeded();
+      } catch (err) {
+        console.warn('[share-banner] Auto-sync skipped:', err instanceof Error ? err.message : err);
+      }
+    },
+  };
+}
+
+const siteCatalog = JSON.parse(
+  readFileSync(resolve(__dirname, 'src/data/siteCatalog.json'), 'utf8')
+);
 
 export default defineConfig(() => {
   const rawBase = (process.env.VITE_PUBLIC_BASE || './').trim();
@@ -22,6 +46,7 @@ export default defineConfig(() => {
   return {
     base: normalizedBase,
     plugins: [
+      goalbeamShareBannerSyncPlugin(),
       react(),
       tailwindcss(),
       VitePWA({
@@ -35,16 +60,16 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
           'apple-touch-icon.png',
           'logo.png',
+          'share-banner.png',
           'og-card.png',
           'sw-notifications.js',
           '404.html',
         ],
         manifest: {
           id: assetPrefix,
-          name: 'GOALBEAM — Class 10 Study App',
-          short_name: 'Goalbeam',
-          description:
-            'Installable offline CBSE Class 10 course & board syllabus app with chapter checklists, NCERT/PYQ Vault, Pomodoro Focus Garden, and AI Study Studio.',
+          name: `${siteCatalog.name} — Class 10 Study App`,
+          short_name: siteCatalog.shortName,
+          description: siteCatalog.description,
           theme_color: '#03050a',
           background_color: '#03050a',
           display: 'standalone',
@@ -80,13 +105,13 @@ export default defineConfig(() => {
               icons: [{ src: `${assetPrefix}favicon-192x192.png`, sizes: '192x192', type: 'image/png' }],
             },
             {
-              name: '3D Focus Garden',
-              short_name: 'Focus',
-              url: `${assetPrefix}focus-garden`,
+              name: 'Digraj SST Tests',
+              short_name: 'SST Test',
+              url: `${assetPrefix}practice`,
               icons: [{ src: `${assetPrefix}favicon-192x192.png`, sizes: '192x192', type: 'image/png' }],
             },
             {
-              name: 'CBSE & NCERT Vault',
+              name: 'In-App Resources & Maps',
               short_name: 'Resources',
               url: `${assetPrefix}resources`,
               icons: [{ src: `${assetPrefix}favicon-192x192.png`, sizes: '192x192', type: 'image/png' }],
@@ -94,15 +119,12 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          cacheId: 'goalbeam-sw-v5',
+          cacheId: 'goalbeam-sw-v6',
           importScripts: [`${swPrefix}sw-notifications.js`],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,webmanifest,json}'],
           globIgnores: [
-            '**/*focus-garden-3d-engine*.js',
             '**/*cbse-resources-vault-data*.js',
             '**/*ResourcesView*.js',
-            '**/*ai-study-studio*.js',
-            '**/*FocusTimerView*.js',
             '**/*ChaptersView*.js',
             '**/*PracticeView*.js',
             '**/*InsightsView*.js',
@@ -113,6 +135,7 @@ export default defineConfig(() => {
             '**/*multilingual-study-translations*.js',
             '**/*favicon-512x512.png',
             '**/*pwa-maskable-512x512.png',
+            '**/*share-banner.png',
             '**/*og-card.png',
             'assets/images/**',
           ],
@@ -121,7 +144,7 @@ export default defineConfig(() => {
           clientsClaim: true,
           skipWaiting: true,
           navigateFallback: `${swPrefix}index.html`,
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /\.(?:mp4|webm|pdf|xml|txt)$/i],
           runtimeCaching: [
             {
               urlPattern: /^\/api\/.*/i,
@@ -190,7 +213,6 @@ export default defineConfig(() => {
             return 'assets/media/aura-[name]-[hash][extname]';
           },
           manualChunks(id) {
-            if (id.includes('node_modules/three')) return 'focus-garden-3d-engine';
             if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
               return 'react-core';
             }
@@ -208,9 +230,6 @@ export default defineConfig(() => {
               id.includes('/src/utils/translations')
             ) {
               return 'multilingual-study-translations';
-            }
-            if (id.includes('/src/components/aura/') || id.includes('AuraAIStudio')) {
-              return 'ai-study-studio';
             }
           },
         },
@@ -237,7 +256,6 @@ export default defineConfig(() => {
         'react/jsx-dev-runtime',
         'lucide-react',
         'canvas-confetti',
-        'three',
         'firebase/app',
         'firebase/auth',
         'firebase/firestore',

@@ -258,7 +258,7 @@ export function searchOfflineResources(query: string, subjectId?: string) {
     );
   } else if (!fact && chapters.length === 0) {
     summaryParts.push(
-      '\nAll 54 CBSE Class 10 subjects, 10-MCQ sprint bank, Focus Garden, and Planner are available offline. Visit Resources or Chapters to inspect full topic checklists.'
+      '\nAll 54 CBSE Class 10 subjects, DIGRAJ SINGH RAJPUT SST test bank, visual India map atlas, and Exam Date-Sheet are available offline. Visit Resources or Chapters to inspect full topic checklists.'
     );
   }
 

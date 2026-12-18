@@ -1,7 +1,12 @@
 import { MorningNotificationPayload } from './notifications';
+import {
+  buildExamDaysNotificationCopy,
+  drawExamCountdownScene,
+  getExamUrgencyTheme,
+} from './examCountdownMood';
 
 export type NotificationPreviewDevice = 'mobile' | 'tablet' | 'pc';
-export type NotificationActionScenario = 'arrive' | 'mark_done' | 'open_target';
+export type NotificationActionScenario = 'arrive' | 'open_target';
 
 export interface NotificationPreviewCopy {
   mobileAppLine: string;
@@ -16,25 +21,17 @@ export interface NotificationPreviewCopy {
 export function buildDefaultPreviewCopy(
   payload: MorningNotificationPayload
 ): NotificationPreviewCopy {
-  const top = payload.sectionTargets?.[0];
-  const accent = top?.hexPrimary || '#22d3ee';
+  const theme = getExamUrgencyTheme(payload.daysLeft);
+  const { title, body } = buildExamDaysNotificationCopy(payload.daysLeft, payload.firstPaperDate);
 
   return {
-    mobileAppLine: 'Goalbeam • Now',
-    mobileTitle: top
-      ? `Today's Target: ${top.chapterPrefix} ${top.chapterNo} - ${top.chapterName}`
-      : `Today's Study Target: ${payload.studentName}`,
-    mobileBody: top
-      ? `${top.subjectName} (${top.sectionName}) • Next: ${top.nextStageLabel} • Goal: ${payload.dailyStageGoal} Stages/Day`
-      : `${payload.streakCount}d Streak • ${payload.daysLeft}d left • Daily Study Plan Ready`,
+    mobileAppLine: theme.isDanger ? 'Goalbeam • Exam Alert' : 'Goalbeam • Now',
+    mobileTitle: title,
+    mobileBody: body,
     pcAppLine: 'Goalbeam ⚡ • Web Push',
-    pcTitle: top
-      ? `Today's Target: ${top.chapterPrefix} ${top.chapterNo} - ${top.chapterName}`
-      : `${payload.studentName}'s Daily Study Target`,
-    pcBody: top
-      ? `${top.subjectName} (${top.sectionName}) — Start ${top.nextStageLabel}. ${payload.daysLeft} days to 1st Paper • ${payload.overallPercent}% syllabus done.`
-      : `Daily ${payload.dailyStageGoal} Stages goal • ${payload.daysLeft}d to 1st Paper • ${payload.overallPercent}% complete.`,
-    themeAccentHex: accent,
+    pcTitle: title,
+    pcBody: body,
+    themeAccentHex: theme.accentHex,
   };
 }
 
@@ -107,7 +104,7 @@ function easeInOutCubic(t: number): number {
 }
 
 /**
- * Draws the shared Mini Multi-Colour Banner Strip (matches real OS Web Push big image)
+ * Draws the shared Exam Days Countdown Scenic / Danger Banner Strip inside OS notification previews
  */
 function drawNotificationBannerStrip(
   ctx: CanvasRenderingContext2D,
@@ -115,63 +112,233 @@ function drawNotificationBannerStrip(
   y: number,
   w: number,
   h: number,
-  payload: MorningNotificationPayload
+  payload: MorningNotificationPayload,
+  pulsePhase: number = 0.65
 ) {
+  drawExamCountdownScene(ctx, x, y, w, h, payload.daysLeft, {
+    firstPaperDate: payload.firstPaperDate,
+    compact: true,
+    pulsePhase,
+    cornerRadius: 10,
+  });
+}
+
+/**
+ * Renders the opened Goalbeam Website Home Screen inside a device viewport
+ * so users see Today's Target appear immediately after tapping "View Your Target".
+ */
+function drawGoalbeamHomeScreenReveal(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  payload: MorningNotificationPayload,
+  openProgress: number,
+  device: NotificationPreviewDevice
+) {
+  const alpha = Math.max(0, Math.min(1, easeOutCubic(openProgress)));
+  if (alpha <= 0.01) return;
+
+  const moodTheme = getExamUrgencyTheme(payload.daysLeft);
+  const scale = 0.94 + 0.06 * alpha;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const isCompactMobile = device === 'mobile';
+  const radius = isCompactMobile ? 30 : 14;
+
   ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 10);
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.translate(-cx, -cy);
+
+  // Clip inside device / browser viewport
+  drawRoundedRect(ctx, x, y, w, h, radius);
   ctx.clip();
 
-  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
-  grad.addColorStop(0, '#0b1120');
-  grad.addColorStop(0.55, '#111c36');
-  grad.addColorStop(1, '#1e1b4b');
-  ctx.fillStyle = grad;
+  // Website dark backdrop
+  const pageBg = ctx.createLinearGradient(x, y, x, y + h);
+  pageBg.addColorStop(0, '#090d16');
+  pageBg.addColorStop(0.55, '#0f172a');
+  pageBg.addColorStop(1, '#090d16');
+  ctx.fillStyle = pageBg;
   ctx.fillRect(x, y, w, h);
 
-  // Rainbow top accent strip inside notification banner
-  const topBar = ctx.createLinearGradient(x, y, x + w, y);
-  topBar.addColorStop(0, '#f59e0b');
-  topBar.addColorStop(0.35, '#06b6d4');
-  topBar.addColorStop(0.7, '#10b981');
-  topBar.addColorStop(1, '#8b5cf6');
-  ctx.fillStyle = topBar;
-  ctx.fillRect(x, y, w, 4);
+  // Top browser / PWA bar
+  const barH = isCompactMobile ? 64 : 46;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(x, y, w, barH);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y + barH);
+  ctx.lineTo(x + w, y + barH);
+  ctx.stroke();
 
-  const rows = (payload.sectionTargets || []).slice(0, 2);
-  if (rows.length === 0) {
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`DAILY STUDY TARGET • ${payload.studentName.toUpperCase()}`, x + 12, y + 28);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillText(`${payload.daysLeft}d to 1st Paper • ${payload.dailyStageGoal} Stages/Day`, x + 12, y + 48);
-  } else {
-    rows.forEach((item, idx) => {
-      const rowY = y + 10 + idx * 30;
-      ctx.fillStyle = (item.hexPrimary || '#22d3ee') + '26';
-      drawRoundedRect(ctx, x + 8, rowY, w - 16, 24, 6);
-      ctx.fill();
+  const headerBaselineY = isCompactMobile ? y + 48 : y + 29;
+  const padX = isCompactMobile ? 18 : 24;
 
-      ctx.fillStyle = item.hexPrimary || '#22d3ee';
-      ctx.fillRect(x + 8, rowY, 5, 24);
+  // Brand pill + wordmark
+  ctx.fillStyle = '#f59e0b';
+  drawRoundedRect(ctx, x + padX, headerBaselineY - 17, 22, 22, 6);
+  ctx.fill();
+  ctx.fillStyle = '#090d16';
+  ctx.font = '900 13px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚡', x + padX + 11, headerBaselineY - 2);
 
-      ctx.font = 'bold 10.5px system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      const label = truncateLine(
-        ctx,
-        `${item.subjectName}: ${item.chapterPrefix} ${item.chapterNo} - ${item.chapterName}`,
-        w - 110
-      );
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText(label, x + 20, rowY + 15.5);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 15px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('GOALBEAM', x + padX + 30, headerBaselineY - 1);
 
-      ctx.fillStyle = item.hexPrimary || '#22d3ee';
-      ctx.font = 'bold 9.5px system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(truncateLine(ctx, item.nextStageLabel, 78), x + w - 14, rowY + 15.5);
-    });
-  }
+  // URL / Home pill on right
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+  const pillW = isCompactMobile ? 132 : 168;
+  drawRoundedRect(ctx, x + w - padX - pillW, headerBaselineY - 18, pillW, 24, 12);
+  ctx.fill();
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('goalbeam.in • Home', x + w - padX - pillW / 2, headerBaselineY - 2);
+
+  // Greeting + KPI row
+  let curY = y + barH + (isCompactMobile ? 22 : 18);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `800 ${isCompactMobile ? 20 : 21}px system-ui, sans-serif`;
+  ctx.fillText(`Welcome back, ${payload.studentName}`, x + padX, curY + 18);
+
+  curY += 32;
+  const gap = 12;
+  const kpiW = (w - padX * 2 - gap) / 2;
+  const kpiH = isCompactMobile ? 74 : 68;
+
+  // KPI 1: Exam Countdown
+  ctx.fillStyle = moodTheme.isDanger ? 'rgba(185, 28, 28, 0.28)' : 'rgba(16, 185, 129, 0.18)';
+  drawRoundedRect(ctx, x + padX, curY, kpiW, kpiH, 14);
+  ctx.fill();
+  ctx.strokeStyle = moodTheme.borderHex;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 10.5px system-ui, sans-serif';
+  ctx.fillText('BOARD EXAM COUNTDOWN', x + padX + 14, curY + 22);
+  ctx.fillStyle = moodTheme.isDanger ? '#fecaca' : '#6ee7b7';
+  ctx.font = '900 22px system-ui, sans-serif';
+  ctx.fillText(
+    payload.daysLeft === 1 ? '1 Day Left' : `${payload.daysLeft} Days Left`,
+    x + padX + 14,
+    curY + 52
+  );
+
+  // KPI 2: Syllabus Progress
+  const kpi2X = x + padX + kpiW + gap;
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+  drawRoundedRect(ctx, kpi2X, curY, kpiW, kpiH, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 10.5px system-ui, sans-serif';
+  ctx.fillText('SYLLABUS PROGRESS', kpi2X + 14, curY + 22);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '900 22px system-ui, sans-serif';
+  ctx.fillText(`${payload.overallPercent}% Ready`, kpi2X + 14, curY + 52);
+
+  // Home Workspace Sub-tab Pill ("Today's Targets" Active)
+  curY += kpiH + 16;
+  ctx.fillStyle = '#38bdf8';
+  drawRoundedRect(ctx, x + padX, curY, isCompactMobile ? 168 : 185, 30, 10);
+  ctx.fill();
+  ctx.fillStyle = '#090d16';
+  ctx.font = '800 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText("✓ Today's Targets", x + padX + (isCompactMobile ? 84 : 92.5), curY + 19.5);
+
+  // Highlighted Today's Target Card
+  curY += 42;
+  const cardH = Math.max(180, y + h - curY - (isCompactMobile ? 68 : 22));
+  ctx.fillStyle = '#111a2e';
+  drawRoundedRect(ctx, x + padX, curY, w - padX * 2, cardH, 16);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.fillText("🎯 Today's Target — Section-Wise Focus", x + padX + 16, curY + 28);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.fillText('Priority #1 NCERT  →  #2 Reference Book  →  Selected Stages', x + padX + 16, curY + 48);
+
+  const visibleTargets =
+    payload.sectionTargets && payload.sectionTargets.length > 0
+      ? payload.sectionTargets.slice(0, isCompactMobile ? 3 : 2)
+      : [
+          {
+            subjectName: 'Mathematics',
+            chapterPrefix: 'Ch',
+            chapterNo: 1,
+            chapterName: 'Real Numbers',
+            nextStageLabel: 'NCERT Line-by-Line',
+            hexPrimary: '#38bdf8',
+          },
+          {
+            subjectName: 'Science',
+            chapterPrefix: 'Ch',
+            chapterNo: 1,
+            chapterName: 'Chemical Reactions & Equations',
+            nextStageLabel: 'Reference Book Practice',
+            hexPrimary: '#10b981',
+          },
+        ];
+
+  const rowStartY = curY + 66;
+  const rowGap = 10;
+  const maxRowH = Math.min(76, Math.floor((cardH - 80 - rowGap * (visibleTargets.length - 1)) / visibleTargets.length));
+  visibleTargets.forEach((tgt, idx) => {
+    const ry = rowStartY + idx * (maxRowH + rowGap);
+    if (ry + maxRowH > curY + cardH - 10) return;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    drawRoundedRect(ctx, x + padX + 14, ry, w - padX * 2 - 28, maxRowH, 12);
+    ctx.fill();
+    ctx.strokeStyle = tgt.hexPrimary || '#38bdf8';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // Subject label badge
+    ctx.fillStyle = tgt.hexPrimary || '#38bdf8';
+    drawRoundedRect(ctx, x + padX + 24, ry + 12, 8, maxRowH - 24, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '800 13px system-ui, sans-serif';
+    const titleStr = truncateLine(
+      ctx,
+      `${tgt.subjectName} • ${tgt.chapterPrefix} ${tgt.chapterNo}: ${tgt.chapterName}`,
+      w - padX * 2 - 74
+    );
+    ctx.fillText(titleStr, x + padX + 42, ry + Math.min(30, maxRowH * 0.45));
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11.5px system-ui, sans-serif';
+    ctx.fillText(`Next Target: ${tgt.nextStageLabel}`, x + padX + 42, ry + Math.min(52, maxRowH * 0.78));
+  });
+
+  // Outer highlight border around opened app frame
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+  ctx.lineWidth = 2.5;
+  drawRoundedRect(ctx, x + 1, y + 1, w - 2, h - 2, radius);
+  ctx.stroke();
 
   ctx.restore();
 }
@@ -444,10 +611,11 @@ export function renderMobileNotificationScreen(
       ctx.fillText(line, cardX + 18, bodyStartY + i * 19);
     });
 
-    // Embedded Colourful Today's Target Banner Image inside OS Push Notification
-    drawNotificationBannerStrip(ctx, cardX + 16, cardY + 156, cardW - 32, 76, payload);
+    // Embedded Mood-Adaptive Exam Countdown Banner inside OS Push Notification
+    const bannerPulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 3);
+    drawNotificationBannerStrip(ctx, cardX + 16, cardY + 146, cardW - 32, 92, payload, bannerPulse);
 
-    // Divider line before OS Action Buttons
+    // Divider line before OS Action Button
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -455,39 +623,31 @@ export function renderMobileNotificationScreen(
     ctx.lineTo(cardX + cardW - 16, cardY + 248);
     ctx.stroke();
 
-    // Real OS Push Notification Action Buttons ("✅ Mark Done" & "🎯 View Target")
-    const actionDoneTriggered = actionFocus === 'mark_done' && t >= 0.56;
+    // Single OS Push Notification Action Button ("🎯 View Your Target")
     const actionViewTriggered = actionFocus === 'open_target' && t >= 0.56;
+    const moodTheme = getExamUrgencyTheme(payload.daysLeft);
+    const btnFill = moodTheme.isDanger
+      ? actionViewTriggered
+        ? 'rgba(239, 68, 68, 0.42)'
+        : 'rgba(239, 68, 68, 0.22)'
+      : actionViewTriggered
+      ? 'rgba(16, 185, 129, 0.38)'
+      : 'rgba(34, 211, 238, 0.18)';
+    const btnTextColor = moodTheme.isDanger ? '#fecaca' : moodTheme.isScenicGreen ? '#6ee7b7' : '#38bdf8';
 
-    ctx.fillStyle = actionDoneTriggered ? 'rgba(16, 185, 129, 0.38)' : 'rgba(16, 185, 129, 0.16)';
-    drawRoundedRect(ctx, cardX + 16, cardY + 260, (cardW - 44) / 2, 38, 10);
+    ctx.fillStyle = btnFill;
+    drawRoundedRect(ctx, cardX + 16, cardY + 260, cardW - 32, 38, 10);
     ctx.fill();
-    if (actionFocus === 'mark_done' && t >= 0.42 && t <= 0.68) {
-      ctx.strokeStyle = '#34d399';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#34d399';
-    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.strokeStyle = moodTheme.borderHex;
+    ctx.lineWidth = actionFocus === 'open_target' && t >= 0.42 && t <= 0.68 ? 2 : 1.1;
+    ctx.stroke();
+
+    ctx.fillStyle = btnTextColor;
+    ctx.font = '800 13.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
-      actionDoneTriggered ? '✅ Stage Done ✓' : '✅ Mark Done',
-      cardX + 16 + (cardW - 44) / 4,
-      cardY + 284
-    );
-
-    ctx.fillStyle = actionViewTriggered ? 'rgba(34, 211, 238, 0.38)' : 'rgba(34, 211, 238, 0.16)';
-    drawRoundedRect(ctx, cardX + 28 + (cardW - 44) / 2, cardY + 260, (cardW - 44) / 2, 38, 10);
-    ctx.fill();
-    if (actionFocus === 'open_target' && t >= 0.42 && t <= 0.68) {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText(
-      actionViewTriggered ? '🚀 Opening App...' : '🎯 View Target',
-      cardX + 28 + ((cardW - 44) * 3) / 4,
+      actionViewTriggered ? '🚀 Opening Goalbeam...' : '🎯 View Your Target',
+      cardX + cardW / 2,
       cardY + 284
     );
 
@@ -575,10 +735,7 @@ export function renderMobileNotificationScreen(
 
   if (isInteractiveAction) {
     const cardW = w - 48;
-    const targetBtnX =
-      actionFocus === 'mark_done'
-        ? 24 + 16 + (cardW - 44) / 4
-        : 24 + 28 + ((cardW - 44) * 3) / 4;
+    const targetBtnX = 24 + cardW / 2;
     const targetBtnY = 194 + 279;
     const moveT = easeInOutCubic(Math.min(1, t / 0.44));
     const tapX = w / 2 + (targetBtnX - w / 2) * moveT;
@@ -590,7 +747,7 @@ export function renderMobileNotificationScreen(
       ctx.beginPath();
       ctx.arc(tapX, tapY, 22, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
@@ -602,34 +759,24 @@ export function renderMobileNotificationScreen(
 
     if (t >= 0.45 && t <= 0.78) {
       const ripple = ((t - 0.45) / 0.33) * 34;
-      ctx.strokeStyle = actionFocus === 'mark_done' ? 'rgba(52, 211, 153, 0.85)' : 'rgba(56, 189, 248, 0.85)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(targetBtnX, targetBtnY, 8 + ripple, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    if (t >= 0.62) {
-      const bannerAlpha = Math.min(1, (t - 0.62) / 0.18);
-      ctx.save();
-      ctx.globalAlpha = bannerAlpha;
-      ctx.fillStyle = actionFocus === 'mark_done' ? '#065f46' : '#0c4a6e';
-      drawRoundedRect(ctx, 36, 620, w - 72, 74, 18);
-      ctx.fill();
-      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 15px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        actionFocus === 'mark_done'
-          ? '✅ Progress Updated (+25 XP) Without Opening App!'
-          : '🎯 Opens Goalbeam Directly to Today’s Chapter!',
-        w / 2,
-        663
+    if (t >= 0.60) {
+      drawGoalbeamHomeScreenReveal(
+        ctx,
+        8,
+        36,
+        w - 16,
+        h - 46,
+        payload,
+        (t - 0.60) / 0.25,
+        'mobile'
       );
-      ctx.restore();
     }
   }
 }
@@ -776,26 +923,34 @@ export function renderTabletNotificationScreen(
     const bodyLines = wrapTextLines(ctx, copy.pcBody, cardW - 32, 2);
     bodyLines.forEach((ln, i) => ctx.fillText(ln, cardX + 16, bodyY + i * 18));
 
-    drawNotificationBannerStrip(ctx, cardX + 16, cardY + 158, cardW - 32, 84, payload);
+    const tabletBannerPulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 3);
+    drawNotificationBannerStrip(ctx, cardX + 16, cardY + 148, cardW - 32, 98, payload, tabletBannerPulse);
 
-    const actionDoneTriggered = actionFocus === 'mark_done' && t >= 0.56;
     const actionViewTriggered = actionFocus === 'open_target' && t >= 0.56;
+    const tabletTheme = getExamUrgencyTheme(payload.daysLeft);
     const btnY = cardY + cardH - 52;
-    const btnW = (cardW - 44) / 2;
+    const singleBtnW = cardW - 32;
 
-    ctx.fillStyle = actionDoneTriggered ? 'rgba(16, 185, 129, 0.38)' : 'rgba(16, 185, 129, 0.18)';
-    drawRoundedRect(ctx, cardX + 16, btnY, btnW, 38, 10);
+    ctx.fillStyle = tabletTheme.isDanger
+      ? actionViewTriggered
+        ? 'rgba(239, 68, 68, 0.42)'
+        : 'rgba(239, 68, 68, 0.22)'
+      : actionViewTriggered
+      ? 'rgba(16, 185, 129, 0.38)'
+      : 'rgba(34, 211, 238, 0.18)';
+    drawRoundedRect(ctx, cardX + 16, btnY, singleBtnW, 38, 10);
     ctx.fill();
-    ctx.fillStyle = '#34d399';
-    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.strokeStyle = tabletTheme.borderHex;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = tabletTheme.isDanger ? '#fecaca' : tabletTheme.isScenicGreen ? '#6ee7b7' : '#38bdf8';
+    ctx.font = '800 13.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(actionDoneTriggered ? '✅ Stage Done ✓' : '✅ Mark Done', cardX + 16 + btnW / 2, btnY + 24);
-
-    ctx.fillStyle = actionViewTriggered ? 'rgba(34, 211, 238, 0.38)' : 'rgba(34, 211, 238, 0.18)';
-    drawRoundedRect(ctx, cardX + 28 + btnW, btnY, btnW, 38, 10);
-    ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText(actionViewTriggered ? '🚀 Opening App...' : '🎯 View Target', cardX + 28 + btnW * 1.5, btnY + 24);
+    ctx.fillText(
+      actionViewTriggered ? '🚀 Opening Goalbeam...' : '🎯 View Your Target',
+      cardX + cardW / 2,
+      btnY + 24
+    );
 
     ctx.restore();
   }
@@ -825,8 +980,7 @@ export function renderTabletNotificationScreen(
     const panelX = (w - panelW) / 2;
     const cardX = panelX + 16;
     const cardW = panelW - 32;
-    const btnW = (cardW - 44) / 2;
-    const targetBtnX = actionFocus === 'mark_done' ? cardX + 16 + btnW / 2 : cardX + 28 + btnW * 1.5;
+    const targetBtnX = cardX + cardW / 2;
     const targetBtnY = 44 + 44 + 340 - 52 + 19;
     const moveT = easeInOutCubic(Math.min(1, t / 0.44));
     const tapX = w / 2 + (targetBtnX - w / 2) * moveT;
@@ -837,27 +991,21 @@ export function renderTabletNotificationScreen(
       ctx.beginPath();
       ctx.arc(tapX, tapY, 20, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
+      ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2.5;
       ctx.stroke();
     }
 
     if (t >= 0.60) {
-      ctx.fillStyle = actionFocus === 'mark_done' ? '#065f46' : '#0c4a6e';
-      drawRoundedRect(ctx, panelX + 30, 480, panelW - 60, 56, 14);
-      ctx.fill();
-      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 14px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        actionFocus === 'mark_done'
-          ? '✅ Marked Done Directly From Tablet Alert!'
-          : '🎯 Launches Straight Into Today’s Target!',
-        w / 2,
-        513
+      drawGoalbeamHomeScreenReveal(
+        ctx,
+        18,
+        36,
+        w - 36,
+        h - 52,
+        payload,
+        (t - 0.60) / 0.25,
+        'tablet'
       );
     }
   }
@@ -1013,8 +1161,9 @@ export function renderPCNotificationScreen(
     ctx.textAlign = 'left';
     ctx.fillText(truncateLine(ctx, copy.pcAppLine, cardW - 64), cardX + 42, cardY + 26);
 
-    // Big Colourful Banner inside Desktop Push Notification
-    drawNotificationBannerStrip(ctx, cardX + 14, cardY + 42, cardW - 28, 78, payload);
+    // Big Mood-Adaptive Exam Countdown Banner inside Desktop Push Notification
+    const pcBannerPulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 3);
+    drawNotificationBannerStrip(ctx, cardX + 14, cardY + 38, cardW - 28, 96, payload, pcBannerPulse);
 
     // Bold Notification Title
     ctx.textAlign = 'left';
@@ -1022,11 +1171,11 @@ export function renderPCNotificationScreen(
     ctx.font = '800 14.5px system-ui, sans-serif';
     const titleLines = wrapTextLines(ctx, copy.pcTitle, cardW - 28, 2);
     titleLines.forEach((ln, i) => {
-      ctx.fillText(ln, cardX + 14, cardY + 144 + i * 20);
+      ctx.fillText(ln, cardX + 14, cardY + 156 + i * 20);
     });
 
     // Body Text
-    const bodyY = cardY + 144 + titleLines.length * 20 + 6;
+    const bodyY = cardY + 156 + titleLines.length * 20 + 4;
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '500 12.5px system-ui, sans-serif';
     const bodyLines = wrapTextLines(ctx, copy.pcBody, cardW - 28, 3);
@@ -1034,30 +1183,30 @@ export function renderPCNotificationScreen(
       ctx.fillText(ln, cardX + 14, bodyY + i * 17);
     });
 
-    // Desktop Action Buttons
-    const actionDoneTriggered = actionFocus === 'mark_done' && t >= 0.56;
+    // Single Desktop Action Button ("🎯 View Your Target")
     const actionViewTriggered = actionFocus === 'open_target' && t >= 0.56;
+    const pcTheme = getExamUrgencyTheme(payload.daysLeft);
     const btnY = cardY + cardH - 46;
 
-    ctx.fillStyle = actionDoneTriggered ? 'rgba(16, 185, 129, 0.42)' : 'rgba(16, 185, 129, 0.22)';
-    drawRoundedRect(ctx, cardX + 14, btnY, (cardW - 38) / 2, 32, 8);
+    ctx.fillStyle = pcTheme.isDanger
+      ? actionViewTriggered
+        ? 'rgba(239, 68, 68, 0.45)'
+        : 'rgba(239, 68, 68, 0.24)'
+      : actionViewTriggered
+      ? 'rgba(16, 185, 129, 0.42)'
+      : 'rgba(34, 211, 238, 0.22)';
+    drawRoundedRect(ctx, cardX + 14, btnY, cardW - 28, 32, 8);
     ctx.fill();
-    ctx.fillStyle = '#34d399';
-    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.strokeStyle = pcTheme.borderHex;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    ctx.fillStyle = pcTheme.isDanger ? '#fecaca' : pcTheme.isScenicGreen ? '#6ee7b7' : '#38bdf8';
+    ctx.font = '800 12.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
-      actionDoneTriggered ? '✅ Stage Done ✓' : '✅ Mark Done',
-      cardX + 14 + (cardW - 38) / 4,
-      btnY + 20.5
-    );
-
-    ctx.fillStyle = actionViewTriggered ? 'rgba(34, 211, 238, 0.42)' : 'rgba(34, 211, 238, 0.22)';
-    drawRoundedRect(ctx, cardX + 24 + (cardW - 38) / 2, btnY, (cardW - 38) / 2, 32, 8);
-    ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText(
-      actionViewTriggered ? '🚀 Opening App...' : '🎯 View Target',
-      cardX + 24 + ((cardW - 38) * 3) / 4,
+      actionViewTriggered ? '🚀 Opening Goalbeam...' : '🎯 View Your Target',
+      cardX + cardW / 2,
       btnY + 20.5
     );
 
@@ -1176,10 +1325,7 @@ export function renderPCNotificationScreen(
     const cardW = panelW - 28;
     const cardH = 308;
     const btnY = cardY + cardH - 46;
-    const targetBtnX =
-      actionFocus === 'mark_done'
-        ? cardX + 14 + (cardW - 38) / 4
-        : cardX + 24 + ((cardW - 38) * 3) / 4;
+    const targetBtnX = cardX + cardW / 2;
     const targetBtnY = btnY + 16;
     const moveT = easeInOutCubic(Math.min(1, t / 0.44));
     const cursorX = 320 + (targetBtnX - 320) * moveT;
@@ -1187,7 +1333,7 @@ export function renderPCNotificationScreen(
 
     if (t >= 0.44 && t <= 0.66) {
       const clickR = ((t - 0.44) / 0.22) * 24;
-      ctx.strokeStyle = actionFocus === 'mark_done' ? 'rgba(52, 211, 153, 0.9)' : 'rgba(56, 189, 248, 0.9)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(targetBtnX, targetBtnY, 6 + clickR, 0, Math.PI * 2);
@@ -1213,21 +1359,15 @@ export function renderPCNotificationScreen(
     ctx.restore();
 
     if (t >= 0.60) {
-      ctx.fillStyle = actionFocus === 'mark_done' ? '#065f46' : '#0c4a6e';
-      drawRoundedRect(ctx, 130, 380, 370, 56, 14);
-      ctx.fill();
-      ctx.strokeStyle = actionFocus === 'mark_done' ? '#34d399' : '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 13.5px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        actionFocus === 'mark_done'
-          ? '✅ Stage Marked Done Without Opening Browser!'
-          : '🎯 Opens Goalbeam Directly to Your Daily Chapter!',
-        315,
-        412
+      drawGoalbeamHomeScreenReveal(
+        ctx,
+        24,
+        18,
+        w - 48,
+        h - 74,
+        payload,
+        (t - 0.60) / 0.25,
+        'pc'
       );
     }
   }

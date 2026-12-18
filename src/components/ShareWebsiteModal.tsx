@@ -20,6 +20,8 @@ import {
   getShareWebsiteUrl,
   triggerBannerDownload,
 } from '../utils/shareBannerGenerator';
+import { SITE_CATALOG } from '../data/siteManifest';
+import { getAppAssetUrl } from '../utils/seoMetadata';
 
 interface ShareWebsiteModalProps {
   isOpen: boolean;
@@ -34,6 +36,10 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
 
   const liveUrl = useMemo(() => getShareWebsiteUrl(), []);
   const formattedMessage = useMemo(() => buildShareInvitationMessage(liveUrl), [liveUrl]);
+  const fallbackBannerUrl = useMemo(
+    () => getAppAssetUrl(SITE_CATALOG.bannerPath || 'share-banner.png'),
+    []
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -99,7 +105,7 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
         try {
           await nav.share({
             files: [activeBanner.file],
-            title: 'GOALBEAM ⚡ — CBSE Class 10 Board Study Companion',
+            title: `⚡ ${SITE_CATALOG.displayName}`,
             text: formattedMessage,
             url: liveUrl,
           });
@@ -137,9 +143,11 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
   const encodedMessage = encodeURIComponent(formattedMessage);
   const encodedUrl = encodeURIComponent(liveUrl);
   const encodedShortPitch = encodeURIComponent(
-    'GOALBEAM ⚡ — Free CBSE Class 10 Study Companion (54 Subjects, 10-MCQ & DIGRAJ SST Quizzes, Official Portals, 3D Focus Garden & AI Studio)'
+    `${SITE_CATALOG.name} ⚡ — ${SITE_CATALOG.tagline} (${SITE_CATALOG.featureCards
+      .map((c) => c.title)
+      .join(', ')})`
   );
-  const emailSubject = encodeURIComponent('GOALBEAM ⚡ — CBSE Class 10 Study Companion');
+  const emailSubject = encodeURIComponent(`⚡ ${SITE_CATALOG.displayName}`);
 
   const socialPlatforms = [
     {
@@ -205,10 +213,10 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
                 id="goalbeam-share-modal-title"
                 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate"
               >
-                Share GOALBEAM ⚡ (Banner + Message)
+                Share {SITE_CATALOG.name} ⚡ (Banner + Message)
               </h2>
               <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                Always sends the 1200×630 Goalbeam banner &amp; full invitation link together
+                Always sends the 1200×630 {SITE_CATALOG.shortName} banner &amp; full invitation link together
               </p>
             </div>
           </div>
@@ -231,12 +239,12 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
               {loadingBanner && !banner ? (
                 <div className="flex flex-col items-center gap-2 text-xs text-slate-400">
                   <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
-                  <span>Rendering 1200×630 Goalbeam Banner...</span>
+                  <span>Rendering 1200×630 {SITE_CATALOG.shortName} Banner...</span>
                 </div>
               ) : (
                 <img
-                  src={banner?.dataUrl || '/og-card.png'}
-                  alt="GOALBEAM Class 10 CBSE 1200x630 Share Banner"
+                  src={banner?.dataUrl || fallbackBannerUrl}
+                  alt={`${SITE_CATALOG.name} Class 10 CBSE 1200x630 Share Banner`}
                   className="w-full h-full object-cover"
                 />
               )}

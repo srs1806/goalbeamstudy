@@ -23,19 +23,17 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
   return (
     <nav className="sr-only" aria-label="Goalbeam Primary Sections">
       <p>
-        Goalbeam — Free CBSE Class 10 Course &amp; Syllabus Tracker, Notes PDF, PYQs, Sample Papers,
-        and 95+ Board Mastery Suite for {academicYear}.
+        Goalbeam — Free CBSE Class 10 Course &amp; Syllabus Tracker, In-App Notes, PYQs, Sample Papers,
+        Digraj Singh Rajput SST Tests, and Exam Date-Sheet Planner for {academicYear}.
       </p>
       <ul>
         {(
           [
             ['dashboard', 'Home Dashboard'],
             ['chapters', 'Class 10 Chapters & Syllabus'],
-            ['practice', '10-MCQ Quizzes & Subjective Drills'],
-            ['planner', 'Study Timetable & Exam Date-Sheet'],
-            ['resources', 'Notes, PYQs & Sample Papers'],
-            ['aura-ai', 'Goalbeam AI Study Studio'],
-            ['focus', 'Pomodoro Focus Timer'],
+            ['practice', 'Digraj Singh Rajput SST Tests'],
+            ['planner', 'Exam Date-Sheet & Countdown'],
+            ['resources', 'In-App Notes, PYQs, Sample Papers & Maps'],
             ['insights', 'Study Progress Analytics'],
             ['settings', 'Edit Profile & Settings'],
             ['onboarding', 'CBSE Class 10 Setup'],

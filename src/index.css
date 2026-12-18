@@ -1656,11 +1656,6 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
   animation: star-diagonal-sheen 940ms cubic-bezier(0.4, 0, 0.2, 1) 110ms forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .theme-star-overlay {
-    display: none !important;
-  }
-}
 
 @keyframes fade-out-subtle {
   from {
@@ -1686,9 +1681,9 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     scroll-behavior: auto !important;
   }
 
-  *,
-  *::before,
-  *::after {
+  *:not(.theme-star-overlay):not(.theme-star-overlay *):not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *),
+  *:not(.theme-star-overlay):not(.theme-star-overlay *):not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::before,
+  *:not(.theme-star-overlay):not(.theme-star-overlay *):not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1733,9 +1728,15 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     animation: none !important;
   }
 
-  [data-scroll-dir],
-  .entrance-reveal-node,
-  [data-brand-logo-target] {
+  [data-scroll-dir] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+    pointer-events: auto !important;
+  }
+
+  [data-entrance-phase="ready"] .entrance-reveal-node {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
@@ -2136,4 +2137,44 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
 .toaster-accent-shimmer {
   animation: toaster-rim-sweep 1.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.15s both;
 }
+
+/* ============================================================================
+   EXAM COUNTDOWN HANDWRITING TYPOGRAPHY & MOOD ANIMATIONS
+   ============================================================================ */
+.font-handwriting-bold {
+  font-family: 'Kaushan Script', 'Pacifico', 'Brush Script MT', 'Segoe Script', cursive;
+}
+
+.font-handwriting-note {
+  font-family: 'Caveat', 'Kaushan Script', 'Segoe Print', cursive;
+}
+
+@keyframes exam-danger-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 22px rgba(239, 68, 68, 0.35), inset 0 0 24px rgba(220, 38, 38, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 38px rgba(239, 68, 68, 0.65), inset 0 0 36px rgba(239, 68, 68, 0.4);
+  }
+}
+
+.exam-danger-pulse {
+  animation: exam-danger-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes exam-scenic-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 20px rgba(52, 211, 153, 0.26), inset 0 0 22px rgba(16, 185, 129, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(52, 211, 153, 0.45), inset 0 0 30px rgba(110, 231, 183, 0.22);
+  }
+}
+
+.exam-scenic-shimmer {
+  animation: exam-scenic-glow 3.4s ease-in-out infinite;
+}
+
 

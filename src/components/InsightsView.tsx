@@ -1,14 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { PriorityZone, Profile, LanguageMode } from '../types/tracker';
 import { getOverallStats, getDaysUntilFirstPaper } from '../utils/planner';
-import { CLASS_10_SUBJECTS, STAGES_CONFIG } from '../data/chaptersData';
+import { CLASS_10_SUBJECTS } from '../data/chaptersData';
+import { getProfileStages, sortStagesByPriority } from '../data/stagesCatalog';
 import {
   computeZoneSummary,
   getChapterPriorityZone,
   getPriorityZoneWeight,
   PRIORITY_ZONE_META,
-  PRIORITY_ZONE_PDF_URL,
 } from '../data/priorityZones';
+import {
+  buildPriorityZoneBlueprintDocument,
+  InAppReaderDocument,
+} from '../data/inAppResourceReader';
+import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { getSuggestedTopicsForChapter } from '../data/chapterTopicsMap';
 import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import {
@@ -17,7 +22,7 @@ import {
   Clock,
   CheckCircle2,
   LineChart as LineChartIcon,
-  ExternalLink,
+  FileText,
   Target,
   ChevronDown,
   ArrowRight,
@@ -41,6 +46,7 @@ interface ImprovementTopicEntry {
   chapterName: string;
   topicName: string;
   reasonLabel: string;
+  focusTag?: string;
   urgencyRank: number;
 }
 
@@ -68,9 +74,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   const stats = getOverallStats(profile);
   const daysLeft = getDaysUntilFirstPaper(profile.firstPaperDate);
   const zoneSummary = useMemo(() => computeZoneSummary(profile), [profile]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'pace' | 'topics'>('overview');
+  const activeStages = useMemo(() => sortStagesByPriority(getProfileStages(profile)), [profile]);
+  const [activeTab, setActiveTab] = useState<'overview' | 'topics'>('overview');
   const [selectedZone, setSelectedZone] = useState<'' | PriorityZone>('');
   const [highlightedSubject, setHighlightedSubject] = useState<string | null>(null);
+  const [zoneBlueprintDoc, setZoneBlueprintDoc] = useState<InAppReaderDocument | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<{
     subjectName: string;
     stageLabel: string;
@@ -92,16 +100,112 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     [enrolledIds]
   );
 
-  // Compute exact Improvement Subjects & Exact Topics to Improve per subject (for Right Panel)
+  // Compute Focus Topics: detects chapters lagging behind sibling chapters/overall pace (low attention)
+  // AND high-yield most-repeated board topics alongside quiz/mock gaps.
   const improvementGroups = useMemo<SubjectImprovementGroup[]>(() => {
     const activeWeakBank = (profile.mistakeBank || []).filter((m) => m.status === 'active');
     const mockAttempts = profile.mockPaperAttempts || [];
+    const stageCount = Math.max(1, activeStages.length);
+
+    // Compute per-chapter completion ratio across all enrolled subjects so we can compare
+    // chapters where attention is lagging against stronger chapters & overall study pace.
+    let globalRatioSum = 0;
+    let globalChapterCount = 0;
+    const subjectSnapshotMap = new Map<
+      string,
+      {
+        avgPct: number;
+        maxSiblingPct: number;
+        activeSiblingCount: number;
+        incompleteChapters: Array<{
+          chapterId: string;
+          chapterName: string;
+          chapterNo: number;
+          doneStages: number;
+          inProgStages: number;
+          chapterPct: number;
+          zone?: PriorityZone;
+          isHighYield: boolean;
+        }>;
+      }
+    >();
+
+    for (const sub of enrolledSubjects) {
+      const allowed = profile?.examSyllabus?.[sub.id];
+      const subProg = profile?.progress?.[sub.id] || {};
+      let ratioSum = 0;
+      let chCount = 0;
+      let maxSiblingPct = 0;
+      let activeSiblingCount = 0;
+      const incompleteChapters: Array<{
+        chapterId: string;
+        chapterName: string;
+        chapterNo: number;
+        doneStages: number;
+        inProgStages: number;
+        chapterPct: number;
+        zone?: PriorityZone;
+        isHighYield: boolean;
+      }> = [];
+
+      sub.groups.forEach((g) => {
+        g.chapters.forEach((ch) => {
+          if (Array.isArray(allowed) && allowed.length > 0 && !allowed.includes(ch.id)) return;
+          const cp = subProg[ch.id];
+          const doneStages = activeStages.filter((st) => cp?.stages?.[st.key] === 'done').length;
+          const inProgStages = activeStages.filter((st) => cp?.stages?.[st.key] === 'in_progress').length;
+          const isCompleted = Boolean(cp?.completed || doneStages >= stageCount);
+          const ratio = isCompleted
+            ? 1
+            : Math.min(1, (doneStages + inProgStages * 0.35) / stageCount);
+          const chapterPct = Math.round(ratio * 100);
+
+          ratioSum += ratio;
+          chCount += 1;
+          globalRatioSum += ratio;
+          globalChapterCount += 1;
+
+          if (chapterPct > maxSiblingPct) maxSiblingPct = chapterPct;
+          if (doneStages > 0 || isCompleted) activeSiblingCount += 1;
+
+          if (!isCompleted) {
+            const zone = ch.priorityZone || getChapterPriorityZone(ch.id);
+            const isHighYield = Boolean(
+              ch.highYield || zone === 'red' || (ch.pyqCount ?? 0) >= 8 || (ch.cbqCount ?? 0) >= 6
+            );
+            incompleteChapters.push({
+              chapterId: ch.id,
+              chapterName: ch.name,
+              chapterNo: ch.no,
+              doneStages,
+              inProgStages,
+              chapterPct,
+              zone,
+              isHighYield,
+            });
+          }
+        });
+      });
+
+      const avgPct = chCount > 0 ? Math.round((ratioSum / chCount) * 100) : 0;
+      subjectSnapshotMap.set(sub.id, {
+        avgPct,
+        maxSiblingPct,
+        activeSiblingCount,
+        incompleteChapters,
+      });
+    }
+
+    const globalAvgPct =
+      globalChapterCount > 0 ? Math.round((globalRatioSum / globalChapterCount) * 100) : 0;
 
     const groups: SubjectImprovementGroup[] = enrolledSubjects.map((sub) => {
       const pace = stats.paces.find((p) => p.subjectId === sub.id);
       const percentComplete = pace?.percentComplete ?? 0;
-      const allowed = profile?.examSyllabus?.[sub.id];
-      const subProg = profile?.progress?.[sub.id] || {};
+      const snapshot = subjectSnapshotMap.get(sub.id);
+      const avgSubjectPct = snapshot?.avgPct ?? percentComplete;
+      const maxSiblingPct = snapshot?.maxSiblingPct ?? percentComplete;
+      const activeSiblingCount = snapshot?.activeSiblingCount ?? 0;
 
       const collected: ImprovementTopicEntry[] = [];
       const seenTopicKey = new Set<string>();
@@ -122,7 +226,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           chapterName: m.chapterName || sub.name,
           topicName: cleanTopic,
           reasonLabel: 'Low quiz accuracy — revise concept',
-          urgencyRank: 100 + (m.missCount || 1) * 10,
+          focusTag: 'Quiz Gap',
+          urgencyRank: 125 + (m.missCount || 1) * 10,
         });
       }
 
@@ -137,65 +242,106 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             chapterName: wc.chapterName,
             topicName: exactTopics[0] || wc.chapterName,
             reasonLabel: `Mock score loss (-${wc.marksLost} marks)`,
-            urgencyRank: 90 + wc.marksLost,
+            focusTag: 'Mock Loss',
+            urgencyRank: 112 + wc.marksLost,
           });
         }
       }
 
-      // 3. High-weightage / incomplete chapters & exact CBSE board topics to cover next
-      const incompleteCandidates: Array<{
-        chapterId: string;
-        chapterName: string;
-        chapterNo: number;
-        score: number;
-        doneStages: number;
-      }> = [];
+      // 3. Evaluate incomplete chapters for Lagging / Low-Attention vs High-Yield Importance
+      let laggingCount = 0;
+      let highYieldCount = 0;
+      const rankedCandidates = (snapshot?.incompleteChapters || []).map((cand) => {
+        const referencePace = Math.max(avgSubjectPct, globalAvgPct);
+        const lagGap = referencePace - cand.chapterPct;
+        const hasZeroProgressWhileOthersMoved =
+          cand.doneStages === 0 &&
+          cand.inProgStages === 0 &&
+          (activeSiblingCount > 0 || globalAvgPct >= 15);
+        const isLagging =
+          (maxSiblingPct >= 20 || globalAvgPct >= 15) &&
+          (lagGap >= 15 || hasZeroProgressWhileOthersMoved);
 
-      sub.groups.forEach((g) => {
-        g.chapters.forEach((ch) => {
-          if (Array.isArray(allowed) && allowed.length > 0 && !allowed.includes(ch.id)) return;
-          const cp = subProg[ch.id];
-          const doneStages = STAGES_CONFIG.filter((st) => cp?.stages?.[st.key] === 'done').length;
-          const isCompleted = cp?.completed || doneStages === STAGES_CONFIG.length;
-          if (isCompleted) return;
+        if (isLagging) laggingCount += 1;
+        if (cand.isHighYield) highYieldCount += 1;
 
-          const zone = ch.priorityZone || getChapterPriorityZone(ch.id);
-          const zoneW = getPriorityZoneWeight(zone);
-          const startedBonus = doneStages > 0 ? 15 : 0;
-          const hyBonus = ch.highYield ? 10 : 0;
-          incompleteCandidates.push({
-            chapterId: ch.id,
-            chapterName: ch.name,
-            chapterNo: ch.no,
-            score: startedBonus + zoneW * 12 + hyBonus - ch.no * 0.2,
-            doneStages,
-          });
-        });
+        const zoneW = getPriorityZoneWeight(cand.zone);
+        let focusTag = 'Next Topic';
+        let reasonLabel =
+          cand.doneStages > 0
+            ? `In progress (${cand.doneStages}/${stageCount} stages)`
+            : 'Upcoming syllabus chapter';
+        let score = 40 + zoneW * 6 - cand.chapterNo * 0.2;
+
+        if (isLagging && cand.isHighYield) {
+          focusTag = 'Lagging · High-Yield';
+          reasonLabel = `Low attention (${cand.chapterPct}% vs ${referencePace}% pace) · Most-tested board chapter`;
+          score = 140 + Math.max(0, lagGap) + zoneW * 8;
+        } else if (isLagging) {
+          focusTag = 'Low Attention';
+          reasonLabel = `Lagging behind other chapters (${cand.chapterPct}% vs ${referencePace}% pace)`;
+          score = 118 + Math.max(0, lagGap) + zoneW * 4;
+        } else if (cand.isHighYield) {
+          focusTag = 'High-Yield';
+          reasonLabel = 'Most-important & frequently tested CBSE board topic';
+          score = 96 + zoneW * 8 + (cand.doneStages > 0 ? 8 : 0);
+        }
+
+        return {
+          ...cand,
+          isLagging,
+          focusTag,
+          reasonLabel,
+          score,
+        };
       });
 
-      incompleteCandidates.sort((a, b) => b.score - a.score);
+      rankedCandidates.sort((a, b) => b.score - a.score);
 
-      for (const cand of incompleteCandidates.slice(0, 3)) {
+      // Ensure at least the top Lagging chapter and top High-Yield chapter are represented
+      const selectedCandidates: typeof rankedCandidates = [];
+      const topLagging = rankedCandidates.find((c) => c.isLagging);
+      if (topLagging) selectedCandidates.push(topLagging);
+      const topHighYield = rankedCandidates.find(
+        (c) => c.isHighYield && !selectedCandidates.some((s) => s.chapterId === c.chapterId)
+      );
+      if (topHighYield) selectedCandidates.push(topHighYield);
+      for (const cand of rankedCandidates) {
+        if (selectedCandidates.length >= 4) break;
+        if (!selectedCandidates.some((s) => s.chapterId === cand.chapterId)) {
+          selectedCandidates.push(cand);
+        }
+      }
+
+      for (const cand of selectedCandidates) {
         const subTopics = getSuggestedTopicsForChapter(cand.chapterId, cand.chapterName);
         pushTopic({
           chapterId: cand.chapterId,
           chapterName: cand.chapterName,
           topicName: subTopics[0] || cand.chapterName,
-          reasonLabel:
-            cand.doneStages > 0
-              ? `In progress (${cand.doneStages}/${STAGES_CONFIG.length} stages)`
-              : 'Pending high-weightage board topic',
+          reasonLabel: cand.reasonLabel,
+          focusTag: cand.focusTag,
           urgencyRank: cand.score,
         });
       }
 
       collected.sort((a, b) => b.urgencyRank - a.urgencyRank);
-      const topTopics = collected.slice(0, 3);
+      const topTopics = collected.slice(0, 4);
 
       const flaggedQuizTopicsCount = activeWeakBank.filter((m) => m.subjectId === sub.id).length;
+      const statusParts: string[] = [];
+      if (laggingCount > 0) {
+        statusParts.push(`${laggingCount} lagging behind pace`);
+      }
+      if (highYieldCount > 0) {
+        statusParts.push(`${highYieldCount} high-yield priority`);
+      }
+      if (flaggedQuizTopicsCount > 0) {
+        statusParts.push(`${flaggedQuizTopicsCount} quiz gap${flaggedQuizTopicsCount > 1 ? 's' : ''}`);
+      }
       const statusNote =
-        flaggedQuizTopicsCount > 0
-          ? `${flaggedQuizTopicsCount} quiz topic${flaggedQuizTopicsCount > 1 ? 's' : ''} need focus`
+        statusParts.length > 0
+          ? statusParts.join(' · ')
           : percentComplete === 100
           ? 'Syllabus complete · Light revision'
           : `${percentComplete}% syllabus completed`;
@@ -212,8 +358,13 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
     return groups
       .filter((g) => g.topics.length > 0 || g.percentComplete < 100)
-      .sort((a, b) => a.percentComplete - b.percentComplete);
-  }, [enrolledSubjects, profile, stats.paces]);
+      .sort((a, b) => {
+        const aTop = a.topics[0]?.urgencyRank ?? 0;
+        const bTop = b.topics[0]?.urgencyRank ?? 0;
+        if (bTop !== aTop) return bTop - aTop;
+        return a.percentComplete - b.percentComplete;
+      });
+  }, [activeStages, enrolledSubjects, profile, stats.paces]);
 
   // Helper for allowed chapters
   const getAllowedChapters = (sub: (typeof CLASS_10_SUBJECTS)[0]) => {
@@ -222,18 +373,22 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     return sub.groups.flatMap((g) => g.chapters.map((c) => c.id));
   };
 
-  // Trajectory Milestones across X-axis
-  const TRAJECTORY_MILESTONES = [
-    { key: 'baseline', label: 'Start Baseline', shortLabel: 'Start' },
-    { key: 'ncert', label: 'Stage 1: NCERT Exercises', shortLabel: 'NCERT' },
-    { key: 'ref_book', label: 'Stage 2: Reference Book Study', shortLabel: 'Ref Book' },
-    { key: 'pyq_cbq', label: 'Stage 3: PYQ & Competency CBQ', shortLabel: 'PYQ & CBQ' },
-    { key: 'worksheet', label: 'Stage 4: Worksheet & Practice', shortLabel: 'Worksheet' },
-    { key: 'mastery', label: 'Board Target Mastery', shortLabel: 'Mastery' },
-  ];
+  // Dynamic Trajectory Milestones strictly aligned to user-selected stages (Start -> #1 NCERT -> #2 Ref Book -> selected stages -> Mastery)
+  const TRAJECTORY_MILESTONES = useMemo(
+    () => [
+      { key: 'baseline', label: 'Start Baseline', shortLabel: 'Start' },
+      ...activeStages.map((st, idx) => ({
+        key: st.key,
+        label: `Priority ${idx + 1}: ${st.label}`,
+        shortLabel: st.shortLabel,
+      })),
+      { key: 'mastery', label: 'Board Target Mastery', shortLabel: 'Mastery' },
+    ],
+    [activeStages]
+  );
 
-  // 4-Stage completion stats
-  const stageStats = STAGES_CONFIG.map((stage) => {
+  // Selected stages completion stats
+  const stageStats = activeStages.map((stage) => {
     let totalCount = 0;
     let doneCount = 0;
     let inProgressCount = 0;
@@ -272,11 +427,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     const totalChapters = allowedChapters.length || 1;
 
     let allStagesDone = 0;
-    const allStagesTotal = totalChapters * STAGES_CONFIG.length;
+    const allStagesTotal = totalChapters * Math.max(1, activeStages.length);
     sub.groups.forEach((g) => {
       g.chapters.forEach((ch) => {
         if (allowedChapters.includes(ch.id)) {
-          STAGES_CONFIG.forEach((st) => {
+          activeStages.forEach((st) => {
             if (subProg[ch.id]?.stages?.[st.key] === 'done') allStagesDone++;
           });
         }
@@ -306,7 +461,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         };
       }
 
-      const stageKey = m.key as (typeof STAGES_CONFIG)[0]['key'];
+      const stageKey = m.key as (typeof activeStages)[0]['key'];
       let done = 0;
       sub.groups.forEach((g) => {
         g.chapters.forEach((ch) => {
@@ -486,7 +641,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               Study Insights &amp; Improvement
             </h1>
             <InfoTooltip
-              text="Switch between Overview & Graph, Subject Pace & 90-Day Zones, and Focus Topics to see exact concepts needing attention."
+              text="Overview & Graph combines your dynamic study-stage trajectory chart, Subject Completion & Pace, and 90-Day Priority Zones. Switch to Focus Topics for lagging low-attention and high-yield chapters."
               label="Insights overview info"
             />
           </div>
@@ -497,7 +652,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           </div>
         </div>
 
-        <SubTabs<'overview' | 'pace' | 'topics'>
+        <SubTabs<'overview' | 'topics'>
           activeTab={activeTab}
           onChange={setActiveTab}
           ariaLabel="Insights sections"
@@ -507,12 +662,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               label: 'Overview & Graph',
               icon: LineChartIcon,
               badge: `${stats.overallPercent}%`,
-            },
-            {
-              id: 'pace',
-              label: 'Subject Pace & Zones',
-              icon: Layers,
-              badge: stats.paces.length,
             },
             {
               id: 'topics',
@@ -530,51 +679,43 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           <div className="space-y-4 min-w-0">
             {/* Calm Theme-Adaptive Trajectory Graph */}
             <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--border-color)]">
-                <div className="flex items-center gap-1.5 flex-wrap text-xs max-w-full">
-                  <button
-                    type="button"
-                    onClick={() => setHighlightedSubject(null)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 max-w-full ${
-                      highlightedSubject === null
-                        ? 'bg-[var(--accent-primary)] text-slate-950 border-[var(--accent-primary)] font-extrabold'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/60 hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        highlightedSubject === null ? 'bg-slate-950' : 'bg-[var(--accent-primary)]'
-                      }`}
-                    />
-                    <span className="tabular-nums truncate">Overall ({stats.overallPercent}%)</span>
-                  </button>
-
-                  {subjectCurves.map((sc) => {
-                    const isSelected = highlightedSubject === sc.subjectId;
-                    return (
-                      <button
-                        key={sc.subjectId}
-                        type="button"
-                        onClick={() =>
-                          setHighlightedSubject(isSelected ? null : sc.subjectId)
-                        }
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 max-w-full ${
-                          isSelected
-                            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40 font-extrabold'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-blue-500/50 hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: sc.color }}
-                        />
-                        <span className="tabular-nums truncate">
+              <div className="flex items-center justify-between gap-2.5 flex-wrap pb-2 border-b border-[var(--border-color)]">
+                <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor:
+                        highlightedSubject === null
+                          ? 'var(--accent-primary)'
+                          : subjectCurves.find((sc) => sc.subjectId === highlightedSubject)
+                              ?.color || 'var(--accent-primary)',
+                    }}
+                  />
+                  <div className="relative min-w-[210px] w-full sm:w-72">
+                    <select
+                      id="insights-subject-filter"
+                      aria-label="Filter insights graph by subject"
+                      value={highlightedSubject ?? 'overall'}
+                      onChange={(e) =>
+                        setHighlightedSubject(
+                          e.target.value === 'overall' ? null : e.target.value
+                        )
+                      }
+                      className="w-full appearance-none px-3.5 py-2 pr-9 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-[var(--accent-primary)] focus:border-[var(--accent-primary)] text-xs font-extrabold text-[var(--text-primary)] cursor-pointer outline-none"
+                    >
+                      <option value="overall">Overall ({stats.overallPercent}%)</option>
+                      {subjectCurves.map((sc) => (
+                        <option key={sc.subjectId} value={sc.subjectId}>
                           {getLocalizedSubjectName(sc.subjectId, sc.name, language)} ({sc.overallPct}%)
-                        </span>
-                      </button>
-                    );
-                  })}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[var(--text-muted)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
                 </div>
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                  {activeStages.length} Selected Stage{activeStages.length === 1 ? '' : 's'}
+                </span>
               </div>
 
               <div className="relative pt-2 pb-1 px-1 sm:px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] overflow-hidden">
@@ -810,7 +951,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                         x={x}
                         y={padTop + plotHeight + 20}
                         fill="var(--text-secondary)"
-                        fontSize="10"
+                        fontSize={TRAJECTORY_MILESTONES.length > 7 ? '8.5' : '10'}
                         fontWeight="700"
                         textAnchor="middle"
                       >
@@ -841,12 +982,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 )}
               </div>
             </div>
-          </div>
-        )}
 
-        {activeTab === 'pace' && (
-          <div className="space-y-4 min-w-0">
-            {/* Subject-Wise Syllabus Progress & 4-Stage Mastery Pipeline */}
+            {/* Subject-Wise Syllabus Progress & Dynamic Selected-Stage Mastery Pipeline */}
             {(() => {
               const breakdownCard = (
                 <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4">
@@ -901,11 +1038,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                     </div>
                   </div>
 
-                  {/* 4-Stage Pipeline Compact Bar Row */}
+                  {/* Selected Stage Pipeline Compact Bar Row */}
                   <div className="pt-3 border-t border-[var(--border-color)]/70 space-y-2.5">
                     <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--text-primary)]">
                       <Layers className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                      <span>4-Stage Syllabus Pipeline</span>
+                      <span>{activeStages.length}-Stage Syllabus Pipeline</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {stageStats.map((st, idx) => (
@@ -941,7 +1078,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
               return isGuestLocked ? (
                 <LockedFeatureOverlay
-                  featureLabel="Subject Progress & 4-Stage Pipeline"
+                  featureLabel="Subject Progress & Stage Pipeline"
                   onCompleteProfile={triggerCompleteProfile}
                 >
                   {breakdownCard}
@@ -969,15 +1106,14 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                         label="Priority zone lookup info"
                       />
                     </div>
-                    <a
-                      href={PRIORITY_ZONE_PDF_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[11px] font-bold text-[var(--accent-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                    <button
+                      type="button"
+                      onClick={() => setZoneBlueprintDoc(buildPriorityZoneBlueprintDocument())}
+                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[11px] font-bold text-[var(--accent-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                     >
-                      <span>Zone PDF</span>
-                      <ExternalLink className="w-3 h-3 shrink-0" />
-                    </a>
+                      <FileText className="w-3 h-3 shrink-0" />
+                      <span>Zone Guide</span>
+                    </button>
                   </div>
 
                   <div className="relative">
@@ -1078,10 +1214,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                       <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
-                        Subjects &amp; Exact Topics to Improve
+                        Lagging &amp; High-Yield Focus Topics
                       </h2>
                       <InfoTooltip
-                        text="Targeted chapters and exact concepts to practice next in each subject based on quiz accuracy and syllabus weightage."
+                        text="Highlights topics where your attention is lagging behind other chapters/overall pace, alongside high-yield CBSE board-important chapters and quiz gaps."
                         label="Focus topics info"
                       />
                     </div>
@@ -1094,7 +1230,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                         All enrolled syllabus chapters are complete!
                       </p>
                       <p className="text-[11px] text-[var(--text-secondary)]">
-                        Take a 10-MCQ Sprint or Digraj Test to uncover any final micro-topics.
+                        Take a DIGRAJ SINGH RAJPUT test to uncover any final micro-topics.
                       </p>
                     </div>
                   ) : (
@@ -1144,8 +1280,26 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                                 onClick={() => onNavigateToSubject(group.subjectId)}
                                 className="w-full text-left rounded-lg bg-[var(--bg-card)] border border-blue-500/45 hover:border-[var(--accent-primary)] px-3 py-2 transition-colors cursor-pointer space-y-0.5 min-w-0"
                               >
-                                <div className="text-xs font-extrabold text-[var(--text-primary)] break-words [overflow-wrap:anywhere] leading-snug">
-                                  {t.topicName}
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="text-xs font-extrabold text-[var(--text-primary)] break-words [overflow-wrap:anywhere] leading-snug">
+                                    {t.topicName}
+                                  </div>
+                                  {t.focusTag && (
+                                    <span
+                                      className={`text-[10px] font-black uppercase tracking-wide shrink-0 ${
+                                        t.focusTag.includes('Lagging') ||
+                                        t.focusTag === 'Low Attention' ||
+                                        t.focusTag === 'Quiz Gap' ||
+                                        t.focusTag === 'Mock Loss'
+                                          ? 'text-rose-400'
+                                          : t.focusTag === 'High-Yield'
+                                          ? 'text-amber-400'
+                                          : 'text-[var(--accent-primary)]'
+                                      }`}
+                                    >
+                                      {t.focusTag}
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-[11px] text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
                                   {t.chapterName} · <span className="text-[var(--accent-primary)] font-semibold">{t.reasonLabel}</span>
@@ -1174,6 +1328,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           </div>
         )}
       </div>
+
+      <InAppDocumentReaderModal
+        document={zoneBlueprintDoc}
+        onClose={() => setZoneBlueprintDoc(null)}
+      />
     </div>
   );
 };

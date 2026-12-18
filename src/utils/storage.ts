@@ -1,5 +1,6 @@
 import { CLASS_10_SUBJECTS, STAGES_CONFIG } from '../data/chaptersData';
 import { Profile, TrackerState, ThemeMode, FontMode, LanguageMode, ChapterProgress, StageStatus } from '../types/tracker';
+import { normalizeLanguageMode } from './translations';
 
 const STORAGE_KEY = 'cbse_study_tracker_v10';
 const OLD_STORAGE_KEY = 'cbse_study_tracker_v10_shahid';
@@ -113,7 +114,7 @@ export function loadTrackerState(): TrackerState {
   const rawFont = localStorage.getItem(FONT_KEY) || localStorage.getItem(OLD_FONT_KEY);
   const savedFont: FontMode = (rawFont as FontMode) || 'sans';
   const rawLang = localStorage.getItem(LANGUAGE_KEY);
-  const savedLang: LanguageMode = (rawLang as LanguageMode) || 'en';
+  const savedLang: LanguageMode = normalizeLanguageMode(rawLang);
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(OLD_STORAGE_KEY);
@@ -133,7 +134,7 @@ export function loadTrackerState(): TrackerState {
           profiles: normalizedProfiles,
           theme: parsed.theme || savedTheme,
           fontFamily: parsed.fontFamily || savedFont,
-          language: parsed.language || savedLang,
+          language: normalizeLanguageMode(parsed.language || savedLang),
         };
       }
     }
@@ -401,7 +402,7 @@ export function resetTrackerState(): TrackerState {
   localStorage.removeItem(STORAGE_KEY);
   const theme = (localStorage.getItem(THEME_KEY) as ThemeMode) || 'dark';
   const font = (localStorage.getItem(FONT_KEY) as FontMode) || 'sans';
-  const lang = (localStorage.getItem(LANGUAGE_KEY) as LanguageMode) || 'en';
+  const lang = normalizeLanguageMode(localStorage.getItem(LANGUAGE_KEY));
   const newState: TrackerState = {
     version: 1,
     activeProfileId: null,

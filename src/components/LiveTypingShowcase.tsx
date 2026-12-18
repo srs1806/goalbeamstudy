@@ -1,30 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { SITE_CATALOG } from '../data/siteManifest';
 
-const GOALBEAM_EDGE_HIGHLIGHTS = [
-  '54 CBSE Subjects',
-  '100% Free Forever',
-  '7-Stage Mastery',
-  'Zero Login Friction',
-  'Verified PYQ & SQPs',
-  'Real Study Streaks',
-  '10-MCQ Quiz Sprint',
-  'Official NCERT Links',
-  '3D Focus Garden',
-  'Local-First Privacy',
-  'Smart Exam Planner',
-  'DIGRAJ SST Quizzes',
-  '5:00 AM Study Alerts',
-  'Auto Exam Pace Sync',
-  'Cross-Device Sync',
-  'Fast Catch-Up Wizard',
-  'Competency & Subjective',
-  'Mobile & Desktop App',
-  '25 Textbook Mediums',
-  'Full Offline App',
-  'Goalbeam AI Studio',
-  'Deep Focus Mode',
-  'Chapter Study Notes',
-];
+const GOALBEAM_EDGE_HIGHLIGHTS = SITE_CATALOG.showcasePhrases;
 
 function pickRandomItem(pool: string[], exclude?: string): string {
   const candidates = exclude && pool.length > 1 ? pool.filter((item) => item !== exclude) : pool;

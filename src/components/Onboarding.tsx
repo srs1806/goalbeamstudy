@@ -4,7 +4,7 @@ import logoImg256 from '../assets/logo-256.png';
 import { LazyImage } from './ui/LazyImage';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { Profile, Subject, LanguageMode, StageDefinition } from '../types/tracker';
-import { DEFAULT_STAGES_CONFIG, CATALOG_STAGES_OPTIONS, STAGE_EMOJI_OPTIONS, getProfileStages } from '../data/stagesCatalog';
+import { DEFAULT_STAGES_CONFIG, CATALOG_STAGES_OPTIONS, STAGE_EMOJI_OPTIONS, getProfileStages, sortStagesByPriority } from '../data/stagesCatalog';
 import { createInitialProfile, DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import { parseDDMMYYYY, isoToDDMMYYYY, ddmmyyyyToIso, formatToDDMMYYYY } from '../utils/planner';
 import { requestNotificationPermission, sendMorningStudyReminder, recordUserVisit } from '../utils/notifications';
@@ -21,7 +21,7 @@ import {
   CheckSquare,
   Square,
   Search,
-  ExternalLink,
+  FileText,
   X,
   Play,
   Globe,
@@ -46,6 +46,12 @@ import {
   getInMemoryAuthUsername,
   signInWithGoogleAccount,
 } from '../utils/accountSync';
+import {
+  buildSubjectSyllabusDocument,
+  IN_APP_OFFICIAL_PORTALS,
+  InAppReaderDocument,
+} from '../data/inAppResourceReader';
+import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 
 interface OnboardingProps {
   onComplete: (profile: Profile) => void;
@@ -145,6 +151,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     summary: string;
     pdfLinks: Array<{ title: string; url: string; isPdf?: boolean }>;
   } | null>(null);
+  const [inAppSyllabusDoc, setInAppSyllabusDoc] = useState<InAppReaderDocument | null>(null);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [calendarYear, setCalendarYear] = useState<number>(() => {
     const d = parseDDMMYYYY(existingProfile?.firstPaperDate || '15/02/2027');
@@ -278,14 +285,18 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const [modalTempChapterIds, setModalTempChapterIds] = useState<string[]>([]);
   const [finishedSubjectFilter] = useState<string>('all');
 
-  // Build official CBSE syllabus web search URL
-  const getOnlineSyllabusSearchUrl = (queryText?: string, subjectObj?: Subject) => {
-    const subContext = subjectObj ? `${subjectObj.name} (Code ${subjectObj.code})` : '';
-    const searchTerm = (queryText || subjectSearchQuery || syllabusSearchQuery || '').trim();
-    const fullQuery = encodeURIComponent(
-      `${selectedBoard} Class 10 ${subContext} ${searchTerm || 'Official Rationalized Syllabus Curriculum PDF'} site:cbseacademic.nic.in OR site:ncert.nic.in`
-    );
-    return `https://www.google.com/search?q=${fullQuery}`;
+  const openInAppSyllabus = (subjectObj?: Subject, chapterFocus?: { no: number; name: string }) => {
+    const targetSub = subjectObj || currentSyllabusSubject || CLASS_10_SUBJECTS[0];
+    const baseDoc = buildSubjectSyllabusDocument(targetSub);
+    if (chapterFocus) {
+      setInAppSyllabusDoc({
+        ...baseDoc,
+        title: `${targetSub.name} · Ch ${chapterFocus.no}: ${chapterFocus.name}`,
+        subtitle: `Official CBSE Class 10 Syllabus Unit Breakdown · Code ${targetSub.code}`,
+      });
+      return;
+    }
+    setInAppSyllabusDoc(baseDoc);
   };
 
   const handleCatalogGoogleSearch = async (type: 'subjects' | 'languages', customQuery?: string) => {
@@ -307,10 +318,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       });
     } catch {
       setCatalogSearchData({
-        summary: 'Verified CBSE Class 10 official academic syllabus & NCERT curriculum portal.',
+        summary: 'Verified CBSE Class 10 official academic syllabus & NCERT curriculum blueprints (open in-app).',
         pdfLinks: [
-          { title: 'CBSE Class 10 Official Curriculum Portal', url: 'https://cbseacademic.nic.in/curriculum_2027.html', isPdf: false },
-          { title: 'NCERT Official Class 10 Textbooks Portal', url: 'https://ncert.nic.in/textbook.php', isPdf: false },
+          { title: 'CBSE Class 10 Official Curriculum Blueprint', url: '#portal-curriculum', isPdf: false },
+          { title: 'NCERT Rationalized Class 10 Textbooks Guide', url: '#portal-ncert-books', isPdf: false },
         ],
       });
     } finally {
@@ -405,9 +416,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       selectedSubjectIds,
       selectedBoard
     );
+    const orderedStages = sortStagesByPriority(selectedStages);
     profile.board = selectedBoard;
     profile.examSyllabus = syllabusSelection;
-    profile.selectedStages = selectedStages;
+    profile.selectedStages = orderedStages;
 
     if (preserveProgress && existingProfile) {
       Object.assign(profile, {
@@ -480,9 +492,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       selectedSubjectIds,
       selectedBoard
     );
+    const orderedStages = sortStagesByPriority(selectedStages);
     profile.board = selectedBoard;
     profile.examSyllabus = syllabusSelection;
-    profile.selectedStages = selectedStages;
+    profile.selectedStages = orderedStages;
     if (preserveProgress && existingProfile) {
       Object.assign(profile, {
         id: existingProfile.id,
@@ -652,7 +665,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               {phase === 'date' && 'STEP 2 OF 6: 1st Paper Target Date'}
               {phase === 'subjects' && `STEP 3 OF 6: Enrolled Subjects (${selectedSubjectIds.length} Selected)`}
               {phase === 'syllabus' && `STEP 4 OF 6: Syllabus (${syllabusSubjectIndex + 1}/${enrolledSubjects.length}: ${currentSyllabusSubject.name})`}
-              {phase === 'stages' && `STEP 5 OF 6: References (${selectedStages.length} Selected • Min 4)`}
+              {phase === 'stages' && `STEP 5 OF 6: References (${selectedStages.length} Selected · #1 NCERT & #2 Ref Book)`}
               {phase === 'finished' && 'STEP 6 OF 6: Record Completed Work'}
               {phase === 'videotour' && 'Interactive Video Manual & Guide'}
             </span>
@@ -1346,20 +1359,26 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   {catalogSearchData.pdfLinks.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
                       {catalogSearchData.pdfLinks.slice(0, 4).map((lnk, idx) => (
-                        <a
+                        <button
                           key={idx}
-                          href={lnk.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 border max-w-full ${
+                          type="button"
+                          onClick={() => {
+                            const matched = IN_APP_OFFICIAL_PORTALS.find((p) =>
+                              lnk.url?.includes(p.id)
+                            );
+                            setInAppSyllabusDoc(
+                              matched ? matched.document : IN_APP_OFFICIAL_PORTALS[4].document
+                            );
+                          }}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 border max-w-full cursor-pointer ${
                             lnk.isPdf
                               ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                               : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                           }`}
                         >
                           <span className="break-words [overflow-wrap:anywhere]">{lnk.isPdf ? '📄 ' : ''}{lnk.title}</span>
-                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                        </a>
+                          <FileText className="w-2.5 h-2.5 shrink-0" />
+                        </button>
                       ))}
                     </div>
                   )}
@@ -1508,15 +1527,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       >
                         Deselect All
                       </button>
-                      <a
-                        href={getOnlineSyllabusSearchUrl('', chapterModalSubject)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => openInAppSyllabus(chapterModalSubject)}
                         className="px-2 py-1 rounded bg-cyan-500/15 text-cyan-300 border border-blue-500/65 hover:border-blue-400 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                       >
-                        <ExternalLink className="w-3 h-3" />
-                        <span>Web Syllabus</span>
-                      </a>
+                        <FileText className="w-3 h-3" />
+                        <span>View Syllabus</span>
+                      </button>
                     </div>
                   </div>
 
@@ -1680,17 +1698,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   </button>
                 )}
               </div>
-              <a
-                href={getOnlineSyllabusSearchUrl(syllabusSearchQuery, currentSyllabusSubject)}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => openInAppSyllabus(currentSyllabusSubject)}
                 className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/30 hover:to-emerald-500/30 border border-cyan-500/40 text-cyan-300 font-extrabold text-[11px] flex items-center justify-center gap-1 shrink-0 cursor-pointer"
-                title="Search official CBSE syllabus & curriculum on the web"
+                title="View official CBSE syllabus & unit blueprint inside Goalbeam"
               >
-                <ExternalLink className="w-3 h-3" />
-                <span className="hidden sm:inline">Search Syllabus Online</span>
-                <span className="sm:hidden">Web PDF</span>
-              </a>
+                <FileText className="w-3 h-3" />
+                <span className="hidden sm:inline">View Syllabus</span>
+                <span className="sm:hidden">Syllabus</span>
+              </button>
             </div>
 
             {/* Select / Deselect All */}
@@ -1761,16 +1778,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                                 High-Yield
                               </span>
                             )}
-                            <a
-                              href={getOnlineSyllabusSearchUrl(ch.name, currentSyllabusSubject)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openInAppSyllabus(currentSyllabusSubject, { no: ch.no, name: ch.name });
+                              }}
                               className="p-1 rounded bg-[var(--bg-card)] border border-[var(--border-color)] text-cyan-400 hover:border-cyan-400 cursor-pointer inline-flex items-center"
-                              title={`Search "${ch.name}" syllabus online`}
+                              title={`Inspect "${ch.name}" syllabus inside Goalbeam`}
                             >
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
+                              <FileText className="w-3 h-3" />
+                            </button>
                           </div>
                         </div>
                       );
@@ -1829,17 +1847,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                   <span>Step 5: Study References</span>
                 </h2>
                 <span
-                  className={`text-[10px] sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-full border ${
-                    selectedStages.length >= 4
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                      : 'bg-rose-500/15 border-rose-500/40 text-rose-300 animate-pulse'
-                  }`}
+                  className="text-[10px] sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
                 >
-                  {selectedStages.length} Selected • {selectedStages.length >= 4 ? '✓ Ready' : `Need ${4 - selectedStages.length} more`}
+                  {selectedStages.length} Selected • ✓ Ready
                 </span>
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                <strong>NCERT is compulsory.</strong> Pick at least 4 study references.
+                <strong>#1 NCERT &amp; #2 Reference Books are compulsory.</strong> Select any extra stages you want in your target &amp; graphs.
               </p>
             </div>
 
@@ -1901,7 +1915,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     <AutoGrowPromptInput
                       value={customStageName}
                       onValueChange={setCustomStageName}
-                      placeholder="e.g. Topper Handwritten Notes, PW Udaan, Educart 100"
+                      placeholder="e.g. Formula Handbook, Chapter Revision, Extra Practice"
                       maxHeightPx={88}
                       ariaLabel="Custom reference stage name"
                       className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-cyan-400 focus:outline-none"
@@ -2007,7 +2021,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 );
               }).map((st) => {
                 const isSelected = selectedStages.some((s) => s.key === st.key);
-                const isCompulsory = st.isCompulsory || st.key === 'ncert';
+                const isCompulsory = st.isCompulsory || st.key === 'ncert' || st.key === 'ref_book';
 
                 return (
                   <div
@@ -2015,9 +2029,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     onClick={() => {
                       if (isCompulsory) return;
                       if (isSelected) {
-                        setSelectedStages((prev) => prev.filter((s) => s.key !== st.key));
+                        setSelectedStages((prev) => sortStagesByPriority(prev.filter((s) => s.key !== st.key)));
                       } else {
-                        setSelectedStages((prev) => [...prev, st]);
+                        setSelectedStages((prev) => sortStagesByPriority([...prev, st]));
                       }
                     }}
                     className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-all cursor-pointer ${
@@ -2078,16 +2092,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               })}
             </div>
 
-            {/* Stage Validation Hint & Navigation Controls */}
-            {selectedStages.length < 4 && (
-              <div className="shrink-0 p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] font-bold flex items-center gap-2 animate-pulse">
-                <span>⚠️</span>
-                <span>
-                  Select at least 4 study references ({selectedStages.length}/4 chosen).
-                </span>
-              </div>
-            )}
-
+            {/* Stage Navigation Controls */}
             <div className="shrink-0 flex items-center justify-between gap-2.5 pt-1">
               <button
                 type="button"
@@ -2098,14 +2103,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </button>
               <button
                 type="button"
-                disabled={selectedStages.length < 4}
+                disabled={selectedStages.length < 2}
                 onClick={() => {
-                  if (selectedStages.length >= 4) {
+                  if (selectedStages.length >= 2) {
                     setPhase('finished');
                   }
                 }}
                 className={`flex-1 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors shadow-md ${
-                  selectedStages.length >= 4
+                  selectedStages.length >= 2
                     ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer'
                     : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-color)] cursor-not-allowed opacity-60'
                 }`}
@@ -2257,6 +2262,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
           </div>
         )}
       </div>
+
+      <InAppDocumentReaderModal
+        document={inAppSyllabusDoc}
+        onClose={() => setInAppSyllabusDoc(null)}
+      />
     </div>
   );
 };

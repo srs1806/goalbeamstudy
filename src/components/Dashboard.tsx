@@ -28,7 +28,6 @@ import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import confetti from 'canvas-confetti';
 import { FlexCertificateModal } from './FlexCertificateModal';
 import { LiveTypingShowcase } from './LiveTypingShowcase';
-import { YouTubeChannelButton } from './YouTubeChannelButton';
 import { getT } from '../utils/translations';
 import { PRIORITY_ZONE_META } from '../data/priorityZones';
 import { ExpandableText } from './ui/ResponsiveTextControls';
@@ -47,6 +46,7 @@ interface DashboardProps {
   onOpenGuide?: () => void;
   onOpenSignIn?: () => void;
   forceExpandExtras?: boolean;
+  forceTargetsTabNonce?: number;
   isIncompleteProfile?: boolean;
   language?: LanguageMode;
 }
@@ -60,6 +60,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenGuide,
   onOpenSignIn,
   forceExpandExtras = false,
+  forceTargetsTabNonce = 0,
   isIncompleteProfile = false,
   language = 'en',
 }) => {
@@ -108,6 +109,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
       setActiveDashTab('targets');
     }
   }, [forceExpandExtras]);
+
+  useEffect(() => {
+    if (forceTargetsTabNonce > 0) {
+      setActiveDashTab('targets');
+    }
+  }, [forceTargetsTabNonce]);
+
+  useEffect(() => {
+    const handleForceTargetsTab = () => {
+      setActiveDashTab('targets');
+    };
+    window.addEventListener('goalbeam:force-targets-tab', handleForceTargetsTab);
+    return () => window.removeEventListener('goalbeam:force-targets-tab', handleForceTargetsTab);
+  }, []);
 
   // Dynamic Community Counter Widget - Track overall platform-wide user activity across India
   const [communityCount, setCommunityCount] = useState<number>(() => {
@@ -364,7 +379,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Core Daily Actions (Resources + Day Streak + 95+ Hub) */}
+          {/* Core Daily Actions (Resources + Day Streak) */}
           <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
             <button
               type="button"
@@ -522,7 +537,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </span>
                 )}
                 <InfoTooltip
-                  text="Stage-wise priority order: completes NCERT across all chapters of all subjects first, then moves to Reference Books, followed by remaining stages ranked by board-exam importance."
+                  text="Stage-wise priority order: #1 Compulsory NCERT first across subjects, #2 Compulsory Reference Books second, then your selected optional stages in order."
                   label="Today target explanation"
                 />
               </div>
@@ -656,59 +671,39 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Tools, Achievements &amp; Community
               </h2>
               <InfoTooltip
-                text="Quick access to Goalbeam Master AI Studio, your downloadable 16:9 Academic Certificate, official YouTube updates, and live student activity."
+                text="Quick access to your downloadable 16:9 Academic Certificate, interactive website walkthrough, and live student activity."
                 label="Tools and community info"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Goalbeam Master AI Studio */}
-            {(() => {
-              const auraCard = (
-                <div className="dash-spotlight-ai rounded-xl border p-3.5 flex flex-col justify-between gap-3 h-full">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="text-xs sm:text-sm font-bold tracking-tight truncate">
-                          Master AI Studio
-                        </span>
-                        <InfoTooltip
-                          text="Deep-dive Class 10 course chapter overviews, board scoring tips, and doubt solver."
-                          label="Goalbeam AI Studio info"
-                        />
-                      </div>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        AI doubts, notes &amp; voice
-                      </p>
-                    </div>
+            {/* Interactive Website Guide */}
+            {onOpenGuide && (
+              <div className="rounded-xl bg-[var(--bg-elevated)] border border-sky-500/45 p-3.5 flex flex-col justify-between gap-3 h-full">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                    <Film className="w-4 h-4" />
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('aura-ai')}
-                    className="w-full py-2 px-3 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
-                  >
-                    <span>Open Studio</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
+                      Interactive Website Guide
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      Voice walkthrough across every tab
+                    </p>
+                  </div>
                 </div>
-              );
-
-              return isGuestLocked ? (
-                <LockedFeatureOverlay
-                  featureLabel="Goalbeam AI Studio"
-                  onCompleteProfile={() => onNavigate('onboarding')}
+                <button
+                  type="button"
+                  onClick={onOpenGuide}
+                  className="w-full py-2 px-3 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
                 >
-                  {auraCard}
-                </LockedFeatureOverlay>
-              ) : (
-                auraCard
-              );
-            })()}
+                  <span>Start Website Tour</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Flex 16:9 Academic Certificate */}
             <div className="rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 p-3.5 flex flex-col justify-between gap-3">
@@ -746,11 +741,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
               )}
             </div>
           </div>
-
-          <YouTubeChannelButton
-            variant="card"
-            className="w-full rounded-xl bg-[var(--bg-elevated)] p-3"
-          />
 
           <div className="dash-live-banner rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">

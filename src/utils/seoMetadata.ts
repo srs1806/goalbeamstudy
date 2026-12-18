@@ -1,7 +1,8 @@
 import { ActiveScreen } from '../types/tracker';
+import { SITE_CATALOG } from '../data/siteManifest';
 
-export const FALLBACK_SITE_ORIGIN =
-  'https://ais-pre-6w7glvhulcqoh47lsmotwo-231466351973.asia-east1.run.app';
+// STANDING SYNC RULE (See /AGENTS.md): Keep SCREEN_SEO_MAP, share-banner.png, and siteCatalog.json in sync.
+export const FALLBACK_SITE_ORIGIN = SITE_CATALOG.fallbackUrl;
 
 export function getSiteOrigin(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
@@ -24,10 +25,10 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     path: '/',
     pageName: 'Home Dashboard',
     shortName: 'Home',
-    title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & MCQs',
+    title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & SST Tests',
     description:
-      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, NCERT notes PDF, PYQs, sample papers, 10-MCQ quizzes & 3D focus garden. Instant access with cross-device sync.',
-    keywords: 'goalbeam, cbse class 10 course, syllabus tracker, notes pdf, pyq, sample papers, mcq, ncert',
+      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, in-app NCERT notes, PYQs, sample papers, SST map atlas & Digraj Sir SST tests. Instant access with cross-device sync.',
+    keywords: 'goalbeam, cbse class 10 course, syllabus tracker, notes, pyq, sample papers, sst maps, ncert',
   },
   chapters: {
     path: '/chapters',
@@ -40,48 +41,30 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
   },
   practice: {
     path: '/practice',
-    pageName: '10-MCQ Quizzes & Competency Drills',
-    shortName: 'Practice MCQs',
-    title: 'Class 10 Course 10-MCQ Quizzes & Competency Drills — Goalbeam',
+    pageName: 'Digraj Singh Rajput SST Tests',
+    shortName: 'Digraj SST Test',
+    title: 'Class 10 Digraj Singh Rajput SST Tests — Goalbeam',
     description:
-      'Practice chapter-wise 10-question CBSE Class 10 MCQ sprints anytime on Goalbeam with instant answers, Digraj Sir SST tests, and 2M/3M/5M subjective drills.',
-    keywords: 'goalbeam quiz, class 10 mcq quiz, cbse sample test, chapter quiz, digraj sst, competency',
+      'Practice chapter-wise and book-wise CBSE Class 10 Social Science tests curated from Digraj Singh Rajput (History, Geography, Civics & Economics) directly inside Goalbeam.',
+    keywords: 'goalbeam sst test, digraj singh rajput test, class 10 social science practice, cbse sst',
   },
   planner: {
     path: '/planner',
-    pageName: 'Timetable & Exam Date-Sheet',
-    shortName: 'Timetable',
-    title: 'Class 10 Board Exam Date-Sheet & Study Timetable — Goalbeam',
+    pageName: 'Exam Date-Sheet & Countdown',
+    shortName: 'Date-Sheet',
+    title: 'Class 10 Board Exam Date-Sheet & Countdown — Goalbeam',
     description:
-      'Organize your Class 10 course daily study blocks on Goalbeam with automatic subject-wise exam countdowns and board preparation targets.',
-    keywords: 'class 10 timetable, exam datesheet, board study planner, countdown, goalbeam',
+      'Organize your Class 10 board exam dates on Goalbeam with automatic subject-wise exam countdowns and syllabus readiness tracking.',
+    keywords: 'class 10 exam datesheet, board exam countdown, syllabus readiness, goalbeam',
   },
   resources: {
     path: '/resources',
-    pageName: 'Notes, PYQs & Sample Papers',
+    pageName: 'In-App Notes, PYQs, Sample Papers & SST Maps',
     shortName: 'Resources',
-    title: 'Class 10 Notes PDF, PYQs & Sample Papers (Free) — Goalbeam',
+    title: 'Class 10 In-App Notes, PYQs, Sample Papers & SST Maps (Free) — Goalbeam',
     description:
-      'Download free CBSE Class 10 course revision notes, SST map work guides, PYQs, official Sample Question Papers, Marking Schemes & NCERT PDFs on Goalbeam.',
-    keywords: 'class 10 notes pdf, cbse pyq, sample papers sqp, ncert pdf, sst map work, goalbeam',
-  },
-  'aura-ai': {
-    path: '/aura-ai-studio',
-    pageName: 'Goalbeam AI Study Studio',
-    shortName: 'Goalbeam AI',
-    title: 'Class 10 AI Doubt Solver & Concept Visualizer — Goalbeam Studio',
-    description:
-      'Solve Class 10 Science, Maths, and SST course doubts step by step with Goalbeam AI diagrams, concept motion explainers, live voice tutor & focus audio.',
-    keywords: 'goalbeam ai, class 10 doubt solver, ai tutor, science diagrams, cbse course ai',
-  },
-  focus: {
-    path: '/focus-garden',
-    pageName: 'Pomodoro Focus Timer',
-    shortName: 'Focus Timer',
-    title: 'Class 10 Study Pomodoro Timer & 3D Focus Garden — Goalbeam',
-    description:
-      'Stay locked in during Class 10 course prep using timed Pomodoro study sessions, deep focus tracking, and a 3D study forest on Goalbeam.',
-    keywords: 'study pomodoro timer, focus garden, deep study timer, class 10 focus, goalbeam',
+      'Read complete CBSE Class 10 revision notes, interactive SST map atlas images, PYQs, official Sample Question Papers, Marking Schemes & NCERT guides directly inside Goalbeam.',
+    keywords: 'class 10 notes, cbse pyq, sample papers sqp, ncert reader, sst map atlas, goalbeam',
   },
   insights: {
     path: '/insights',
@@ -96,10 +79,10 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     path: '/settings',
     pageName: 'Edit Profile & Settings',
     shortName: 'Profile',
-    title: 'Edit Profile, Languages, Themes & Offline Backup — Goalbeam',
+    title: 'Edit Profile, CBSE Study Mediums, Themes & Offline Backup — Goalbeam',
     description:
-      'Edit your Goalbeam scholar profile, switch profiles, manage CBSE Class 10 subjects, 25 textbook mediums, themes, study reminders, and offline backups.',
-    keywords: 'edit profile, profile settings, languages, cbse class 10, offline backup, goalbeam',
+      'Edit your Goalbeam scholar profile, switch profiles, manage CBSE Class 10 subjects, official CBSE study mediums, themes, study reminders, and offline backups.',
+    keywords: 'edit profile, profile settings, cbse study mediums, cbse class 10, offline backup, goalbeam',
   },
   onboarding: {
     path: '/setup',
@@ -107,7 +90,7 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Setup',
     title: 'Personalize Your CBSE Class 10 Course & Target — Goalbeam Setup',
     description:
-      'Select your CBSE Class 10 course subjects, target percentage, study medium, and optional Google account sync in seconds on Goalbeam.',
+      'Select your CBSE Class 10 course subjects, target percentage, official CBSE study medium, and optional Google account sync in seconds on Goalbeam.',
     keywords: 'cbse class 10 setup, select subjects, syllabus setup, goalbeam',
   },
 };
@@ -118,8 +101,6 @@ const KNOWN_APP_SLUGS = new Set([
   'practice',
   'planner',
   'resources',
-  'aura-ai-studio',
-  'focus-garden',
   'insights',
   'settings',
   'profile',
@@ -178,7 +159,7 @@ export function applyRouteSEOMetadata(screen: ActiveScreen): void {
   const cfg = SCREEN_SEO_MAP[screen] || SCREEN_SEO_MAP.dashboard;
   const origin = getSiteOrigin();
   const canonicalUrl = `${origin}${getScreenHref(screen)}`;
-  const ogImageUrl = `${origin}${getAppAssetUrl('og-card.png')}`;
+  const ogImageUrl = `${origin}${getAppAssetUrl(SITE_CATALOG.bannerPath || 'share-banner.png')}`;
 
   document.title = cfg.title;
 

@@ -51,7 +51,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     const ok = await prepareOfflineEverything();
     setOfflineFeedback(
       ok
-        ? 'Offline bundle cached! Your chapters, focus garden, quizzes & tracker work offline.'
+        ? 'Offline bundle cached! Your chapters, Digraj SST tests, resources & tracker work offline.'
         : 'Saved locally. Open once outside preview to finish full offline caching.'
     );
   };
@@ -198,7 +198,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     )}
                   </div>
                   <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                    Once downloaded or cached, all 54 subjects, chapter trackers, timetables, 10-MCQ bank &amp; 3D Focus Garden run offline with zero internet required.
+                    Once downloaded or cached, all 54 subjects, chapter trackers, exam date-sheet, Digraj SST tests &amp; in-app study resources run offline with zero internet required.
                   </p>
                   <button
                     type="button"

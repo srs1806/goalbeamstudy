@@ -17,7 +17,6 @@ import {
   Check,
   Target,
   Calendar,
-  TreeDeciduous,
   MapPin,
   X,
   ShieldCheck,
@@ -65,149 +64,130 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
     timestamp: '00:00',
     durationSeconds: 18,
     icon: '🏠',
-    headline: 'Instant Zero-Login Start · 3D Logo Entrance & Daily Streak',
+    headline: 'Instant Zero-Login Start · Logo Entrance & Daily Streak',
     stepCallouts: [
       'Stage-by-Stage Logo Entrance',
       '1st Paper Countdown & 5:00 AM Streak',
-      'Live Ranks & Website Guide Row',
+      'Banner Share & Website Guide Row',
     ],
     spokenScriptHinglish:
-      'GOALBEAM bina kisi login wall ke smooth logo entrance ke saath seedha Home screen par open hota hai. Yahan aapko First Board Paper countdown, 5:00 AM automatic streak aur Live Rank sab ek nazar me milta hai.',
+      'GOALBEAM bina kisi login wall ke smooth logo entrance ke saath seedha Home screen par open hota hai. Yahan aapko First Board Paper countdown, 5:00 AM automatic streak aur ek-tap Share modal sab milta hai.',
     spokenScriptEnglish:
-      'GOALBEAM opens straight to your Home workspace with a stage-by-stage logo entrance and zero login wall. Track your first-paper countdown, 5:00 AM streak rollover, and Live Rank instantly.',
+      'GOALBEAM opens straight to your Home workspace with a smooth logo entrance and zero login wall. Track your first-paper countdown, 5:00 AM streak rollover, and unified Banner + Message Share instantly.',
     interactionIndex: 0,
   },
   {
     id: 'tab_chapters',
-    title: '02. Priority Zones & 54 Subjects',
+    title: '02. Priority Zones & Fast Catch-Up',
     shortTitle: 'Priority Zones',
     timestamp: '00:18',
     durationSeconds: 20,
     icon: '📚',
-    headline: 'Red / Yellow / Green Weightage Zones & Reference Books',
+    headline: 'Red / Yellow / Green Weightage Zones & Permanent Fast Catch-Up',
     stepCallouts: [
       'Red (High Weightage) · Yellow · Green Zones',
-      'RD Sharma, RS Aggarwal, Lakhmir & All-in-One',
-      '54 CBSE Subjects + Batch Catch-Up',
+      'Clean Reference Book & Competency Stages',
+      '54 CBSE Subjects + Always-Visible Fast Catch-Up',
     ],
     spokenScriptHinglish:
-      'Chapters Mastery me LAST 90 blueprint ke hisaab se Red, Yellow aur Green Priority Zones diye gaye hain taaki aap high-weightage aur hard chapters pehle complete karein, saath me clean Reference Books aur 54 CBSE subjects ke saath.',
+      'Chapters Mastery me Red, Yellow aur Green Priority Zones ke saath 54 CBSE subjects aur clean stage names milte hain. Fast Catch-Up button ab har screen par hamesha visible rehta hai.',
     spokenScriptEnglish:
-      'Chapters Mastery highlights Maths, Science, and SST in Red, Yellow, and Green Priority Zones alongside 54 official CBSE subjects, clean Reference Books (RD Sharma, RS Aggarwal, Lakhmir Singh, All-in-One), personal notes, and Batch Catch-Up.',
+      'Chapters Mastery highlights Maths, Science, and SST in Red, Yellow, and Green Priority Zones alongside 54 official CBSE subjects, clean study reference stages, personal notes, and an always-visible Fast Catch-Up wizard.',
     interactionIndex: 1,
   },
   {
     id: 'tab_resources',
-    title: '03. Resources Vault & Dual Mirrors',
-    shortTitle: 'Dual Mirrors',
+    title: '03. In-App Resources & SST Map Atlas',
+    shortTitle: 'In-App Vault',
     timestamp: '00:38',
     durationSeconds: 20,
     icon: '📑',
-    headline: 'Direct NCERT + ePathshala / DIKSHA Mirrors & SST Map Work',
+    headline: '100% In-App Official Portals, Notes, PYQs & Visual SST Map Atlas',
     stepCallouts: [
-      'Direct NCERT Paired With ePathshala & DIKSHA',
-      'Class 10 SST Interactive Map Work Checklist',
-      'Verified CBSE 2026-27 SQPs & PYQs',
+      'All 9 CBSE Official Portals Inside App',
+      'Zoomable Class 10 India SST Map Images',
+      'Zero External Redirects · Instant PDF Reader',
     ],
     spokenScriptHinglish:
-      'Resources Vault me har NCERT chapter ke saath ePathshala aur DIKSHA ke official backup mirror links diye hain, taaki ncert.nic.in slow hone par bhi aapka PDF kabhi na ruke! Saath me SST Map Work checklist aur Official Sample Papers bhi hain.',
+      'Resources Vault me ab sabhi Official CBSE Portals, Notes, Sample Papers, PYQs aur high-resolution Class 10 India SST Map images seedhe app ke andar khulti hain — bina kisi external redirect ke!',
     spokenScriptEnglish:
-      'The Resources Vault pairs direct ncert.nic.in links with official ePathshala and DIKSHA backup mirrors so chapters never stall. It also includes Class 10 SST Map Work checklists, official Sample Papers, and PYQs.',
+      'Every CBSE Official Portal, NCERT note, Sample Question Paper, PYQ pack, and high-resolution Class 10 SST India Map image opens directly inside Goalbeam with zero external redirects.',
     interactionIndex: 2,
   },
   {
     id: 'tab_practice',
-    title: '04. 10-MCQ & Competency Arena',
-    shortTitle: '10-MCQ Arena',
+    title: '04. Digraj Singh Rajput SST Test Arena',
+    shortTitle: 'Digraj SST Test',
     timestamp: '00:58',
     durationSeconds: 18,
     icon: '🎯',
-    headline: 'Chapter-Wise 10-MCQ Sprints & Competency Drills',
+    headline: 'Dedicated Digraj Singh Rajput SST Tests · Untimed & Deep Focus',
     stepCallouts: [
-      'CBSE Competency & Assertion-Reason MCQs',
-      'Instant Explanations Per Question',
-      '2M / 3M / 5M Subjective Answer Studio',
+      'Chapter-Wise or Book-Wise SST Practice',
+      'History, Geography, Civics & Economics',
+      'Untimed Mastery + Instant Explanations',
     ],
     spokenScriptHinglish:
-      'Practice Arena me kisi bhi chapter ke liye 10 CBSE Competency aur Assertion-Reason MCQs turant solve karein, har answer ke step explanation aur subjective drills ke saath.',
+      'Practice Arena ab poori tarah Digraj Singh Rajput SST Tests ke liye dedicated hai. Kisi bhi SST chapter ya book ko chunein aur bina timer ke pressure ke aram se board practice karein.',
     spokenScriptEnglish:
-      'Launch 10-question CBSE competency and Assertion-Reason MCQ sprints for any chapter with instant explanations and subjective answer practice.',
+      'Practice Arena is cleanly dedicated to Digraj Singh Rajput Social Science Tests across History, Geography, Civics, and Economics — chapter-wise or book-wise, untimed with instant explanations.',
     interactionIndex: 3,
   },
   {
-    id: 'tab_aura_ai',
-    title: '05. Goalbeam AI Study Studio',
-    shortTitle: 'AI Studio',
+    id: 'tab_planner',
+    title: '05. Board Exam Date-Sheet & Countdown',
+    shortTitle: 'Date-Sheet',
     timestamp: '01:16',
     durationSeconds: 18,
-    icon: '⚡',
-    headline: 'Goalbeam AI Studio: Step-by-Step Doubts, Visuals & Search',
+    icon: '🗓️',
+    headline: 'Official Exam Date-Sheet & Automatic Subject Countdowns',
     stepCallouts: [
-      'CBSE 3-Mark & 5-Mark Board Answers',
-      'Concept Visuals & Live Search Grounding',
-      'Focus Audio & Doubt Resolution',
+      'All Class 10 CBSE Exam Dates in One Place',
+      'Live Days-Left Badges Per Subject',
+      'Syllabus Readiness Connected Live',
     ],
     spokenScriptHinglish:
-      'Goalbeam AI Studio aapko CBSE marking scheme style me board doubts solve karne, concept visuals samajhne aur verified web answers nikaalne me turant madad karta hai.',
+      'Smart Date-Sheet Planner me aap apni sabhi CBSE Board exam dates aur har subject ke bache hue din aur syllabus readiness ko ek clean table me track kar sakte hain.',
     spokenScriptEnglish:
-      'Goalbeam AI Studio helps you solve Science, Maths, and SST board doubts in CBSE marking-scheme structure with concept visuals and live Search grounding.',
-    interactionIndex: 3,
-  },
-  {
-    id: 'tab_focus_planner',
-    title: '06. Lazy 3D Focus Garden & Planner',
-    shortTitle: '3D Focus Garden',
-    timestamp: '01:34',
-    durationSeconds: 18,
-    icon: '🌲',
-    headline: 'Lazy-Loaded 3D Focus Garden & Exam Date-Sheet Planner',
-    stepCallouts: [
-      'On-Demand Three.js (Fast on Budget Phones)',
-      'Pomodoro Tree Growth + Distraction Shield',
-      'Exam Date-Sheet & Daily Slots',
-    ],
-    spokenScriptHinglish:
-      '3D Focus Garden me Three.js ab sirf tab load hota hai jab aap garden open karte hain, isliye mobile phones par app super fast rehti hai. Focus timer aur exam date-sheet planner dono yahan milte hain.',
-    spokenScriptEnglish:
-      'Our upgraded 3D Focus Garden lazy-loads Three.js strictly on interaction so mobile phones stay fast, pairing a Pomodoro 3D forest with your exam date-sheet planner.',
+      'Keep your CBSE Class 10 board exam dates organized in one crisp Exam Date-Sheet workspace with live days-left badges and syllabus readiness per paper.',
     interactionIndex: 4,
   },
   {
     id: 'tab_mastery_insights',
-    title: '07. Syllabus Analytics & Cross-Device Sync',
+    title: '06. Syllabus Analytics & Cross-Device Sync',
     shortTitle: 'Analytics & Sync',
-    timestamp: '01:52',
+    timestamp: '01:34',
     durationSeconds: 18,
-    icon: '🎯',
-    headline: 'Multi-Line Analytics, Improvement Topics & Cloud Account Sync',
+    icon: '📈',
+    headline: 'Subject-Wise Progress Analytics, Priority Matrix & Cloud Backup',
     stepCallouts: [
-      'Subject-Wise Syllabus Pace & XP',
-      'Insights Improvement Topics & Analytics',
+      'Trajectory Graph & Priority Zones',
+      'Insights Focus Topics Per Subject',
       'Google Account Live Cross-Device Sync',
     ],
     spokenScriptHinglish:
-      'Insights har subject ke exact improvement topics aur mastery analytics dikhata hai, aur Google account se aap kisi bhi device par apna syllabus automatically live sync kar sakte hain!',
+      'Insights har subject ke focus topics, trajectory graph aur mastery pace dikhata hai, aur Google cloud sync se aap kisi bhi device par apna syllabus safe rakh sakte hain!',
     spokenScriptEnglish:
-      'Check subject-wise improvement topics and mastery analytics inside Insights, and sync your entire syllabus across devices anytime.',
+      'Inspect trajectory charts, priority zone breakdowns, and focus topics inside Insights, backed by one-tap Google cross-device sync and offline JSON backup.',
     interactionIndex: 4,
   },
   {
     id: 'tab_why_best',
-    title: '08. Clean Settings & Why Only GOALBEAM Is Best',
+    title: '07. Official CBSE Mediums & Why GOALBEAM',
     shortTitle: 'Why Only GOALBEAM',
-    timestamp: '02:10',
-    durationSeconds: 22,
+    timestamp: '01:52',
+    durationSeconds: 20,
     icon: '⭐',
-    headline: 'Separated Settings & Why ONLY GOALBEAM Is Best For Class 10',
+    headline: '3 Official CBSE Mediums, In-App Syllabus & Why GOALBEAM Leads',
     stepCallouts: [
-      'Zero Nested Dropdowns · 25 Languages · 5 Themes',
-      '100% Free · Optional Cloud Sync · Dual PDF Mirrors',
-      'Why Only GOALBEAM Beats Every Other App',
+      'English, Hindi & Urdu CBSE Exam Mediums',
+      'In-App Syllabus Guides & 5 Studio Themes',
+      '100% Free · Zero Ads · Offline PWA',
     ],
     spokenScriptHinglish:
-      'Settings me ab har option alag aur clean hai — 25 textbook languages, fonts aur 5 themes. Aur isiliye sirf GOALBEAM best hai kyunki bina fees ke yeh akela app Priority Zones, Dual NCERT Mirrors, 54 subjects, 10-MCQ sprints, AI tools, 3D garden aur cross-device sync sab ek saath deta hai!',
+      'Settings me ab sirf official CBSE board mediums — English, Hindi aur Urdu — ke saath in-app syllabus reader aur 5 themes milti hain. Bina kisi fees aur bina bahari redirects ke GOALBEAM Class 10 ke liye sabse behtareen companion hai!',
     spokenScriptEnglish:
-      'All Profile settings are cleanly separated across 25 languages, fonts, and 5 themes with zero nested menus. GOALBEAM stands #1 by combining Priority Zones, NCERT+ePathshala/DIKSHA mirrors, 54 CBSE subjects, quizzes, AI tools, fast 3D Focus Garden, and cross-device sync completely free.',
+      'Choose directly between CBSE official English, Hindi, and Urdu study mediums, read syllabus guides inside the app, switch across 5 themes, and study 100% offline-ready and free forever.',
     interactionIndex: 5,
   },
 ];
@@ -227,7 +207,7 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
       },
       {
         label: 'Zero-Form Instant Study',
-        replyHinglish: 'Bilkul! Bina kisi lamba signup ke aap ek second me chapters track kar sakte hain, aur jab chahein Google se auto-sync bhi kar sakte hain.',
+        replyHinglish: 'Bilkul! Bina kisi lambe signup ke aap ek second me chapters track kar sakte hain, aur jab chahein Google se sync kar sakte hain.',
         replyEnglish: 'Exact highlight! Jump straight into tracking without friction, and connect Google anytime for live sync.',
       },
       {
@@ -246,8 +226,8 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
     options: [
       {
         label: 'Red Zone (High Weightage)',
-        replyHinglish: 'Toppers choice! LAST 90 blueprint ke Red chapters sabse zyada board marks cover karte hain.',
-        replyEnglish: 'Toppers pick! LAST 90 Red Zone chapters carry the highest exam weightage.',
+        replyHinglish: 'Toppers choice! Red Zone chapters sabse zyada board marks cover karte hain.',
+        replyEnglish: 'Toppers pick! Red Zone chapters carry the highest exam weightage.',
       },
       {
         label: 'Yellow Zone (Medium Priority)',
@@ -255,9 +235,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
         replyEnglish: 'Balanced approach! Yellow chapters lock in reliable mid-weightage marks.',
       },
       {
-        label: 'Green Zone (Quick Scoring)',
-        replyHinglish: 'Fast confidence boost! Green chapters kam time me aasaani se poora ho jaate hain.',
-        replyEnglish: 'Quick momentum! Green chapters score fast and build early confidence.',
+        label: 'Fast Catch-Up + Green Zone',
+        replyHinglish: 'Fast momentum! Always-visible Fast Catch-Up se chapters minutes me update karein.',
+        replyEnglish: 'Quick momentum! Always-visible Fast Catch-Up updates completed stages in seconds.',
       },
     ],
   },
@@ -266,84 +246,84 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
     stepNumber: 3,
     linkedChapterIndex: 2,
     questionHinglish: 'Q3: Resources Vault me aapko sabse bada upgrade kaunsa laga?',
-    questionEnglish: 'Q3: Which upgrade in the Resources Vault helps you most?',
+    questionEnglish: 'Q3: Which upgrade in the In-App Resources Vault helps you most?',
     options: [
       {
-        label: 'NCERT + ePathshala / DIKSHA Mirrors',
-        replyHinglish: 'Sahi kaha! Dual official mirrors ensure karte hain ki NCERT PDFs kabhi na atkein.',
-        replyEnglish: 'Spot on! Dual official mirrors guarantee PDFs open even if ncert.nic.in slows down.',
+        label: '100% In-App Readers (No Redirects)',
+        replyHinglish: 'Sahi kaha! Official portals, notes aur SQPs ab seedhe GOALBEAM ke andar khulte hain.',
+        replyEnglish: 'Spot on! Every official portal, note, and SQP opens right inside Goalbeam.',
       },
       {
-        label: 'SST Interactive Map Work',
-        replyHinglish: '5 guaranteed marks! History aur Geography ke saare board maps ek checklist me hain.',
-        replyEnglish: 'Guaranteed marks! Every History and Geography board map item stays organized.',
+        label: 'Visual India SST Map Atlas',
+        replyHinglish: '5 guaranteed marks! High-res India Map images aur checklist ek saath milte hain.',
+        replyEnglish: 'Guaranteed marks! High-res India map images and syllabus checklists stay together.',
       },
       {
         label: 'Official 2026-27 SQPs & PYQs',
-        replyHinglish: 'Exam-ready Vault! Direct official papers aur marking schemes bilkul free milti hain.',
-        replyEnglish: 'Exam-ready! Direct CBSE sample papers and marking schemes with zero spam.',
+        replyHinglish: 'Exam-ready Vault! Verified sample papers aur marking schemes bina bhatke padhein.',
+        replyEnglish: 'Exam-ready! Read sample papers and marking guides directly inside the app.',
       },
     ],
   },
   {
-    id: 'qa_4_practice_ai',
+    id: 'qa_4_practice',
     stepNumber: 4,
     linkedChapterIndex: 3,
-    questionHinglish: 'Q4: Revision ke liye aap kaunsa interactive tool choose karoge?',
-    questionEnglish: 'Q4: Which interactive tool will you use right after finishing a chapter?',
+    questionHinglish: 'Q4: Social Science me aap Digraj Singh Rajput Test kaise lagana pasand karoge?',
+    questionEnglish: 'Q4: How will you practice Social Science in the Digraj Singh Rajput Test Arena?',
     options: [
       {
-        label: '10-MCQ Practice Sprint',
-        replyHinglish: 'Perfect! Har MCQ me instant CBSE explanation aapki accuracy check karta hai.',
-        replyEnglish: 'Perfect! Instant explanations after every question sharpen board accuracy.',
+        label: 'Specific SST Chapter',
+        replyHinglish: 'Focused revision! Ek chapter chunein aur har question ka explanation padhein.',
+        replyEnglish: 'Focused mastery! Pick any single chapter and review every explanation cleanly.',
       },
       {
-        label: 'Subjective & Competency Studio',
-        replyHinglish: 'Super effective! Assertion-Reason aur 2/3/5-mark subjective answers ki practice minutes me strong hoti hai.',
-        replyEnglish: 'High-impact practice! Master Assertion-Reason and 2/3/5-mark subjective answers fast.',
+        label: 'Book-Wise (History / Geo / Pol / Eco)',
+        replyHinglish: 'Super effective! Poori textbook ek saath revise karke board accuracy strong karein.',
+        replyEnglish: 'High-impact practice! Test an entire SST textbook in one untimed flow.',
       },
       {
-        label: 'Goalbeam AI Doubt Studio',
-        replyHinglish: '24x7 tutor! Step-by-step NCERT solutions aur concept visuals turant mil jaate hain.',
-        replyEnglish: 'Always-on clarity! Get structured 3-mark & 5-mark answers anytime.',
+        label: 'All 4 SST Books Together',
+        replyHinglish: 'Full-syllabus confidence! Bina timer pressure ke apni taiyari check karein.',
+        replyEnglish: 'Full-syllabus confidence without timer stress!',
       },
     ],
   },
   {
-    id: 'qa_5_focus_ranks',
+    id: 'qa_5_planner_insights',
     stepNumber: 5,
-    linkedChapterIndex: 5,
-    questionHinglish: 'Q5: Focus aur motivation banaye rakhne ke liye aap kya use karoge?',
-    questionEnglish: 'Q5: How will you keep focus and motivation high during board prep?',
+    linkedChapterIndex: 4,
+    questionHinglish: 'Q5: Exam dates aur progress track karne ke liye aap kya use karoge?',
+    questionEnglish: 'Q5: How will you track exam dates and chapter readiness?',
     options: [
       {
-        label: 'Lazy 3D Focus Garden',
-        replyHinglish: 'Distraction-free! Mobile par ultra-fast load hota hai aur har session me aapka 3D tree ugta hai.',
-        replyEnglish: 'Zero lag on mobile! Grow your 3D study tree during distraction-shielded Pomodoro blocks.',
+        label: 'Exam Date-Sheet Countdown',
+        replyHinglish: 'Stress-free schedule! Board exam dates aur bache hue din ek jagah dekhein.',
+        replyEnglish: 'Clear pacing! Live days-left badges aligned with your CBSE exam dates.',
       },
       {
-        label: 'Exam Date-Sheet Planner',
-        replyHinglish: 'Stress-free schedule! Subject dates daalte hi daily chapter pace auto-calculate hota hai.',
-        replyEnglish: 'Clear pacing! Automatic daily milestones aligned straight to your board date-sheet.',
+        label: 'Insights Analytics & Zones',
+        replyHinglish: 'Smart revision! Focus topics aur subject pace dekh kar weak areas sudhaarein.',
+        replyEnglish: 'Smart mastery! Spot focus topics and priority zones at a glance.',
       },
       {
-        label: '95+ Mastery Hub & Sync',
-        replyHinglish: 'Smart revision! Insights improvement topics, 80-mark mocks aur cross-device sync aapke har mark ko safe rakhte hain.',
-        replyEnglish: 'Smart mastery! Insights improvement topics, 80-mark mocks, and cross-device sync keep every mark safe.',
+        label: 'Cross-Device Cloud Sync',
+        replyHinglish: 'Safe forever! Phone ya laptop par apna poora board progress synced rakhein.',
+        replyEnglish: 'Synced anywhere! Keep your progress backed up across all devices.',
       },
     ],
   },
   {
     id: 'qa_6_why_best',
     stepNumber: 6,
-    linkedChapterIndex: 7,
+    linkedChapterIndex: 6,
     questionHinglish: 'Q6: Aapke hisaab se ONLY GOALBEAM sabse best kyun hai?',
     questionEnglish: 'Q6: Why does GOALBEAM stand above every other Class 10 study app?',
     options: [
       {
-        label: 'All-in-One CBSE Study OS',
-        replyHinglish: 'Bilkul! 54 subjects, Priority Zones, Dual Mirrors, Quizzes, AI aur 3D Focus sab ek hi jagah!',
-        replyEnglish: 'Complete ecosystem! 54 subjects, zones, dual mirrors, AI, and 3D Focus unified in one app.',
+        label: 'In-App Vault & Visual SST Maps',
+        replyHinglish: 'Bilkul! Bina external redirects ke sabhi notes, portals aur SST map images ek hi jagah!',
+        replyEnglish: 'Zero distractions! All official portals, notes, and SST map images live right inside.',
       },
       {
         label: 'Zero Login & Zero Paywall',
@@ -351,9 +331,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
         replyEnglish: '100% student-first! Every single board feature stays free with zero login walls.',
       },
       {
-        label: 'Clean Settings & Offline Ready',
-        replyHinglish: 'Seamless experience! Separated settings, 25 languages, 5 themes aur offline PWA hamesha ready.',
-        replyEnglish: 'Built for India! Clean separated settings, 25 textbook mediums, 5 themes, and offline PWA.',
+        label: '3 CBSE Mediums & Offline PWA',
+        replyHinglish: 'Exam accurate! English, Hindi & Urdu mediums, 54 subjects aur offline PWA hamesha ready.',
+        replyEnglish: 'Built for CBSE! English, Hindi & Urdu mediums, 54 subjects, and offline PWA.',
       },
     ],
   },
@@ -693,7 +673,7 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                 </div>
               )}
 
-              {/* SCENE 1: PRIORITY ZONES + REF BOOKS */}
+              {/* SCENE 1: PRIORITY ZONES + FAST CATCH-UP */}
               {currentChapterIndex === 1 && (
                 <div className="space-y-2.5 animate-in fade-in duration-300">
                   <div
@@ -720,14 +700,14 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                     }`}
                   >
                     <span className="font-bold text-white">
-                      Clean Reference Books: RD Sharma · RS Aggarwal · Lakhmir Singh · All-in-One
+                      Clean Study Reference Stages: NCERT · Reference Book · PYQs · Competency
                     </span>
-                    <span className="text-[11px] text-cyan-300 font-bold shrink-0">54 CBSE Subjects + Notes</span>
+                    <span className="text-[11px] text-cyan-300 font-bold shrink-0">Fast Catch-Up Always On</span>
                   </div>
                 </div>
               )}
 
-              {/* SCENE 2: DUAL NCERT MIRRORS + SST MAP WORK */}
+              {/* SCENE 2: IN-APP RESOURCES + VISUAL SST MAP ATLAS */}
               {currentChapterIndex === 2 && (
                 <div className="space-y-2.5 animate-in fade-in duration-300">
                   <div
@@ -736,13 +716,13 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">Direct NCERT + Official Backup Mirrors (Zero Stalls)</span>
-                      <span className="text-[11px] text-emerald-400 font-bold">Fast PDFs ✓</span>
+                      <span className="font-bold text-white">100% In-App Resource Vault (Zero External Redirects)</span>
+                      <span className="text-[11px] text-emerald-400 font-bold">In-App Reader ✓</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
-                      <div className="py-1.5 rounded bg-cyan-500/20 text-cyan-300">ncert.nic.in</div>
-                      <div className="py-1.5 rounded bg-emerald-500/20 text-emerald-300">ePathshala Mirror</div>
-                      <div className="py-1.5 rounded bg-amber-500/20 text-amber-300">DIKSHA Mirror</div>
+                      <div className="py-1.5 rounded bg-cyan-500/20 text-cyan-300">9 CBSE Portals</div>
+                      <div className="py-1.5 rounded bg-emerald-500/20 text-emerald-300">NCERT &amp; Notes</div>
+                      <div className="py-1.5 rounded bg-amber-500/20 text-amber-300">SQPs &amp; PYQs</div>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -753,23 +733,23 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                     >
                       <span className="font-bold text-white flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Class 10 SST Map Work</span>
+                        <span>Visual India SST Map Atlas</span>
                       </span>
-                      <span className="text-emerald-400 text-[11px] font-bold">5-Mark Shield</span>
+                      <span className="text-emerald-400 text-[11px] font-bold">Zoom Maps ✓</span>
                     </div>
                     <div
                       className={`p-2.5 rounded-xl bg-slate-950/90 border flex items-center justify-between transition-all duration-300 ${
                         activeSubStep === 2 ? 'border-blue-400 ring-2 ring-blue-400/35' : 'border-slate-800'
                       }`}
                     >
-                      <span className="text-slate-200 font-semibold">Official CBSE 2026-27 SQPs &amp; PYQs</span>
-                      <span className="text-cyan-300 text-[11px] font-bold">Verified ↗</span>
+                      <span className="text-slate-200 font-semibold">Print / Save Any Guide as PDF</span>
+                      <span className="text-cyan-300 text-[11px] font-bold">Built-In ✓</span>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* SCENE 3: 10-MCQ PRACTICE ARENA & FLASHCARDS */}
+              {/* SCENE 3: DIGRAJ SINGH RAJPUT SST TEST ARENA */}
               {currentChapterIndex === 3 && (
                 <div className="space-y-2.5 animate-in fade-in duration-300">
                   <div
@@ -777,21 +757,21 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                       activeSubStep === 0 ? 'border-cyan-400 ring-2 ring-cyan-400/35' : 'border-slate-800'
                     }`}
                   >
-                    <span className="font-bold text-white">Quadratic Equations · 10-MCQ Competency Sprint</span>
-                    <span className="font-mono text-cyan-300 font-bold">Q 4 / 10</span>
+                    <span className="font-bold text-white">DIGRAJ SINGH RAJPUT SST Test · Untimed</span>
+                    <span className="font-mono text-cyan-300 font-bold">Chapter / Book</span>
                   </div>
                   <div
                     className={`p-3 rounded-xl bg-slate-950/90 border space-y-2 transition-all duration-300 ${
                       activeSubStep === 1 ? 'border-emerald-400 ring-2 ring-emerald-400/35' : 'border-slate-800'
                     }`}
                   >
-                    <p className="font-semibold text-white">If D = b² - 4ac &gt; 0, roots of the quadratic equation are:</p>
+                    <p className="font-semibold text-white">Pick any SST chapter or textbook (History, Geography, Civics, Economics):</p>
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
                       <div className="p-2 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold">
-                        ✓ Two Real &amp; Distinct Roots
+                        ✓ Instant Detailed Explanations
                       </div>
-                      <div className="p-2 rounded bg-slate-800 border border-slate-700 text-slate-400">
-                        Equal Real Roots
+                      <div className="p-2 rounded bg-slate-800 border border-slate-700 text-slate-300">
+                        Zero Timer Stress
                       </div>
                     </div>
                   </div>
@@ -800,82 +780,49 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                       activeSubStep === 2 ? 'border-amber-400 ring-2 ring-amber-400/35' : 'border-slate-800'
                     }`}
                   >
-                    <span className="text-amber-300 font-semibold">DIGRAJ SST Tests &amp; Subjective Drills</span>
-                    <span className="text-[11px] font-bold text-white">Board Ready ✓</span>
+                    <span className="text-amber-300 font-semibold">CBSE Board Marking Pattern</span>
+                    <span className="text-[11px] font-bold text-white">In-App ✓</span>
                   </div>
                 </div>
               )}
 
-              {/* SCENE 4: GOALBEAM AI STUDIO */}
+              {/* SCENE 4: EXAM DATE-SHEET PLANNER */}
               {currentChapterIndex === 4 && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 animate-in fade-in duration-300">
-                  <div
-                    className={`p-3 rounded-xl bg-slate-950/90 border space-y-1 transition-all duration-300 ${
-                      activeSubStep === 0 ? 'border-cyan-400 ring-2 ring-cyan-400/35' : 'border-slate-800'
-                    }`}
-                  >
-                    <span className="font-bold text-cyan-300 block">MindDesk AI Tutor</span>
-                    <p className="text-[11px] text-slate-300">Step-by-step CBSE 3-mark &amp; 5-mark answers for any doubt.</p>
-                  </div>
-                  <div
-                    className={`p-3 rounded-xl bg-slate-950/90 border space-y-1 transition-all duration-300 ${
-                      activeSubStep === 1 ? 'border-amber-400 ring-2 ring-amber-400/35' : 'border-slate-800'
-                    }`}
-                  >
-                    <span className="font-bold text-amber-300 block">Diagrams &amp; Search</span>
-                    <p className="text-[11px] text-slate-300">NCERT concept visuals paired with live verified Search citations.</p>
-                  </div>
-                  <div
-                    className={`p-3 rounded-xl bg-slate-950/90 border space-y-1 transition-all duration-300 ${
-                      activeSubStep === 2 ? 'border-emerald-400 ring-2 ring-emerald-400/35' : 'border-slate-800'
-                    }`}
-                  >
-                    <span className="font-bold text-emerald-300 block">Audio &amp; Motion</span>
-                    <p className="text-[11px] text-slate-300">Concept flow walkthroughs + focus audio for distraction-free study.</p>
-                  </div>
-                </div>
-              )}
-
-              {/* SCENE 5: LAZY 3D FOCUS GARDEN & PLANNER */}
-              {currentChapterIndex === 5 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-300">
                   <div
                     className={`p-3.5 rounded-xl bg-slate-950/90 border space-y-1.5 transition-all duration-300 ${
-                      activeSubStep <= 1 ? 'border-emerald-400 ring-2 ring-emerald-400/35' : 'border-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-emerald-300 flex items-center gap-1.5">
-                        <TreeDeciduous className="w-4 h-4" />
-                        <span>Lazy-Loaded 3D Focus Garden</span>
-                      </span>
-                      <span className="font-mono text-white font-bold">25:00</span>
-                    </div>
-                    <p className="text-[11px] text-slate-300">
-                      Three.js code-split loads strictly when opened — zero lag on budget phones, with tab-switch distraction shield!
-                    </p>
-                  </div>
-                  <div
-                    className={`p-3.5 rounded-xl bg-slate-950/90 border space-y-1.5 transition-all duration-300 ${
-                      activeSubStep === 2 ? 'border-cyan-400 ring-2 ring-cyan-400/35' : 'border-slate-800'
+                      activeSubStep <= 1 ? 'border-cyan-400 ring-2 ring-cyan-400/35' : 'border-slate-800'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-cyan-300 flex items-center gap-1.5">
                         <Calendar className="w-4 h-4" />
-                        <span>Exam Date-Sheet Planner</span>
+                        <span>CBSE Exam Date-Sheet</span>
                       </span>
-                      <span className="text-[11px] text-amber-300 font-bold">Auto Pacing</span>
+                      <span className="text-[11px] text-amber-300 font-bold">Live Countdown</span>
                     </div>
                     <p className="text-[11px] text-slate-300">
-                      Add subject exam dates to auto-calculate daily chapter pace and morning/evening blocks.
+                      Add your official board exam dates and monitor days remaining for every subject at a glance.
+                    </p>
+                  </div>
+                  <div
+                    className={`p-3.5 rounded-xl bg-slate-950/90 border space-y-1.5 transition-all duration-300 ${
+                      activeSubStep === 2 ? 'border-emerald-400 ring-2 ring-emerald-400/35' : 'border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-emerald-300">Syllabus Readiness</span>
+                      <span className="font-mono text-white font-bold">Auto Synced</span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">
+                      Combines upcoming exam gap days with chapter completion progress cleanly.
                     </p>
                   </div>
                 </div>
               )}
 
-              {/* SCENE 6: 95+ MASTERY HUB + ANALYTICS + SYNC */}
-              {currentChapterIndex === 6 && (
+              {/* SCENE 5: INSIGHTS ANALYTICS + CLOUD SYNC */}
+              {currentChapterIndex === 5 && (
                 <div className="space-y-2.5 animate-in fade-in duration-300">
                   <div
                     className={`p-3 rounded-xl bg-slate-950/90 border space-y-2 transition-all duration-300 ${
@@ -891,7 +838,7 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-mono">
                       <div className="p-1.5 rounded bg-slate-900 text-white">Overall %</div>
-                      <div className="p-1.5 rounded bg-slate-900 text-cyan-300">10-MCQ Arena</div>
+                      <div className="p-1.5 rounded bg-slate-900 text-cyan-300">Focus Topics</div>
                       <div className="p-1.5 rounded bg-slate-900 text-emerald-300">Cloud Sync</div>
                     </div>
                   </div>
@@ -909,8 +856,8 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                 </div>
               )}
 
-              {/* SCENE 7: SEPARATED SETTINGS & WHY ONLY GOALBEAM IS BEST */}
-              {currentChapterIndex === 7 && (
+              {/* SCENE 6: 3 CBSE MEDIUMS & WHY ONLY GOALBEAM IS BEST */}
+              {currentChapterIndex === 6 && (
                 <div className="space-y-2.5 animate-in fade-in duration-300">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div
@@ -918,9 +865,9 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                         activeSubStep === 0 ? 'border-cyan-400 ring-2 ring-cyan-400/35' : 'border-slate-800'
                       }`}
                     >
-                      <span className="font-bold text-white block">Separated Settings (No Nested Menus)</span>
+                      <span className="font-bold text-white block">3 Official CBSE Study Mediums</span>
                       <span className="text-[11px] text-cyan-300 block">
-                        25 Languages · Typography · 5 Signature Themes (Dusk to Prism)
+                        English · Hindi · Urdu + In-App Syllabus + 5 Signature Themes
                       </span>
                     </div>
                     <div
@@ -933,7 +880,7 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                         <span>Why ONLY GOALBEAM Is Best</span>
                       </span>
                       <span className="text-[11px] text-slate-200 block">
-                        54 CBSE Subjects + Priority Zones + Dual Mirrors + 10-MCQ + 3D Focus + Real Ranks — 100% Free
+                        54 CBSE Subjects + In-App Vault + Visual SST Maps + Digraj Tests + Cloud Sync — 100% Free
                       </span>
                     </div>
                   </div>
@@ -947,11 +894,10 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                 { label: 'Home', icon: Home, activeOn: [0] },
                 { label: 'Chapters', icon: BookOpen, activeOn: [1] },
                 { label: 'Resources', icon: FileText, activeOn: [2] },
-                { label: 'Practice', icon: Target, activeOn: [3] },
-                { label: 'AI Studio', icon: Sparkles, activeOn: [4] },
-                { label: 'Focus', icon: TreeDeciduous, activeOn: [5] },
-                { label: 'Ranks', icon: Trophy, activeOn: [6] },
-                { label: 'Settings', icon: User, activeOn: [7] },
+                { label: 'Digraj SST', icon: Target, activeOn: [3] },
+                { label: 'Date-Sheet', icon: Calendar, activeOn: [4] },
+                { label: 'Insights', icon: TrendingUp, activeOn: [5] },
+                { label: 'Settings', icon: User, activeOn: [6] },
               ].map((navItem) => {
                 const NavIcon = navItem.icon;
                 const isActive = navItem.activeOn.includes(currentChapterIndex);

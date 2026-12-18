@@ -46,38 +46,39 @@ export function ddmmyyyyToIso(ddmmyyyy: string): string {
 }
 
 /**
- * Calculates days remaining until the target first paper date.
- * The study day cycle strictly rolls over daily at 5:00 AM morning.
- * For students studying late into the night, the current day count remains steady
- * until 5:00 AM sharp, when the new study cycle begins.
+ * Calculates days remaining until the target first paper date INCLUSIVELY:
+ * includes both the current active study day (starting at 5:00 AM) and the target exam date.
+ * Example: From 1st to 15th = 15 days remaining; on the exam date itself = 1 day remaining.
  */
 export function getDaysUntilFirstPaper(firstPaperDateStr: string, customNow?: Date): number {
   if (!firstPaperDateStr) return 0;
   const parts = firstPaperDateStr.trim().split(/[/.-]/);
   if (parts.length !== 3) return 0;
-  const targetDay = parseInt(parts[0], 10);
+  const isIsoOrder = parts[0].length === 4;
+  const targetDay = parseInt(isIsoOrder ? parts[2] : parts[0], 10);
   const targetMonth = parseInt(parts[1], 10) - 1;
-  const targetYear = parseInt(parts[2], 10);
+  const targetYear = parseInt(isIsoOrder ? parts[0] : parts[2], 10);
   if (isNaN(targetDay) || isNaN(targetMonth) || isNaN(targetYear)) return 0;
 
   const now = customNow || new Date();
 
-  // Current active 5:00 AM study milestone:
-  // If current time is earlier than 5:00 AM today (e.g. 02:30 AM),
-  // the student's study day belongs to yesterday's cycle starting at yesterday 05:00 AM.
-  // Once 5:00 AM arrives, today's cycle begins.
-  const current5am = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 5, 0, 0, 0);
-  if (now.getTime() < current5am.getTime()) {
-    current5am.setDate(current5am.getDate() - 1);
+  // Current active 5:00 AM study calendar day:
+  // Before 5:00 AM still belongs to yesterday's study cycle.
+  const activeDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (now.getHours() < 5) {
+    activeDay.setDate(activeDay.getDate() - 1);
   }
 
-  // Target exam date 5:00 AM milestone:
-  const target5am = new Date(targetYear, targetMonth, targetDay, 5, 0, 0, 0);
+  const activeUTC = Date.UTC(activeDay.getFullYear(), activeDay.getMonth(), activeDay.getDate());
+  const targetUTC = Date.UTC(targetYear, targetMonth, targetDay);
 
-  const diffMs = target5am.getTime() - current5am.getTime();
-  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  if (targetUTC < activeUTC) {
+    return 0;
+  }
 
-  return Math.max(0, diffDays);
+  const diffDays = Math.round((targetUTC - activeUTC) / (1000 * 60 * 60 * 24));
+  // Inclusive of both start day and target day
+  return diffDays + 1;
 }
 
 /**

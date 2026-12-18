@@ -164,6 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Share Website (Banner + Message) Button */}
           <button
             type="button"
+            data-guide-target="share-button"
             onClick={() => {
               setIsThemeOpen(false);
               setIsShareOpen(true);

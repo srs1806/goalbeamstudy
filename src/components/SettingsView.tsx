@@ -7,7 +7,6 @@ import {
   Subject,
   Chapter,
   ChapterGroup,
-  MorningSoundType,
   StageDefinition,
 } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
@@ -15,6 +14,7 @@ import {
   CATALOG_STAGES_OPTIONS,
   STAGE_EMOJI_OPTIONS,
   getProfileStages,
+  sortStagesByPriority,
 } from '../data/stagesCatalog';
 import { getDynamicAcademicYear } from '../utils/academicYear';
 import {
@@ -32,8 +32,7 @@ import {
   User,
   Film,
   Save,
-  Volume2,
-  ExternalLink,
+  FileText,
   X,
   Bookmark,
   Plus,
@@ -46,6 +45,7 @@ import {
   Loader2,
   ShieldCheck,
   AlertCircle,
+  Play,
 } from 'lucide-react';
 import {
   getInMemoryAuthToken,
@@ -64,18 +64,22 @@ import {
 import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import {
   requestNotificationPermission,
+  getNotificationPermission,
   sendMorningStudyReminder,
-  MORNING_SOUND_OPTIONS,
-  playCustomMorningNotificationSound,
   setDeviceDailyNotifConfirmed,
 } from '../utils/notifications';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
 import { InfoTooltip } from './InfoTooltip';
-import { YouTubeChannelButton } from './YouTubeChannelButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import { ScholarBoyAvatar } from './ScholarBoyAvatar';
 import { SubTabs } from './ui/SubTabs';
+import {
+  buildSubjectSyllabusDocument,
+  IN_APP_OFFICIAL_PORTALS,
+  InAppReaderDocument,
+} from '../data/inAppResourceReader';
+import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 
 interface SettingsViewProps {
   profile: Profile;
@@ -126,6 +130,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSimulateAutoReset,
   onUpdateSelectedSubjects,
   onUpdateProfile,
+  onTriggerLaunchTransition,
   isIncompleteProfile = false,
   onCompleteProfile,
   onCloudAccountConnected,
@@ -317,32 +322,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   // ========================================================
-  // 2. Daily Study Target Notifications & Custom Sound
+  // 2. Daily Exam Countdown Notifications (Default Device Sound Only)
   // ========================================================
   const [reminderEnabled, setReminderEnabled] = useState(
     profile.notificationSettings?.enabled !== false
   );
-  const [reminderSound, setReminderSound] = useState<MorningSoundType>(
-    profile.notificationSettings?.soundType || 'zenith-symphony'
-  );
 
   useEffect(() => {
     setReminderEnabled(profile.notificationSettings?.enabled !== false);
-    setReminderSound(profile.notificationSettings?.soundType || 'zenith-symphony');
-  }, [
-    profile.notificationSettings?.enabled,
-    profile.notificationSettings?.soundType,
-  ]);
+  }, [profile.notificationSettings?.enabled]);
 
   const handleToggleReminder = async (newEnabled: boolean) => {
     setReminderEnabled(newEnabled);
     setDeviceDailyNotifConfirmed(newEnabled);
     if (newEnabled) {
-      await requestNotificationPermission();
-      playCustomMorningNotificationSound(reminderSound);
-      showToast('Daily study notifications active 🔔');
+      const perm = await requestNotificationPermission();
+      if (perm === 'denied') {
+        showToast('Notifications blocked in browser settings — in-app previews still work.');
+      } else {
+        showToast('Exam countdown notifications active (default device sound) 🔔');
+      }
     } else {
-      showToast('Daily study notifications turned off.');
+      showToast('Exam countdown notifications turned off.');
     }
 
     if (onUpdateProfile) {
@@ -352,33 +353,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ...profile.notificationSettings,
           enabled: newEnabled,
           morningReminderTime: profile.notificationSettings?.morningReminderTime || '05:00',
-          soundType: reminderSound,
         },
       });
     }
-  };
-
-  const handleReminderSoundChange = (newSound: MorningSoundType) => {
-    setReminderSound(newSound);
-    playCustomMorningNotificationSound(newSound);
-    if (onUpdateProfile) {
-      onUpdateProfile({
-        ...profile,
-        notificationSettings: {
-          ...profile.notificationSettings,
-          enabled: reminderEnabled,
-          morningReminderTime: profile.notificationSettings?.morningReminderTime || '05:00',
-          soundType: newSound,
-        },
-      });
-    }
-    const label = MORNING_SOUND_OPTIONS.find((o) => o.id === newSound)?.name || newSound;
-    showToast(`Notification sound set to ${label} 🔊`);
   };
 
   const handleTestMorningReminder = async () => {
     await sendMorningStudyReminder(profile, currentLanguage, true, 'screens');
     showToast('Notification preview launched 🔔');
+  };
+
+  const handleSendLiveCountdownNotification = async () => {
+    const permBefore = getNotificationPermission();
+    if (permBefore === 'default') {
+      await requestNotificationPermission();
+    }
+    await sendMorningStudyReminder(profile, currentLanguage, true, 'targets');
+    const permAfter = getNotificationPermission();
+    if (permAfter === 'denied') {
+      showToast('OS notifications are blocked in site settings — opened countdown card 🔔');
+    } else {
+      showToast('Exam countdown notification sent (default device sound) 🔔');
+    }
   };
 
   // ========================================================
@@ -400,6 +396,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     summary: string;
     pdfLinks: Array<{ title: string; url: string; isPdf?: boolean }>;
   } | null>(null);
+  const [inAppSyllabusDoc, setInAppSyllabusDoc] = useState<InAppReaderDocument | null>(null);
 
   const handleSettingsGoogleCatalogSearch = async (
     section: 'subjects' | 'boards' | 'languages',
@@ -425,10 +422,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } catch {
       setCatalogSearchPanel({
         section,
-        summary: 'Verified CBSE Class 10 official syllabus & NCERT academic portals.',
+        summary: 'Verified CBSE Class 10 official syllabus & NCERT academic guides (open inside app).',
         pdfLinks: [
-          { title: 'CBSE Class 10 Official Curriculum Portal', url: 'https://cbseacademic.nic.in/curriculum_2027.html', isPdf: false },
-          { title: 'NCERT Official Textbooks Portal', url: 'https://ncert.nic.in/textbook.php', isPdf: false },
+          { title: 'CBSE Class 10 Official Curriculum Blueprint', url: '#portal-curriculum', isPdf: false },
+          { title: 'NCERT Rationalized Textbooks Directory', url: '#portal-ncert-books', isPdf: false },
         ],
       });
     } finally {
@@ -436,13 +433,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const getWebSyllabusSearchUrl = (queryText?: string, subjectObj?: Subject) => {
-    const subContext = subjectObj ? `${subjectObj.name} (Code ${subjectObj.code})` : '';
-    const searchTerm = (queryText || settingsSubjectSearch || modalChapterSearch || '').trim();
-    const fullQuery = encodeURIComponent(
-      `${board} Class 10 ${subContext} ${searchTerm || 'Official Rationalized Syllabus Curriculum PDF'} site:cbseacademic.nic.in OR site:ncert.nic.in`
-    );
-    return `https://www.google.com/search?q=${fullQuery}`;
+  const openInAppSyllabusViewer = (subjectObj?: Subject, chapterFocus?: { no: number; name: string }) => {
+    const targetSub = subjectObj || enrolledSubjects[0] || CLASS_10_SUBJECTS[0];
+    const baseDoc = buildSubjectSyllabusDocument(targetSub);
+    if (chapterFocus) {
+      setInAppSyllabusDoc({
+        ...baseDoc,
+        title: `${targetSub.name} · Ch ${chapterFocus.no}: ${chapterFocus.name}`,
+        subtitle: `Official CBSE Class 10 Syllabus Unit Breakdown · Code ${targetSub.code}`,
+      });
+      return;
+    }
+    setInAppSyllabusDoc(baseDoc);
   };
 
   const handleSubjectClick = (sub: Subject) => {
@@ -620,24 +622,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [profile.id, profile.selectedStages]);
 
   const handleToggleStage = (st: StageDefinition) => {
-    if (st.isCompulsory || st.key === 'ncert') {
-      showToast('NCERT is compulsory and cannot be removed.');
+    if (st.isCompulsory || st.key === 'ncert' || st.key === 'ref_book') {
+      showToast('NCERT (#1) & Reference Books (#2) are compulsory and cannot be removed.');
       return;
     }
     const isSelected = selectedStages.some((s) => s.key === st.key);
     if (isSelected) {
-      if (selectedStages.length <= 4) {
-        showToast('Minimum 4 study references are required.');
-        return;
-      }
-      const updated = selectedStages.filter((s) => s.key !== st.key);
+      const updated = sortStagesByPriority(selectedStages.filter((s) => s.key !== st.key));
       setSelectedStages(updated);
       if (onUpdateProfile) {
         onUpdateProfile({ ...profile, selectedStages: updated });
       }
       showToast(`Removed "${st.shortLabel}"`);
     } else {
-      const updated = [...selectedStages, st];
+      const updated = sortStagesByPriority([...selectedStages, st]);
       setSelectedStages(updated);
       if (onUpdateProfile) {
         onUpdateProfile({ ...profile, selectedStages: updated });
@@ -661,7 +659,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       icon: 'Bookmark',
     };
     const updatedCustom = [...customStagesList, newStage];
-    const updatedSelected = [...selectedStages, newStage];
+    const updatedSelected = sortStagesByPriority([...selectedStages, newStage]);
     setCustomStagesList(updatedCustom);
     setSelectedStages(updatedSelected);
     if (onUpdateProfile) {
@@ -683,8 +681,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const activeLanguageObj =
     SUPPORTED_LANGUAGES.find((l) => l.code === currentLanguage) || SUPPORTED_LANGUAGES[0];
   const activeFontObj = fontOptions.find((f) => f.key === currentFont) || fontOptions[0];
-  const activeSoundName =
-    MORNING_SOUND_OPTIONS.find((o) => o.id === reminderSound)?.name || 'Custom Chime';
+  const activeSoundName = 'Default Device Sound';
 
   return (
     <div className="space-y-3 pb-16 animate-in fade-in min-w-0 max-w-5xl mx-auto">
@@ -1198,15 +1195,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     All {CLASS_10_SUBJECTS.length}
                   </button>
-                  <a
-                    href={getWebSyllabusSearchUrl(settingsSubjectSearch)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => openInAppSyllabusViewer()}
                     className="text-[11px] font-semibold text-[var(--accent-primary)] bg-[var(--bg-elevated)] hover:border-blue-400 px-2.5 py-1 rounded-md border border-blue-500/65 inline-flex items-center gap-1 cursor-pointer whitespace-normal text-center transition-colors"
                   >
-                    <ExternalLink className="w-3 h-3 shrink-0" />
-                    <span>Web Syllabus</span>
-                  </a>
+                    <FileText className="w-3 h-3 shrink-0" />
+                    <span>View Syllabus</span>
+                  </button>
                 </div>
               </div>
 
@@ -1321,16 +1317,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         {catalogSearchPanel.pdfLinks.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
                             {catalogSearchPanel.pdfLinks.slice(0, 4).map((lnk, idx) => (
-                              <a
+                              <button
                                 key={idx}
-                                href={lnk.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 border bg-[var(--bg-card)] text-[var(--accent-primary)] border-[var(--border-color)]"
+                                type="button"
+                                onClick={() => {
+                                  const matchedPortal = IN_APP_OFFICIAL_PORTALS.find((p) =>
+                                    lnk.url?.includes(p.id)
+                                  );
+                                  setInAppSyllabusDoc(
+                                    matchedPortal ? matchedPortal.document : IN_APP_OFFICIAL_PORTALS[4].document
+                                  );
+                                }}
+                                className="px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 border bg-[var(--bg-card)] text-[var(--accent-primary)] border-[var(--border-color)] cursor-pointer"
                               >
                                 <span className="truncate max-w-[180px]">{lnk.title}</span>
-                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                              </a>
+                                <FileText className="w-2.5 h-2.5 shrink-0" />
+                              </button>
                             ))}
                           </div>
                         )}
@@ -1566,7 +1568,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         })
                         .map((st) => {
                           const isSelected = selectedStages.some((s) => s.key === st.key);
-                          const isCompulsory = st.isCompulsory || st.key === 'ncert';
+                          const isCompulsory = st.isCompulsory || st.key === 'ncert' || st.key === 'ref_book';
 
                           return (
                             <div
@@ -1584,8 +1586,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <span className="text-sm shrink-0">{st.emoji || '📖'}</span>
                                 <div className="min-w-0 flex-1">
                                   <span className="font-bold text-xs text-[var(--text-primary)] block truncate">
-                                    {st.label}{' '}
-                                    <span className="text-[10px] font-mono text-[var(--text-muted)]">({st.shortLabel})</span>
+                                    {st.label}
                                   </span>
                                   {st.description && (
                                     <div className="text-[10px] text-[var(--text-muted)]">
@@ -1639,10 +1640,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">
-                      Study Notifications &amp; Sound Chime
+                      Study Notifications (Default Device Sound)
                     </h2>
                     <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      {reminderEnabled ? 'Active (5:00 AM daily)' : 'Paused'} · {activeSoundName}
+                      {reminderEnabled ? 'Active · Exam Days Alert' : 'Paused'} · {activeSoundName}
                     </p>
                   </div>
                 </div>
@@ -1669,57 +1670,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {(() => {
                 const alertsPanel = (
                   <div className="space-y-2.5 pt-1">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {MORNING_SOUND_OPTIONS.map((opt) => {
-                        const isSelected = reminderSound === opt.id;
-                        return (
-                          <div
-                            key={opt.id}
-                            className={`px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 transition-colors ${
-                              isSelected
-                                ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)] text-[var(--text-primary)]'
-                                : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)]'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleReminderSoundChange(opt.id)}
-                              className="flex-1 min-w-0 text-left cursor-pointer"
-                            >
-                              <span className="text-xs font-bold block truncate text-[var(--text-primary)]">
-                                {opt.name}
-                              </span>
-                              <span className="text-[10px] text-[var(--text-muted)] block truncate">
-                                {opt.description}
-                              </span>
-                            </button>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => playCustomMorningNotificationSound(opt.id)}
-                                className="p-1.5 rounded bg-[var(--bg-card)] hover:border-blue-400 text-[var(--accent-primary)] border border-blue-500/65 cursor-pointer transition-colors"
-                                title={`Test ${opt.name}`}
-                              >
-                                <Volume2 className="w-3.5 h-3.5" />
-                              </button>
-                              {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)]" />}
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-[var(--text-secondary)]">
+                        Notification Sound
+                      </span>
+                      <span className="font-bold text-emerald-400">
+                        Default Device Notification Sound
+                      </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)] flex-wrap">
                       <span className="text-[11px] text-[var(--text-secondary)]">
-                        Daily study plan alert triggered at 5:00 AM
+                        Exam countdown alert (days left + 1-tap View Your Target)
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleTestMorningReminder}
-                        className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-opacity whitespace-nowrap shrink-0"
-                      >
-                        <span>Preview Alert</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={handleSendLiveCountdownNotification}
+                          className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <span>Send Test Alert</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleTestMorningReminder}
+                          className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-opacity whitespace-nowrap shrink-0"
+                        >
+                          <span>Preview Alert</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1908,8 +1887,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
 
-            {/* Guide, YouTube Channel & Offline App Cards */}
-            <div className={`grid grid-cols-1 gap-2.5 items-stretch ${onOpenVideoTour ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+            {/* Interactive Guide, Entrance Video & Offline App Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">
               {onOpenVideoTour && (
                 <button
                   type="button"
@@ -1925,7 +1904,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         Interactive Website Guide
                       </p>
                       <p className="text-[10px] text-[var(--text-muted)] truncate">
-                        AI voice-first walkthrough in Hindi, English &amp; Hinglish
+                        Guided voice-first walkthrough in Hindi, English &amp; Hinglish
                       </p>
                     </div>
                   </div>
@@ -1933,7 +1912,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               )}
 
-              <YouTubeChannelButton variant="card" />
+              {onTriggerLaunchTransition && (
+                <button
+                  type="button"
+                  onClick={onTriggerLaunchTransition}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-cyan-500/65 hover:border-cyan-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-cyan-400 border border-[var(--border-color)] flex items-center justify-center shrink-0">
+                      <Play className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        Replay Entrance Video
+                      </p>
+                      <p className="text-[10px] text-[var(--text-muted)] truncate">
+                        Watch the GOALBEAM logo reveal entrance again
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Play</span>
+                </button>
+              )}
 
               <PWAInstallButton variant="card" />
             </div>
@@ -2011,16 +2011,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   )}
                 </div>
-                <a
-                  href={getWebSyllabusSearchUrl(modalChapterSearch, chapterPickerSubject)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() => openInAppSyllabusViewer(chapterPickerSubject)}
                   className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--accent-primary)] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
-                  title="Search official CBSE syllabus on the web"
+                  title="Read official CBSE syllabus inside Goalbeam"
                 >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Web Syllabus</span>
-                </a>
+                  <FileText className="w-3 h-3" />
+                  <span>View Syllabus</span>
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
@@ -2092,16 +2091,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   High-Yield
                                 </span>
                               )}
-                              <a
-                                href={getWebSyllabusSearchUrl(ch.name, chapterPickerSubject)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openInAppSyllabusViewer(chapterPickerSubject, { no: ch.no, name: ch.name });
+                                }}
                                 className="p-1 rounded bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] hover:border-[var(--accent-primary)] cursor-pointer inline-flex items-center"
-                                title={`Search "${ch.name}" syllabus online`}
+                                title={`Inspect "${ch.name}" syllabus inside Goalbeam`}
                               >
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
+                                <FileText className="w-3 h-3" />
+                              </button>
                             </div>
                           </div>
                         );
@@ -2133,6 +2133,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       )}
+
+      <InAppDocumentReaderModal
+        document={inAppSyllabusDoc}
+        onClose={() => setInAppSyllabusDoc(null)}
+      />
     </div>
   );
 };
