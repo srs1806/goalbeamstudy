@@ -21,7 +21,11 @@ export function getShareWebsiteUrl(): string {
 
 export function buildShareInvitationMessage(websiteUrl: string): string {
   const cleanUrl = (websiteUrl || getShareWebsiteUrl()).replace(/\/+$/, '');
-  const featureLines = SITE_CATALOG.shareHighlights.map((item) => `• ${item}`);
+  const srsHubUrl = SITE_CATALOG.srsHubUrl || 'https://srshub.ai.studio/';
+  const srsHubLabel = SITE_CATALOG.srsHubLabel || 'SRS Hub';
+  const featureLines = SITE_CATALOG.shareHighlights
+    .filter((item) => !item.includes(srsHubUrl))
+    .map((item) => `• ${item}`);
   return [
     `⚡ ${SITE_CATALOG.displayName}`,
     '',
@@ -29,6 +33,7 @@ export function buildShareInvitationMessage(websiteUrl: string): string {
     ...featureLines,
     '',
     `Open ${SITE_CATALOG.shortName} now: ${cleanUrl}`,
+    `${srsHubLabel}: ${srsHubUrl}`,
   ].join('\n');
 }
 
@@ -216,29 +221,39 @@ export async function generateWebsiteShareBanner(
     ctx.fillText(card.line2, pos.x + 24, pos.y + 118);
   });
 
-  // Bottom URL bar
-  drawRoundedRect(ctx, 74, 542, 1052, 42, 12);
+  // Bottom URL bar (Goalbeam live URL + SRS Hub URL + Creator)
+  const srsHubUrl = SITE_CATALOG.srsHubUrl || 'https://srshub.ai.studio/';
+  const srsHubLabel = SITE_CATALOG.srsHubLabel || 'SRS Hub';
+  const srsHubLine = `${srsHubLabel}: ${srsHubUrl}`;
+
+  drawRoundedRect(ctx, 74, 536, 1052, 52, 12);
   ctx.fillStyle = 'rgba(9, 14, 25, 0.96)';
   ctx.fill();
   ctx.lineWidth = 1;
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
   ctx.stroke();
 
-  // Dynamic live website URL cleanly fitted inside bottom bar
-  const maxUrlWidth = 840;
-  let fontSize = 15;
+  // Line 1: Dynamic live Goalbeam URL cleanly fitted inside left column
+  const maxUrlWidth = 815;
+  let fontSize = 14;
   ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   while (ctx.measureText(liveUrl).width > maxUrlWidth && fontSize > 11) {
     fontSize -= 1;
     ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   }
   ctx.fillStyle = '#38bdf8';
-  ctx.fillText(liveUrl, 96, 568);
+  ctx.fillText(liveUrl, 96, 557);
 
+  // Line 2: SRS Hub URL
+  ctx.fillStyle = '#34d399';
+  ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(srsHubLine, 96, 578);
+
+  // Creator right-aligned & vertically centered inside bar
   ctx.fillStyle = '#94a3b8';
   ctx.font = '700 14px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(SITE_CATALOG.creator, 1104, 568);
+  ctx.fillText(SITE_CATALOG.creator, 1104, 567);
   ctx.textAlign = 'left';
 
   const blob = await canvasToBlob(canvas);

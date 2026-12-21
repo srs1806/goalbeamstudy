@@ -100,6 +100,8 @@ export interface MorningNotificationPayload {
   sectionTargets: SectionTargetCard[];
   scheduleSlots: ScheduleSlotItem[];
   previewMode?: 'screens' | 'targets';
+  sentToDevice?: boolean;
+  permission?: NotificationPermission;
 }
 
 export const MORNING_NOTIFICATION_EVENT = 'zenith:morning-notification';
@@ -214,43 +216,98 @@ export function getNotificationPermission(): NotificationPermission {
   }
 }
 
+function getAbsoluteAssetUrl(relativePath: string): string {
+  const rel = getAppAssetUrl(relativePath);
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    try {
+      return new URL(rel, window.location.origin).href;
+    } catch {
+      return rel;
+    }
+  }
+  return rel;
+}
+
+/**
+ * Ensures the notification service worker is registered and activated cleanly.
+ */
+async function ensureActiveNotificationSW(timeoutMs: number = 4500): Promise<ServiceWorkerRegistration | undefined> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
+  try {
+    const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
+    let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+    if (!reg) {
+      reg = await navigator.serviceWorker
+        .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
+        .catch(() => undefined);
+    }
+    if (reg?.active) return reg;
+
+    // Wait for installing/waiting worker to activate (needed on Android Chrome where new Notification() is disallowed)
+    const worker = reg?.installing || reg?.waiting;
+    if (worker) {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          if (worker.state === 'activated') {
+            resolve();
+            return;
+          }
+          const onStateChange = () => {
+            if (worker.state === 'activated' || worker.state === 'redundant') {
+              worker.removeEventListener('statechange', onStateChange);
+              resolve();
+            }
+          };
+          worker.addEventListener('statechange', onStateChange);
+        }),
+        new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+      ]);
+      if (reg?.active) return reg;
+    }
+
+    const readyReg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), timeoutMs)),
+    ]).catch(() => undefined);
+
+    return readyReg || reg;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Request real notification permission from the student's operating system/browser.
- * Also registers the service worker so background & lockscreen notifications work.
+ * CRITICAL: Call Notification.requestPermission() FIRST synchronously before any awaits
+ * so the browser keeps the user-gesture token intact (required by Safari, Firefox & Mobile Chrome).
  */
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   if (typeof window === 'undefined' || !isNotificationSupported()) return 'default';
 
+  let perm = getNotificationPermission();
   try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-      if (!reg) {
-        const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
-        reg = await navigator.serviceWorker
-          .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
-          .catch(() => undefined);
-      }
-      if (reg && 'periodicSync' in reg) {
-        try {
-          await (reg as any).periodicSync.register('goalbeam-daily-target', {
-            minInterval: 4 * 60 * 60 * 1000,
-          });
-        } catch {
-          // Periodic background sync requires installed PWA & Chromium permission
-        }
-      }
+    if (perm === 'default' && typeof Notification.requestPermission === 'function') {
+      perm = await Notification.requestPermission();
     }
-
-    const currentPerm = getNotificationPermission();
-    if (currentPerm === 'default' && typeof Notification.requestPermission === 'function') {
-      const perm = await Notification.requestPermission();
-      return perm;
-    }
-    return getNotificationPermission();
   } catch (err) {
     console.warn('Notification permission request:', err);
-    return getNotificationPermission();
+    perm = getNotificationPermission();
   }
+
+  // Register SW in the background AFTER permission call so gesture token is never consumed first
+  void ensureActiveNotificationSW().then((reg) => {
+    if (reg && 'periodicSync' in reg && perm === 'granted') {
+      try {
+        void (reg as any).periodicSync.register('goalbeam-daily-target', {
+          minInterval: 4 * 60 * 60 * 1000,
+        });
+      } catch {
+        // Periodic background sync requires installed PWA & Chromium permission
+      }
+    }
+  });
+
+  return perm;
 }
 
 export async function syncDailyNotificationScheduleToSW(
@@ -259,19 +316,7 @@ export async function syncDailyNotificationScheduleToSW(
 ): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
-    let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-    if (!reg) {
-      const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
-      reg = await navigator.serviceWorker
-        .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
-        .catch(() => undefined);
-    }
-    const readyReg = await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 900)),
-    ]).catch(() => undefined);
-
-    const effectiveReg = readyReg || reg;
+    const effectiveReg = await ensureActiveNotificationSW(3000);
     const targetWorker = effectiveReg?.active || effectiveReg?.waiting || effectiveReg?.installing;
     if (!targetWorker) return;
 
@@ -293,12 +338,12 @@ export async function syncDailyNotificationScheduleToSW(
       config: {
         enabled: profile.notificationSettings?.enabled !== false,
         paused: isNotificationsPausedForInactivity(),
-        lastFiredSlotKey: profile.notificationSettings?.lastNotifiedDate || '',
+        lastFiredSlotKey: getLocalFiredNotificationSlot(),
         title,
         body,
         image: bannerImage,
-        icon: getAppAssetUrl('logo.png'),
-        badge: getAppAssetUrl('logo.png'),
+        icon: getAbsoluteAssetUrl('logo.png'),
+        badge: getAbsoluteAssetUrl('logo.png'),
         targetUrl,
       },
     });
@@ -570,7 +615,7 @@ export async function generateExamCountdownBannerDataUrl(
       cornerRadius: 0,
     });
 
-    return canvas.toDataURL('image/png');
+    return canvas.toDataURL('image/jpeg', 0.84);
   } catch {
     return undefined;
   }
@@ -601,9 +646,10 @@ export async function showStudyNotification(
       ? new URL(getAppAssetUrl('?action=open-targets'), window.location.origin).href
       : getAppAssetUrl('?action=open-targets');
 
+  const absIconUrl = getAbsoluteAssetUrl('logo.png');
   const baseOptions: any = {
-    icon: getAppAssetUrl('logo.png'),
-    badge: getAppAssetUrl('logo.png'),
+    icon: absIconUrl,
+    badge: absIconUrl,
     tag: 'zenith-today-target',
     renotify: true,
     requireInteraction: true,
@@ -617,25 +663,15 @@ export async function showStudyNotification(
     },
     actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
   };
+  if (options?.icon && !/^https?:\/\//i.test(options.icon) && !options.icon.startsWith('data:')) {
+    baseOptions.icon = getAbsoluteAssetUrl(options.icon);
+  }
 
   // 1. Dispatch cleanly once via active Service Worker (Mobile drawer + Desktop notification tray)
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
-      const swScope = DEPLOY_BASE_PREFIX ? `${DEPLOY_BASE_PREFIX}/` : '/';
-      let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-      if (!reg) {
-        reg = await navigator.serviceWorker
-          .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
-          .catch(() => undefined);
-      }
-
-      const readyReg = await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1100)),
-      ]).catch(() => undefined);
-
-      const effectiveReg = readyReg || reg;
-      if (effectiveReg && typeof effectiveReg.showNotification === 'function') {
+      const effectiveReg = await ensureActiveNotificationSW(4500);
+      if (effectiveReg && effectiveReg.active && typeof effectiveReg.showNotification === 'function') {
         try {
           await effectiveReg.showNotification(title, baseOptions);
           return true;
@@ -656,9 +692,10 @@ export async function showStudyNotification(
               try {
                 await effectiveReg.showNotification(title, {
                   body: baseOptions.body,
-                  icon: baseOptions.icon,
+                  icon: absIconUrl,
                   tag: baseOptions.tag,
                   silent: false,
+                  data: baseOptions.data,
                 });
                 return true;
               } catch {
@@ -677,9 +714,10 @@ export async function showStudyNotification(
   try {
     const windowOptions: NotificationOptions = {
       body: baseOptions.body,
-      icon: baseOptions.icon,
-      badge: baseOptions.badge,
+      icon: absIconUrl,
+      badge: absIconUrl,
       tag: baseOptions.tag,
+      requireInteraction: true,
       silent: false,
     };
     const notification = new Notification(title, windowOptions);
@@ -726,11 +764,15 @@ export async function sendMorningStudyReminder(
 
   const isSilentVideoScreenPreview = showInAppModal && previewMode === 'screens';
 
-  if (!isSilentVideoScreenPreview) {
-    await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
+  // Request permission immediately as the first await (keeps user gesture alive)
+  let permission = getNotificationPermission();
+  if (!isSilentVideoScreenPreview && permission === 'default') {
+    permission = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
   }
 
   const payload = buildSectionWiseMorningPayload(profile, language);
+  payload.permission = permission;
+  payload.sentToDevice = false;
   if (showInAppModal) {
     payload.previewMode = previewMode;
   }
@@ -757,12 +799,15 @@ export async function sendMorningStudyReminder(
     payload.firstPaperDate
   );
 
-  await showStudyNotification(notifTitle, {
+  const sent = await showStudyNotification(notifTitle, {
     body: notifBody,
-    icon: getAppAssetUrl('logo.png'),
+    icon: getAbsoluteAssetUrl('logo.png'),
     image: bannerImage,
     silent: false,
   });
+
+  payload.sentToDevice = sent;
+  payload.permission = getNotificationPermission();
 
   await syncDailyNotificationScheduleToSW(profile, language);
 
@@ -778,10 +823,20 @@ const DAILY_NOTIFICATION_SLOTS = [
 
 const FIRED_SLOTS_STORAGE_KEY = 'zenith_fired_notification_slot';
 
+export function getLocalFiredNotificationSlot(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem(FIRED_SLOTS_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Periodic & Wake-Up check: sends daily study notifications at:
  * 1) 5:00 AM, 2) 12:00 PM, 3) 4:00 PM, 4) 9:00 PM
- * firing once per slot each day without exposing schedule timing in UI text.
+ * Tracks fired slots strictly per device in localStorage so Google Account Sync
+ * shares the On/Off preference without one device silencing another device.
  */
 export async function checkAndTriggerMorningReminder(
   profile: Profile,
@@ -812,22 +867,27 @@ export async function checkAndTriggerMorningReminder(
     return false;
   }
 
+  // Never consume the daily slot before OS notification permission is actually granted on THIS device
+  if (getNotificationPermission() !== 'granted') {
+    return false;
+  }
+
   const slotKey = `${todayStr}-${activeSlot.id}`;
-  if (settings?.lastNotifiedDate === slotKey) {
+  // Per-device check only: do NOT block based on cloud-synced settings.lastNotifiedDate from another device
+  if (getLocalFiredNotificationSlot() === slotKey) {
+    return false;
+  }
+
+  const payload = await sendMorningStudyReminder(profile, language);
+  if (!payload.sentToDevice) {
     return false;
   }
 
   try {
-    const lastStored = localStorage.getItem(FIRED_SLOTS_STORAGE_KEY);
-    if (lastStored === slotKey) {
-      return false;
-    }
     localStorage.setItem(FIRED_SLOTS_STORAGE_KEY, slotKey);
   } catch {
     // Ignore storage unavailability
   }
-
-  const payload = await sendMorningStudyReminder(profile, language);
   onReminderSent(slotKey, payload);
   return true;
 }

@@ -100,6 +100,9 @@ export function generateShareBannerIfNeeded({ force = false } = {}) {
   const tagline = String(catalog.tagline || '');
   const creator = String(catalog.creator || 'by Shahid Shaikh');
   const liveUrl = String(catalog.fallbackUrl || '').replace(/\/+$/, '');
+  const srsHubUrl = String(catalog.srsHubUrl || 'https://srshub.ai.studio/');
+  const srsHubLabel = String(catalog.srsHubLabel || 'SRS Hub');
+  const srsHubLine = `${srsHubLabel}: ${srsHubUrl}`;
   const cards = (catalog.featureCards || []).slice(0, 4);
 
   const badgeX = Math.max(526, 214 + brandName.length * 38);
@@ -265,7 +268,7 @@ export function generateShareBannerIfNeeded({ force = false } = {}) {
     );
   });
 
-  // Bottom URL Bar
+  // Bottom URL Bar (Goalbeam live URL + SRS Hub URL + Creator)
   args.push(
     '-fill',
     'rgba(9,14,25,0.96)',
@@ -274,7 +277,7 @@ export function generateShareBannerIfNeeded({ force = false } = {}) {
     '-strokewidth',
     '1',
     '-draw',
-    'roundrectangle 74,542 1126,584 12,12',
+    'roundrectangle 74,536 1126,588 12,12',
     '-stroke',
     'none',
     '-font',
@@ -284,8 +287,17 @@ export function generateShareBannerIfNeeded({ force = false } = {}) {
     '-fill',
     '#38bdf8',
     '-annotate',
-    '+96+568',
+    '+96+557',
     escapeDrawText(liveUrl),
+    '-font',
+    monoFont,
+    '-pointsize',
+    '13',
+    '-fill',
+    '#34d399',
+    '-annotate',
+    '+96+578',
+    escapeDrawText(srsHubLine),
     '-font',
     boldFont,
     '-pointsize',
@@ -295,7 +307,7 @@ export function generateShareBannerIfNeeded({ force = false } = {}) {
     '-gravity',
     'NorthEast',
     '-annotate',
-    '+96+554',
+    '+96+558',
     escapeDrawText(creator),
     '-gravity',
     'NorthWest'

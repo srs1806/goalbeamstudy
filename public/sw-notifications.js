@@ -2,12 +2,35 @@
 const NOTIF_CONFIG_CACHE = 'goalbeam-daily-notif-config-v1';
 const NOTIF_CONFIG_KEY = '/__goalbeam_notif_config__';
 
+self.addEventListener('install', () => {
+  if (typeof self.skipWaiting === 'function') {
+    self.skipWaiting();
+  }
+});
+
+self.addEventListener('activate', (event) => {
+  if (self.clients && typeof self.clients.claim === 'function') {
+    event.waitUntil(self.clients.claim());
+  }
+});
+
 const DAILY_SLOTS = [
   { id: '05am', hour: 5, minute: 0 },
   { id: '12pm', hour: 12, minute: 0 },
   { id: '04pm', hour: 16, minute: 0 },
   { id: '09pm', hour: 21, minute: 0 },
 ];
+
+function resolveSwAssetUrl(path, fallbackPath) {
+  const scope =
+    (self.registration && self.registration.scope) ||
+    (self.location ? `${self.location.origin}/` : '/');
+  try {
+    return new URL(path || fallbackPath, scope).href;
+  } catch {
+    return fallbackPath;
+  }
+}
 
 async function saveNotifConfig(config) {
   try {
@@ -53,19 +76,37 @@ function getCurrentSlotKey() {
 }
 
 async function showSafeNotification(title, options) {
-  if (!self.registration || !self.registration.showNotification) return;
+  if (!self.registration || !self.registration.showNotification) return false;
   try {
     await self.registration.showNotification(title, options);
+    return true;
   } catch {
-    // Retry without image/actions if the OS/browser rejects extended notification fields
-    const { image: _img, actions: _act, ...minimalOptions } = options || {};
+    // Retry without image if browser rejects large/data-URI notification images
+    const { image: _img, actions: _act, ...noImageOptions } = options || {};
     try {
       await self.registration.showNotification(title, {
-        ...minimalOptions,
+        ...noImageOptions,
         actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
       });
+      return true;
     } catch {
-      await self.registration.showNotification(title, minimalOptions).catch(() => {});
+      try {
+        await self.registration.showNotification(title, noImageOptions);
+        return true;
+      } catch {
+        try {
+          await self.registration.showNotification(title, {
+            body: (options && options.body) || 'Tap to open Goalbeam and view your target.',
+            icon: (options && options.icon) || resolveSwAssetUrl('logo.png', '/logo.png'),
+            tag: (options && options.tag) || 'zenith-today-target',
+            silent: false,
+            data: options && options.data ? options.data : undefined,
+          });
+          return true;
+        } catch {
+          return false;
+        }
+      }
     }
   }
 }
@@ -86,18 +127,16 @@ function getTargetHomeUrl(customUrl) {
 
 async function dispatchScheduledDeviceNotificationIfDue() {
   const cfg = await readNotifConfig();
-  if (!cfg || !cfg.enabled || cfg.paused) return;
+  if (!cfg || !cfg.enabled || cfg.paused) return false;
+  if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') return false;
   const slotKey = getCurrentSlotKey();
-  if (!slotKey || cfg.lastFiredSlotKey === slotKey) return;
-
-  cfg.lastFiredSlotKey = slotKey;
-  await saveNotifConfig(cfg);
+  if (!slotKey || cfg.lastFiredSlotKey === slotKey) return false;
 
   const targetUrl = getTargetHomeUrl(cfg.targetUrl);
   const notifOptions = {
     body: cfg.body || 'Tap "View Your Target" to open Goalbeam.',
-    icon: cfg.icon || '/logo.png',
-    badge: cfg.badge || '/logo.png',
+    icon: resolveSwAssetUrl(cfg.icon, '/logo.png'),
+    badge: resolveSwAssetUrl(cfg.badge, '/logo.png'),
     tag: 'zenith-today-target',
     renotify: true,
     requireInteraction: true,
@@ -113,7 +152,12 @@ async function dispatchScheduledDeviceNotificationIfDue() {
     notifOptions.image = cfg.image;
   }
 
-  await showSafeNotification(cfg.title || '⏳ Board Exam Countdown', notifOptions);
+  const shown = await showSafeNotification(cfg.title || '⏳ Board Exam Countdown', notifOptions);
+  if (shown) {
+    cfg.lastFiredSlotKey = slotKey;
+    await saveNotifConfig(cfg);
+  }
+  return shown;
 }
 
 self.addEventListener('message', (event) => {

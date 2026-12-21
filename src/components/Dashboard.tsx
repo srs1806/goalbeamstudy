@@ -361,17 +361,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <span>Welcome back, </span>
                       <span className="text-[var(--accent-primary)] font-black">{profile.name || 'Scholar'}</span>!
                     </p>
-                    {profile.username && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('settings')}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] text-[11px] font-semibold cursor-pointer transition-colors"
-                        title="Cross-device cloud sync active — manage in Profile & Settings"
-                      >
-                        <Cloud className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span className="truncate max-w-[160px]">{profile.username}</span>
-                      </button>
-                    )}
                   </div>
                 )}
                 <LiveTypingShowcase />

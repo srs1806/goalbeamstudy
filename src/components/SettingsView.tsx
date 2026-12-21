@@ -67,6 +67,7 @@ import {
   getNotificationPermission,
   sendMorningStudyReminder,
   setDeviceDailyNotifConfirmed,
+  syncDailyNotificationScheduleToSW,
 } from '../utils/notifications';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
 import { InfoTooltip } from './InfoTooltip';
@@ -335,26 +336,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleToggleReminder = async (newEnabled: boolean) => {
     setReminderEnabled(newEnabled);
     setDeviceDailyNotifConfirmed(newEnabled);
+    const updatedProfile: Profile = {
+      ...profile,
+      notificationSettings: {
+        ...profile.notificationSettings,
+        enabled: newEnabled,
+        morningReminderTime: profile.notificationSettings?.morningReminderTime || '05:00',
+      },
+    };
+
     if (newEnabled) {
+      // Request permission synchronously first so browser keeps the user-gesture token
       const perm = await requestNotificationPermission();
-      if (perm === 'denied') {
-        showToast('Notifications blocked in browser settings — in-app previews still work.');
+      if (perm === 'granted') {
+        const result = await sendMorningStudyReminder(updatedProfile, currentLanguage, false);
+        if (result.sentToDevice) {
+          showToast('Notification sent to your device (default sound) 🔔');
+        } else {
+          showToast('Notifications allowed — open in your main browser tab if preview blocks alerts.');
+        }
+      } else if (perm === 'denied') {
+        showToast('Blocked in browser settings — allow notifications for this site to receive device alerts.');
       } else {
-        showToast('Exam countdown notifications active (default device sound) 🔔');
+        showToast('Tap "Allow" on your browser popup to send notifications to your device.');
       }
     } else {
+      void syncDailyNotificationScheduleToSW(updatedProfile, currentLanguage);
       showToast('Exam countdown notifications turned off.');
     }
 
     if (onUpdateProfile) {
-      onUpdateProfile({
-        ...profile,
-        notificationSettings: {
-          ...profile.notificationSettings,
-          enabled: newEnabled,
-          morningReminderTime: profile.notificationSettings?.morningReminderTime || '05:00',
-        },
-      });
+      onUpdateProfile(updatedProfile);
     }
   };
 
@@ -364,16 +376,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleSendLiveCountdownNotification = async () => {
-    const permBefore = getNotificationPermission();
-    if (permBefore === 'default') {
-      await requestNotificationPermission();
-    }
-    await sendMorningStudyReminder(profile, currentLanguage, true, 'targets');
-    const permAfter = getNotificationPermission();
-    if (permAfter === 'denied') {
-      showToast('OS notifications are blocked in site settings — opened countdown card 🔔');
+    // Request permission FIRST before any other await so browser shows the prompt
+    const perm = await requestNotificationPermission();
+    const result = await sendMorningStudyReminder(profile, currentLanguage, false, 'targets');
+    if (result.sentToDevice) {
+      showToast('Sent to your device notification bar (default sound) 🔔');
+    } else if (perm === 'denied') {
+      showToast('Blocked in browser settings — allow notifications in your browser lock icon.');
+    } else if (typeof window !== 'undefined' && window.self !== window.top) {
+      showToast('Open Goalbeam in a standalone browser tab to receive device notifications.');
     } else {
-      showToast('Exam countdown notification sent (default device sound) 🔔');
+      showToast('Allow browser notification permission to send alerts to your device.');
     }
   };
 
@@ -1681,7 +1694,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                     <div className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)] flex-wrap">
                       <span className="text-[11px] text-[var(--text-secondary)]">
-                        Exam countdown alert (days left + 1-tap View Your Target)
+                        On/Off syncs via Google. Allow permission once on each device.
                       </span>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button

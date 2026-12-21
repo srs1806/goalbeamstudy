@@ -55,6 +55,8 @@ export interface SiteCatalogSchema {
   description: string;
   creator: string;
   fallbackUrl: string;
+  srsHubUrl: string;
+  srsHubLabel?: string;
   themeColor: string;
   logoPath: string;
   bannerPath: string;

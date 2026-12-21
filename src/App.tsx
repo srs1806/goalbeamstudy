@@ -45,7 +45,6 @@ import {
 import { MorningNotificationModal } from './components/MorningNotificationModal';
 import { AppUpdateModal } from './components/AppUpdateModal';
 import { AccountSyncFeatureBanner } from './components/AccountSyncFeatureBanner';
-import { DailyNotificationBanner } from './components/DailyNotificationBanner';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
 import { LiveOnScreenGuide, hasActiveGuideSession } from './components/LiveOnScreenGuide';
 import { attachScrollChoreography } from './utils/scrollChoreography';
@@ -106,7 +105,6 @@ import {
   requestNotificationPermission,
   getNotificationPermission,
   isNotificationSupported,
-  isDeviceDailyNotifConfirmed,
   setDeviceDailyNotifConfirmed,
   syncDailyNotificationScheduleToSW,
 } from './utils/notifications';
@@ -368,11 +366,6 @@ export default function App() {
       return false;
     }
   });
-  const [dailyNotifDelayPassed, setDailyNotifDelayPassed] = useState<boolean>(false);
-  const [notifBannerDismissedThisLoad, setNotifBannerDismissedThisLoad] = useState<boolean>(false);
-  const [isDailyNotifConfirmed, setIsDailyNotifConfirmed] = useState<boolean>(() =>
-    isDeviceDailyNotifConfirmed()
-  );
   const [settingsInitialSection, setSettingsInitialSection] = useState<'cloud' | 'goals' | 'alerts' | null>(null);
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
   const [resetNonce, setResetNonce] = useState<number>(0);
@@ -624,6 +617,15 @@ export default function App() {
             };
           });
           setCloudAuthSessionTick((t) => t + 1);
+          void syncDailyNotificationScheduleToSW(incoming, trackerState.language || 'en');
+          if (
+            incoming.notificationSettings?.enabled === true &&
+            isNotificationSupported() &&
+            getNotificationPermission() === 'default' &&
+            !isNotificationsPausedForInactivity()
+          ) {
+            setShowSecondVisitPromptModal(true);
+          }
         } else if (serverUpdatedAt) {
           lastKnownServerSyncAtRef.current = serverUpdatedAt;
         }
@@ -744,7 +746,6 @@ export default function App() {
     setActiveLegalModal(null);
     setIsLiveGuideOpen(false);
     setGuideExpandExtras(false);
-    setNotifBannerDismissedThisLoad(true);
     setCurrentScreen('dashboard');
     setForceTargetsTabNonce((n) => n + 1);
 
@@ -844,31 +845,12 @@ export default function App() {
     if (!activeProfile) return;
 
     const triggerReminder = async () => {
-      if (activeProfile.notificationSettings?.enabled !== false) {
-        void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
-      }
+      // Always sync current enabled/disabled preference into this device's Service Worker cache
+      void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
       await checkAndTriggerMorningReminder(
         activeProfile,
-        (dateKey, _payload) => {
-          // Do not pop up modal automatically on the main interface when the website starts
-          const updatedProfile: Profile = {
-            ...activeProfile,
-            notificationSettings: {
-              ...activeProfile.notificationSettings,
-              enabled: true,
-              morningReminderTime:
-                activeProfile.notificationSettings?.morningReminderTime || '05:00',
-              soundType:
-                activeProfile.notificationSettings?.soundType || 'zenith-symphony',
-              lastNotifiedDate: dateKey,
-            },
-          };
-          setTrackerState((prev) => ({
-            ...prev,
-            profiles: prev.profiles.map((p) =>
-              p.id === updatedProfile.id ? updatedProfile : p
-            ),
-          }));
+        () => {
+          // Per-device slot tracking stays in localStorage so syncing Google does not silence other devices
         },
         trackerState.language || 'en'
       );
@@ -896,7 +878,6 @@ export default function App() {
   }, [
     activeProfile?.id,
     activeProfile?.notificationSettings?.enabled,
-    activeProfile?.notificationSettings?.lastNotifiedDate,
     activeProfile?.notificationSettings?.morningReminderTime,
     trackerState.language,
   ]);
@@ -1006,13 +987,8 @@ export default function App() {
     if (entrancePhase !== 'ready' || transitionState?.isOpen || currentScreen === 'onboarding') {
       setUpdateBannerDelayPassed(false);
       setSyncBannerDelayPassed(false);
-      setDailyNotifDelayPassed(false);
       return;
     }
-
-    const notifTimer = window.setTimeout(() => {
-      setDailyNotifDelayPassed(true);
-    }, 550);
 
     const updateTimer = window.setTimeout(() => {
       setUpdateBannerDelayPassed(true);
@@ -1023,7 +999,6 @@ export default function App() {
     }, 1850);
 
     return () => {
-      window.clearTimeout(notifTimer);
       window.clearTimeout(updateTimer);
       window.clearTimeout(syncTimer);
     };
@@ -1346,6 +1321,15 @@ export default function App() {
     setCloudAuthSessionTick((t) => t + 1);
     setIsUpdatingFormInPlace(false);
     setOnboardingInitialSignIn(false);
+    void syncDailyNotificationScheduleToSW(mergedProfile, trackerState.language || 'en');
+    if (
+      mergedProfile.notificationSettings?.enabled === true &&
+      isNotificationSupported() &&
+      getNotificationPermission() === 'default' &&
+      !isNotificationsPausedForInactivity()
+    ) {
+      setShowSecondVisitPromptModal(true);
+    }
     if (options?.navigateToDashboard) {
       setCurrentScreen('dashboard');
     }
@@ -2151,15 +2135,13 @@ export default function App() {
             setMorningNotificationPayload(null);
             return;
           }
+          const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
           dismissMorningNotificationPrompt();
           setShowSecondVisitPromptModal(false);
           setShowInactivityModal(false);
-          const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
           if (perm !== 'denied') {
             setDeviceDailyNotifConfirmed(true);
-            setIsDailyNotifConfirmed(true);
           }
-          setNotifBannerDismissedThisLoad(true);
           const updatedProfile: Profile = {
             ...activeProfile,
             notificationSettings: {
@@ -2174,7 +2156,6 @@ export default function App() {
             },
           };
           handleUpdateProfile(updatedProfile);
-          await syncDailyNotificationScheduleToSW(updatedProfile, trackerState.language || 'en');
           await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en');
           setMorningNotificationPayload(null);
         }}
@@ -2301,9 +2282,12 @@ export default function App() {
                 <button
                   type="button"
                   onClick={async () => {
+                    const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
                     dismissMorningNotificationPrompt();
                     setShowSecondVisitPromptModal(false);
-                    await requestNotificationPermission();
+                    if (perm !== 'denied') {
+                      setDeviceDailyNotifConfirmed(true);
+                    }
                     const updatedProfile: Profile = {
                       ...activeProfile,
                       notificationSettings: {
@@ -2420,68 +2404,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Auto-Dismissing Top-Center Slide-Down "Turn On Device Notifications" Banner (Reappears on Refresh Until Enabled) */}
-      <DailyNotificationBanner
-        visible={(() => {
-          if (
-            notifBannerDismissedThisLoad ||
-            entrancePhase !== 'ready' ||
-            Boolean(transitionState?.isOpen) ||
-            currentScreen === 'onboarding' ||
-            !dailyNotifDelayPassed ||
-            isLiveGuideOpen
-          ) {
-            return false;
-          }
-          const notifDisabledInProfile = activeProfile?.notificationSettings?.enabled === false;
-          const perm = getNotificationPermission();
-          const deviceGranted = isNotificationSupported() ? perm === 'granted' : isDailyNotifConfirmed;
-          const alreadyFullyActive = deviceGranted && !notifDisabledInProfile;
-          return !alreadyFullyActive;
-        })()}
-        onDismiss={() => setNotifBannerDismissedThisLoad(true)}
-        onTurnOnNotification={async () => {
-          dismissMorningNotificationPrompt();
-          setShowSecondVisitPromptModal(false);
-          setShowInactivityModal(false);
-          const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
-          if (perm !== 'denied') {
-            setDeviceDailyNotifConfirmed(true);
-            setIsDailyNotifConfirmed(true);
-          }
-          const targetProf = activeProfile || GUEST_PREVIEW_PROFILE;
-          if (activeProfile) {
-            const updatedProfile: Profile = {
-              ...activeProfile,
-              notificationSettings: {
-                ...activeProfile.notificationSettings,
-                enabled: true,
-                morningReminderTime:
-                  activeProfile.notificationSettings?.morningReminderTime || '05:00',
-                studyStartTime:
-                  activeProfile.notificationSettings?.studyStartTime || '05:00',
-                studyEndTime:
-                  activeProfile.notificationSettings?.studyEndTime || '22:00',
-              },
-            };
-            handleUpdateProfile(updatedProfile);
-            await syncDailyNotificationScheduleToSW(updatedProfile, trackerState.language || 'en');
-            resumeNotificationsAfterInactivity(updatedProfile, trackerState.language || 'en');
-          } else {
-            await syncDailyNotificationScheduleToSW(targetProf, trackerState.language || 'en');
-            await sendMorningStudyReminder(targetProf, trackerState.language || 'en');
-          }
-        }}
-        onPreviewNotification={async () => {
-          await sendMorningStudyReminder(
-            activeProfile || GUEST_PREVIEW_PROFILE,
-            trackerState.language || 'en',
-            true,
-            'screens'
-          );
-        }}
-      />
 
       {/* Separate Feature Banner for Already-Enrolled Users Not Yet Connected to Google Sync */}
       {activeProfile && (
