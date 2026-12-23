@@ -274,15 +274,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const mediumDropdownRef = useRef<HTMLDivElement>(null);
+  const fontDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (profileMenuRef.current && !profileMenuRef.current.contains(target)) {
         setIsProfileMenuOpen(false);
+      }
+      if (
+        !mediumDropdownRef.current?.contains(target) &&
+        !fontDropdownRef.current?.contains(target)
+      ) {
+        setOpenPrefAccordion(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsProfileMenuOpen(false);
+        setOpenPrefAccordion(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   // ========================================================
@@ -346,10 +365,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
 
     if (newEnabled) {
+      try {
+        localStorage.removeItem('zenith_notifs_paused_inactivity');
+        localStorage.setItem('zenith_last_visit_timestamp', String(Date.now()));
+      } catch {}
       // Request permission synchronously first so browser keeps the user-gesture token
       const perm = await requestNotificationPermission();
       if (perm === 'granted') {
-        const result = await sendMorningStudyReminder(updatedProfile, currentLanguage, false);
+        const result = await sendMorningStudyReminder(
+          updatedProfile,
+          currentLanguage,
+          false,
+          'targets',
+          { bypassInactivityPause: true }
+        );
         if (result.sentToDevice) {
           showToast('Notification sent to your device (default sound) 🔔');
         } else {
@@ -378,7 +407,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSendLiveCountdownNotification = async () => {
     // Request permission FIRST before any other await so browser shows the prompt
     const perm = await requestNotificationPermission();
-    const result = await sendMorningStudyReminder(profile, currentLanguage, false, 'targets');
+    const result = await sendMorningStudyReminder(profile, currentLanguage, false, 'targets', {
+      bypassInactivityPause: true,
+    });
     if (result.sentToDevice) {
       showToast('Sent to your device notification bar (default sound) 🔔');
     } else if (perm === 'denied') {
@@ -598,6 +629,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleFontSelect = (key: FontMode) => {
     onFontChange(key);
+    setOpenPrefAccordion(null);
     const label = fontOptions.find((f) => f.key === key)?.name || key;
     showToast(`Font updated to ${label} ✓`);
   };
@@ -607,6 +639,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // ========================================================
   const handleLanguageSelect = (lang: LanguageMode) => {
     onLanguageChange(lang);
+    setOpenPrefAccordion(null);
     showToast(`Study medium set to ${SUPPORTED_LANGUAGES.find((l) => l.code === lang)?.name} ✓`);
   };
 
@@ -1731,13 +1764,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Study Medium (Textbook Language) */}
-            <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden shadow-sm">
-              <button
-                type="button"
-                onClick={() => setOpenPrefAccordion((prev) => (prev === 'medium' ? null : 'medium'))}
-                aria-expanded={openPrefAccordion === 'medium'}
-                className="w-full px-4 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
-              >
+            <div
+              className={`rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 py-3 shadow-sm relative ${
+                openPrefAccordion === 'medium' ? 'z-30' : 'z-10'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                     <Globe className="w-4 h-4" />
@@ -1747,107 +1779,134 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Study Medium (Textbook Language)
                     </span>
                     <span className="text-[11px] text-[var(--text-secondary)] block truncate tabular-nums">
-                      {activeLanguageObj.flag} {activeLanguageObj.name} · {SUPPORTED_LANGUAGES.length} Languages
+                      {SUPPORTED_LANGUAGES.length} Official CBSE Languages
                     </span>
                   </div>
                 </div>
-                <span className="text-[var(--text-muted)] shrink-0">
-                  {openPrefAccordion === 'medium' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </span>
-              </button>
 
-              {openPrefAccordion === 'medium' && (
-                <div className="px-4 pb-4 pt-2.5 border-t border-[var(--border-color)] space-y-2 animate-in fade-in">
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative flex-1 min-w-0">
-                      <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2 pointer-events-none" />
-                      <AutoGrowPromptInput
-                        value={settingsMediumSearch}
-                        onValueChange={setSettingsMediumSearch}
-                        placeholder="Filter language..."
-                        maxHeightPx={80}
-                        ariaLabel="Filter study medium language"
-                        className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-[var(--accent-primary)] text-xs text-[var(--text-primary)] focus:outline-none"
-                      />
-                      {settingsMediumSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setSettingsMediumSearch('')}
-                          className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleSettingsGoogleCatalogSearch('languages')}
-                      disabled={catalogSearchLoading}
-                      className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-bold text-[11px] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+                <div className="relative shrink-0 ml-auto" ref={mediumDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenPrefAccordion((prev) => (prev === 'medium' ? null : 'medium'))}
+                    aria-expanded={openPrefAccordion === 'medium'}
+                    aria-haspopup="listbox"
+                    className="min-h-[36px] inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap max-w-[220px]"
+                    title="Select Study Medium"
+                  >
+                    <span className="truncate">
+                      {activeLanguageObj.flag} {activeLanguageObj.name}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
+                        openPrefAccordion === 'medium' ? 'rotate-180' : ''
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                  </button>
+
+                  {openPrefAccordion === 'medium' && (
+                    <div
+                      role="listbox"
+                      className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl shadow-black/25 p-2 z-50 space-y-2 animate-in fade-in zoom-in-95"
                     >
-                      {catalogSearchLoading ? '...' : 'Verify'}
-                    </button>
-                  </div>
+                      <div className="px-1.5 pb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-color)] flex items-center gap-1.5">
+                        <Globe className="w-3 h-3 text-[var(--accent-primary)]" strokeWidth={1.65} />
+                        <span>Select Study Medium</span>
+                      </div>
 
-                  {catalogSearchPanel?.section === 'languages' && (
-                    <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-1 text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[var(--accent-primary)] text-[10px]">Verified Textbook Mediums</span>
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative flex-1 min-w-0">
+                          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2 pointer-events-none" />
+                          <AutoGrowPromptInput
+                            value={settingsMediumSearch}
+                            onValueChange={setSettingsMediumSearch}
+                            placeholder="Filter language..."
+                            maxHeightPx={80}
+                            ariaLabel="Filter study medium language"
+                            className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] focus:border-[var(--accent-primary)] text-xs text-[var(--text-primary)] focus:outline-none"
+                          />
+                          {settingsMediumSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setSettingsMediumSearch('')}
+                              className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
                         <button
                           type="button"
-                          onClick={() => setCatalogSearchPanel(null)}
-                          className="text-[10px] text-[var(--text-muted)] cursor-pointer"
+                          onClick={() => handleSettingsGoogleCatalogSearch('languages')}
+                          disabled={catalogSearchLoading}
+                          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-bold text-[11px] cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                         >
-                          ✕
+                          {catalogSearchLoading ? '...' : 'Verify'}
                         </button>
                       </div>
-                      <p className="text-[var(--text-secondary)]">{catalogSearchPanel.summary}</p>
+
+                      {catalogSearchPanel?.section === 'languages' && (
+                        <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-1 text-[11px]">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[var(--accent-primary)] text-[10px]">Verified Textbook Mediums</span>
+                            <button
+                              type="button"
+                              onClick={() => setCatalogSearchPanel(null)}
+                              className="text-[10px] text-[var(--text-muted)] cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <p className="text-[var(--text-secondary)]">{catalogSearchPanel.summary}</p>
+                        </div>
+                      )}
+
+                      <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5">
+                        {SUPPORTED_LANGUAGES.filter((lang) => {
+                          if (!settingsMediumSearch.trim()) return true;
+                          const q = settingsMediumSearch.toLowerCase();
+                          return (
+                            lang.name.toLowerCase().includes(q) ||
+                            lang.nativeName.toLowerCase().includes(q) ||
+                            lang.code.toLowerCase().includes(q)
+                          );
+                        }).map((lang) => {
+                          const isSelected = currentLanguage === lang.code;
+                          return (
+                            <button
+                              key={lang.code}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => handleLanguageSelect(lang.code as LanguageMode)}
+                              className={`w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'bg-[color-mix(in_srgb,var(--accent-primary)_14%,transparent)] text-[var(--accent-primary)] font-bold'
+                                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                              }`}
+                            >
+                              <span className="truncate">
+                                {lang.flag} {lang.name}{' '}
+                                <span className="text-[10px] text-[var(--text-muted)]">({lang.nativeName})</span>
+                              </span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
-
-                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
-                    {SUPPORTED_LANGUAGES.filter((lang) => {
-                      if (!settingsMediumSearch.trim()) return true;
-                      const q = settingsMediumSearch.toLowerCase();
-                      return (
-                        lang.name.toLowerCase().includes(q) ||
-                        lang.nativeName.toLowerCase().includes(q) ||
-                        lang.code.toLowerCase().includes(q)
-                      );
-                    }).map((lang) => {
-                      const isSelected = currentLanguage === lang.code;
-                      return (
-                        <button
-                          key={lang.code}
-                          type="button"
-                          onClick={() => handleLanguageSelect(lang.code as LanguageMode)}
-                          className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors border ${
-                            isSelected
-                              ? 'bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-bold border-[var(--accent-primary)]'
-                              : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/40 border-transparent'
-                          }`}
-                        >
-                          <span className="truncate">
-                            {lang.flag} {lang.name}{' '}
-                            <span className="text-[10px] text-[var(--text-muted)]">({lang.nativeName})</span>
-                          </span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Font Style & Typography */}
-            <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden shadow-sm">
-              <button
-                type="button"
-                onClick={() => setOpenPrefAccordion((prev) => (prev === 'font' ? null : 'font'))}
-                aria-expanded={openPrefAccordion === 'font'}
-                className="w-full px-4 py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer"
-              >
+            <div
+              className={`rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 py-3 shadow-sm relative ${
+                openPrefAccordion === 'font' ? 'z-30' : 'z-10'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                     <Type className="w-4 h-4" />
@@ -1856,48 +1915,75 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] block truncate">
                       Font Style &amp; Typography
                     </span>
-                    <span
-                      style={{ fontFamily: activeFontObj.fontFamily }}
-                      className="text-[11px] text-[var(--text-secondary)] block truncate"
-                    >
-                      {activeFontObj.name} · {activeFontObj.tag}
+                    <span className="text-[11px] text-[var(--text-secondary)] block truncate">
+                      {activeFontObj.tag}
                     </span>
                   </div>
                 </div>
-                <span className="text-[var(--text-muted)] shrink-0">
-                  {openPrefAccordion === 'font' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </span>
-              </button>
 
-              {openPrefAccordion === 'font' && (
-                <div className="px-4 pb-4 pt-2.5 border-t border-[var(--border-color)] space-y-1 max-h-56 overflow-y-auto animate-in fade-in">
-                  {fontOptions.map((font) => {
-                    const isSelected = currentFont === font.key;
-                    return (
-                      <button
-                        key={font.key}
-                        type="button"
-                        onClick={() => handleFontSelect(font.key)}
-                        className={`w-full px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between gap-2 border ${
-                          isSelected
-                            ? 'bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-bold border-[var(--accent-primary)]'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/40 border-transparent'
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span style={{ fontFamily: font.fontFamily }} className="text-xs block truncate">
-                            {font.name}
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] block truncate">
-                            {font.tag} · {font.sample}
-                          </span>
-                        </div>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
-                      </button>
-                    );
-                  })}
+                <div className="relative shrink-0 ml-auto" ref={fontDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenPrefAccordion((prev) => (prev === 'font' ? null : 'font'))}
+                    aria-expanded={openPrefAccordion === 'font'}
+                    aria-haspopup="listbox"
+                    className="min-h-[36px] inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap max-w-[220px]"
+                    title="Select Font Style"
+                  >
+                    <span style={{ fontFamily: activeFontObj.fontFamily }} className="truncate">
+                      {activeFontObj.name}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
+                        openPrefAccordion === 'font' ? 'rotate-180' : ''
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                  </button>
+
+                  {openPrefAccordion === 'font' && (
+                    <div
+                      role="listbox"
+                      className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl shadow-black/25 p-1.5 z-50 space-y-1 animate-in fade-in zoom-in-95"
+                    >
+                      <div className="px-2.5 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-color)] mb-1 flex items-center gap-1.5">
+                        <Type className="w-3 h-3 text-[var(--accent-primary)]" strokeWidth={1.65} />
+                        <span>Select Font Style</span>
+                      </div>
+
+                      <div className="max-h-64 overflow-y-auto space-y-0.5 pr-0.5">
+                        {fontOptions.map((font) => {
+                          const isSelected = currentFont === font.key;
+                          return (
+                            <button
+                              key={font.key}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => handleFontSelect(font.key)}
+                              className={`w-full px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                                isSelected
+                                  ? 'bg-[color-mix(in_srgb,var(--accent-primary)_14%,transparent)] text-[var(--accent-primary)] font-bold'
+                                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span style={{ fontFamily: font.fontFamily }} className="text-xs block truncate">
+                                  {font.name}
+                                </span>
+                                <span className="text-[10px] text-[var(--text-muted)] block truncate">
+                                  {font.tag} · {font.sample}
+                                </span>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Interactive Guide, Entrance Video & Offline App Cards */}

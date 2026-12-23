@@ -112,17 +112,32 @@ async function showSafeNotification(title, options) {
 }
 
 function getTargetHomeUrl(customUrl) {
-  if (customUrl && typeof customUrl === 'string') {
-    return customUrl;
-  }
   const scope =
     (self.registration && self.registration.scope) ||
     (self.location ? `${self.location.origin}/` : '/');
-  try {
-    return new URL('?action=open-targets', scope).href;
-  } catch {
-    return '/?action=open-targets';
+  const fallback = (() => {
+    try {
+      return new URL('?action=open-targets', scope).href;
+    } catch {
+      return '/?action=open-targets';
+    }
+  })();
+
+  if (customUrl && typeof customUrl === 'string') {
+    try {
+      const parsed = new URL(customUrl, scope);
+      if (self.location && parsed.origin !== self.location.origin) {
+        return fallback;
+      }
+      if (!parsed.searchParams.get('action')) {
+        parsed.searchParams.set('action', 'open-targets');
+      }
+      return parsed.href;
+    } catch {
+      return fallback;
+    }
   }
+  return fallback;
 }
 
 async function dispatchScheduledDeviceNotificationIfDue() {
@@ -167,14 +182,14 @@ self.addEventListener('message', (event) => {
     const { title, options } = event.data;
     const targetUrl = getTargetHomeUrl(options && options.data && options.data.url);
     const mergedOptions = {
-      icon: '/logo.png',
-      badge: '/logo.png',
       tag: 'zenith-today-target',
       renotify: true,
       requireInteraction: true,
       silent: false,
       vibrate: [120, 60, 120],
       ...options,
+      icon: resolveSwAssetUrl(options && options.icon, '/logo.png'),
+      badge: resolveSwAssetUrl(options && options.badge, '/logo.png'),
       data: {
         ...(options && options.data ? options.data : {}),
         url: targetUrl,
@@ -239,23 +254,58 @@ self.addEventListener('notificationclick', (event) => {
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then(async (clientList) => {
-        let focused = false;
-        for (const client of clientList) {
+        const sameOriginClients = clientList.filter((client) => {
           try {
-            client.postMessage(clickPayload);
+            return !self.location || new URL(client.url).origin === self.location.origin;
           } catch {
-            // Ignore client postMessage errors
+            return false;
           }
-          if (!focused && 'focus' in client) {
+        });
+
+        let targetClient = sameOriginClients.find((c) => c.focused) || sameOriginClients[0];
+        if (targetClient) {
+          let messaged = false;
+          try {
+            targetClient.postMessage(clickPayload);
+            messaged = true;
+          } catch {
+            // Fall through to navigate if needed
+          }
+
+          let focused = false;
+          if ('focus' in targetClient) {
             try {
-              await client.focus();
+              await targetClient.focus();
               focused = true;
             } catch {
-              // Continue trying other clients or openWindow
+              focused = false;
             }
           }
+
+          // Navigate client directly to Home?action=open-targets if it wasn't already on Home or postMessage failed
+          let onHomePath = false;
+          try {
+            const cUrl = new URL(targetClient.url);
+            const tUrl = new URL(targetHomeUrl);
+            onHomePath = cUrl.pathname === tUrl.pathname || cUrl.pathname === '/dashboard';
+          } catch {
+            onHomePath = false;
+          }
+
+          if ((!onHomePath || !messaged) && 'navigate' in targetClient) {
+            try {
+              await targetClient.navigate(targetHomeUrl);
+            } catch {
+              // If navigate fails, openWindow fallback below handles it if not focused
+            }
+          }
+
+          if (focused) {
+            return targetClient;
+          }
         }
-        if (!focused && self.clients.openWindow) {
+
+        if (self.clients.openWindow) {
           return self.clients.openWindow(targetHomeUrl);
         }
         return undefined;

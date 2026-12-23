@@ -29,7 +29,7 @@ import {
   Compass,
   Shuffle,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { fireCelebrationConfetti } from '../utils/winterSeason';
 import { InfoTooltip } from './InfoTooltip';
 
 interface PracticeViewProps {
@@ -159,7 +159,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
     if (score >= Math.ceil(questions.length * 0.7)) {
       try {
-        confetti({
+        fireCelebrationConfetti({
           particleCount: 80,
           spread: 70,
           origin: { y: 0.6 },

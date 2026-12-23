@@ -181,13 +181,13 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
     headline: '3 Official CBSE Mediums, In-App Syllabus & Why GOALBEAM Leads',
     stepCallouts: [
       'English, Hindi & Urdu CBSE Exam Mediums',
-      'In-App Syllabus Guides & 5 Studio Themes',
+      'In-App Syllabus Guides & Dusk / Pearl Modes',
       '100% Free · Zero Ads · Offline PWA',
     ],
     spokenScriptHinglish:
-      'Settings me ab sirf official CBSE board mediums — English, Hindi aur Urdu — ke saath in-app syllabus reader aur 5 themes milti hain. Bina kisi fees aur bina bahari redirects ke GOALBEAM Class 10 ke liye sabse behtareen companion hai!',
+      'Settings me ab sirf official CBSE board mediums — English, Hindi aur Urdu — ke saath in-app syllabus reader aur Dusk wa Pearl modes milte hain. Bina kisi fees aur bina bahari redirects ke GOALBEAM Class 10 ke liye sabse behtareen companion hai!',
     spokenScriptEnglish:
-      'Choose directly between CBSE official English, Hindi, and Urdu study mediums, read syllabus guides inside the app, switch across 5 themes, and study 100% offline-ready and free forever.',
+      'Choose directly between CBSE official English, Hindi, and Urdu study mediums, read syllabus guides inside the app, switch cleanly between Dusk and Pearl modes, and study 100% offline-ready and free forever.',
     interactionIndex: 5,
   },
 ];

@@ -1306,7 +1306,8 @@ app.post('/api/guide/interact', async (req: Request, res: Response) => {
 3. Red / Yellow / Green Exam Weightage & Difficulty Zones (LAST 90 Blueprint): Maths, Science & Social Science chapters color-coded into Red Zone, Yellow Zone, and Green Zone.
 4. 100% In-App Resources Vault & Visual SST Map Atlas: Official Portal guides (SQPs, Question Bank, APQ, NCERT Books, Exemplar, Curriculum, 10-Yr PYQs, Topper Copies, DIKSHA), high-res India Map Work Atlas with zoom, and In-App Resource Search — zero external redirects.
 5. DIGRAJ SINGH RAJPUT SST Test Prep & Exam Date-Sheet: Chapter-wise and book-wise Digraj SST practice tests with instant explanations + custom subject Exam Date-Sheet countdown.
-6. Clean Profile Settings & Cloud Sync: 3 official CBSE textbook mediums (English, Hindi, Urdu), 5 themes (Dusk, Pearl, Amber, Jade, Prism), font controls, 5:00 AM daily streak, and Google Cross-Device Sync.`;
+6. Clean Profile Settings & Cloud Sync: 3 official CBSE textbook mediums (English, Hindi, Urdu), 2 themes (Dusk and Pearl), font controls, 5:00 AM daily streak, and Google Cross-Device Sync.
+7. Piko Study Friend: Fixed bottom-right in-app study companion with 1-on-1 Socratic Lecture, Ask Doubt, Whiteboard, Curriculum map, DPPs, Mock Tests, Board Sim, Revision Notes, and Study Together room — no leaderboard, gamified tracking, or NCERT solutions.`;
 
   const prompt = `${platformKnowledge}
 
@@ -3674,6 +3675,7 @@ async function startServer() {
 
   app.get('/sw.js', (_req, res) => {
     const distSwPath = path.resolve(__dirname, 'dist', 'sw.js');
+    res.setHeader('Service-Worker-Allowed', '/');
     if (isProduction && fs.existsSync(distSwPath)) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.type('application/javascript; charset=utf-8');
@@ -3693,6 +3695,16 @@ self.addEventListener('activate', (event) => {
   );
 });`
     );
+  });
+
+  app.get('/sw-notifications.js', (_req, res) => {
+    const distPath = path.resolve(__dirname, 'dist', 'sw-notifications.js');
+    const publicPath = path.resolve(__dirname, 'public', 'sw-notifications.js');
+    const targetPath = isProduction && fs.existsSync(distPath) ? distPath : publicPath;
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.type('application/javascript; charset=utf-8');
+    res.sendFile(targetPath);
   });
 
   app.get('/site.webmanifest', (_req, res) => {

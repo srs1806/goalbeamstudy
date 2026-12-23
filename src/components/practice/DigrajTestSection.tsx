@@ -18,7 +18,7 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { fireCelebrationConfetti } from '../../utils/winterSeason';
 
 interface DigrajTestSectionProps {
   profile: Profile;
@@ -74,7 +74,7 @@ export const DigrajTestSection: React.FC<DigrajTestSectionProps> = ({
 
     if (score >= Math.ceil(questions.length * 0.7)) {
       try {
-        confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+        fireCelebrationConfetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
       } catch {
         // ignore
       }

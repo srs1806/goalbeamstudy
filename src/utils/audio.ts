@@ -69,12 +69,6 @@ const MODE_HARMONIC_PROFILES: Record<
   dark: { notes: [220.0, 329.63, 493.88], type: 'triangle', peak: 0.026, duration: 0.56 },
   // Pearl: luminous porcelain daylight bell
   light: { notes: [659.25, 987.77, 1318.51], type: 'sine', peak: 0.024, duration: 0.52 },
-  // Amber: warm solar astrolabe major harmonic
-  gold: { notes: [440.0, 554.37, 880.0], type: 'sine', peak: 0.026, duration: 0.58 },
-  // Jade: resonant emerald botanical chime
-  matrix: { notes: [392.0, 493.88, 783.99], type: 'triangle', peak: 0.024, duration: 0.55 },
-  // Prism: crystalline ascending spectral triad
-  cyberpunk: { notes: [523.25, 783.99, 1174.66], type: 'sine', peak: 0.025, duration: 0.62 },
 };
 
 let sharedModeAudioCtx: AudioContext | null = null;

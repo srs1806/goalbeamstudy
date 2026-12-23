@@ -110,7 +110,7 @@ export function createInitialProfile(
 
 export function loadTrackerState(): TrackerState {
   const rawTheme = localStorage.getItem(THEME_KEY) || localStorage.getItem(OLD_THEME_KEY);
-  const savedTheme: ThemeMode = (rawTheme as ThemeMode) || 'dark';
+  const savedTheme: ThemeMode = rawTheme === 'light' ? 'light' : 'dark';
   const rawFont = localStorage.getItem(FONT_KEY) || localStorage.getItem(OLD_FONT_KEY);
   const savedFont: FontMode = (rawFont as FontMode) || 'sans';
   const rawLang = localStorage.getItem(LANGUAGE_KEY);
@@ -132,7 +132,7 @@ export function loadTrackerState(): TrackerState {
         return {
           ...parsed,
           profiles: normalizedProfiles,
-          theme: parsed.theme || savedTheme,
+          theme: (parsed.theme === 'light' ? 'light' : parsed.theme === 'dark' ? 'dark' : savedTheme) as ThemeMode,
           fontFamily: parsed.fontFamily || savedFont,
           language: normalizeLanguageMode(parsed.language || savedLang),
         };
@@ -205,8 +205,9 @@ export function saveTrackerState(state: TrackerState): void {
 
 export function saveTheme(theme: ThemeMode): void {
   try {
-    localStorage.setItem(THEME_KEY, theme);
-    applyThemeToDOM(theme);
+    const normalized: ThemeMode = theme === 'light' ? 'light' : 'dark';
+    localStorage.setItem(THEME_KEY, normalized);
+    applyThemeToDOM(normalized);
   } catch (e) {
     console.error('Failed to save theme', e);
   }
@@ -214,21 +215,12 @@ export function saveTheme(theme: ThemeMode): void {
 
 export function applyThemeToDOM(theme: ThemeMode): void {
   const root = document.documentElement;
-  root.classList.remove('theme-light', 'theme-gold', 'theme-matrix', 'theme-cyberpunk', 'dark');
+  root.classList.remove('theme-light', 'dark');
 
   let themeColor = '#050608';
   if (theme === 'light') {
     root.classList.add('theme-light');
     themeColor = '#dbe3ee';
-  } else if (theme === 'gold') {
-    root.classList.add('theme-gold', 'dark');
-    themeColor = '#0c0a05';
-  } else if (theme === 'matrix') {
-    root.classList.add('theme-matrix', 'dark');
-    themeColor = '#020803';
-  } else if (theme === 'cyberpunk') {
-    root.classList.add('theme-cyberpunk', 'dark');
-    themeColor = '#070512';
   } else {
     root.classList.add('dark');
     themeColor = '#050608';
@@ -292,6 +284,23 @@ export function syncStreakOnRollover(profile: Profile): Profile {
   return profile;
 }
 
+export const STREAK_PULSE_STORAGE_KEY = 'goalbeam_pending_streak_pulse';
+export const STREAK_PULSE_EVENT = 'goalbeam:streak-celebrate';
+
+export function emitStreakCelebrationPulse(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(STREAK_PULSE_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(STREAK_PULSE_EVENT));
+  } catch {
+    // ignore event errors
+  }
+}
+
 /**
  * Records a qualifying study activity (chapter started/in-progress/completed,
  * PDF opened from Resources, or test/quiz taken) against the 5:00 AM daily streak.
@@ -302,6 +311,7 @@ export function updateStreak(profile: Profile): Profile {
   const lastActive = profile.streak?.lastActiveDate || '';
 
   if (!lastActive || prevCount === 0) {
+    emitStreakCelebrationPulse();
     return {
       ...profile,
       streak: { count: 1, lastActiveDate: todayKey },
@@ -311,6 +321,7 @@ export function updateStreak(profile: Profile): Profile {
   const diffDays = getStudyDaysDiff(lastActive, todayKey);
 
   if (Number.isNaN(diffDays)) {
+    emitStreakCelebrationPulse();
     return {
       ...profile,
       streak: { count: 1, lastActiveDate: todayKey },
@@ -330,6 +341,7 @@ export function updateStreak(profile: Profile): Profile {
 
   if (diffDays === 1) {
     // Consecutive study day after 5:00 AM rollover -> increment streak
+    emitStreakCelebrationPulse();
     return {
       ...profile,
       streak: { count: prevCount + 1, lastActiveDate: todayKey },
@@ -345,6 +357,7 @@ export function updateStreak(profile: Profile): Profile {
   }
 
   // Gap of 2+ study days -> qualifying action restarts streak at 1 today
+  emitStreakCelebrationPulse();
   return {
     ...profile,
     streak: { count: 1, lastActiveDate: todayKey },

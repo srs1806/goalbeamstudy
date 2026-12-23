@@ -87,90 +87,6 @@
     --status-red-bg: #fee2e2;
     --status-red-border: #ef4444;
   }
-
-  html.theme-gold {
-    --bg-main: #0c0a05;
-    --bg-card: #151107;
-    --bg-elevated: #221a08;
-    --border-color: #42300b;
-    --border-focus: #ffd700;
-    --text-primary: #fff7cc;
-    --text-secondary: #fde68a;
-    --text-muted: #e2c97a;
-    --text-inverse: #0c0a05;
-    --accent-primary: #ffd700;
-    --accent-hover: #facc15;
-    --accent-secondary: #ffae00;
-    --accent-glow: rgba(255, 215, 0, 0.28);
-    --badge-bg: rgba(255, 215, 0, 0.15);
-    --badge-text: #fde68a;
-    
-    --status-green: #34d399;
-    --status-green-bg: rgba(16, 185, 129, 0.18);
-    --status-green-border: #10b981;
-    --status-amber: #ffd700;
-    --status-amber-bg: rgba(255, 215, 0, 0.18);
-    --status-amber-border: #ffae00;
-    --status-red: #fca5a5;
-    --status-red-bg: rgba(248, 113, 113, 0.18);
-    --status-red-border: #f87171;
-  }
-
-  html.theme-matrix {
-    --bg-main: #020803;
-    --bg-card: #061408;
-    --bg-elevated: #092010;
-    --border-color: #0e3314;
-    --border-focus: #00ff66;
-    --text-primary: #d1ffd1;
-    --text-secondary: #a7f3d0;
-    --text-muted: #7dff9b;
-    --text-inverse: #020803;
-    --accent-primary: #00ff66;
-    --accent-hover: #34d399;
-    --accent-secondary: #7dff9b;
-    --accent-glow: rgba(0, 255, 102, 0.3);
-    --badge-bg: rgba(0, 255, 102, 0.14);
-    --badge-text: #7dff9b;
-    
-    --status-green: #7dff9b;
-    --status-green-bg: rgba(0, 255, 102, 0.18);
-    --status-green-border: #00ff66;
-    --status-amber: #fde047;
-    --status-amber-bg: rgba(234, 179, 8, 0.2);
-    --status-amber-border: #eab308;
-    --status-red: #fca5a5;
-    --status-red-bg: rgba(239, 68, 68, 0.2);
-    --status-red-border: #f87171;
-  }
-
-  html.theme-cyberpunk {
-    --bg-main: #070512;
-    --bg-card: #0f0a21;
-    --bg-elevated: #1c0f38;
-    --border-color: #28154e;
-    --border-focus: #00e5ff;
-    --text-primary: #ffffff;
-    --text-secondary: #e2d9f3;
-    --text-muted: #c4b5fd;
-    --text-inverse: #070512;
-    --accent-primary: #00e5ff;
-    --accent-hover: #38bdf8;
-    --accent-secondary: #d946ef;
-    --accent-glow: rgba(0, 229, 255, 0.34);
-    --badge-bg: rgba(217, 70, 239, 0.18);
-    --badge-text: #f0abfc;
-    
-    --status-green: #34d399;
-    --status-green-bg: rgba(16, 185, 129, 0.2);
-    --status-green-border: #10b981;
-    --status-amber: #fde047;
-    --status-amber-bg: rgba(245, 158, 11, 0.2);
-    --status-amber-border: #f59e0b;
-    --status-red: #fda4af;
-    --status-red-bg: rgba(244, 63, 94, 0.2);
-    --status-red-border: #f43f5e;
-  }
 }
 
 /* Top Radial Ambient Glow Layers (one layer per mode so opacity cross-fades cleanly without snap) */
@@ -209,46 +125,13 @@
   );
 }
 
-.ambient-glow-gold {
-  background: radial-gradient(
-    ellipse 90% 52% at 50% -8%,
-    rgba(255, 215, 0, 0.18) 0%,
-    rgba(255, 174, 0, 0.15) 40%,
-    rgba(120, 53, 15, 0.08) 72%,
-    transparent 100%
-  );
-}
-
-.ambient-glow-matrix {
-  background: radial-gradient(
-    ellipse 90% 52% at 50% -8%,
-    rgba(0, 255, 102, 0.16) 0%,
-    rgba(16, 185, 129, 0.14) 40%,
-    rgba(6, 78, 59, 0.08) 72%,
-    transparent 100%
-  );
-}
-
-.ambient-glow-cyberpunk {
-  background: radial-gradient(
-    ellipse 90% 52% at 50% -8%,
-    rgba(217, 70, 239, 0.22) 0%,
-    rgba(0, 229, 255, 0.15) 38%,
-    rgba(88, 28, 135, 0.14) 70%,
-    transparent 100%
-  );
-}
-
-html.dark:not(.theme-light):not(.theme-gold):not(.theme-matrix):not(.theme-cyberpunk) .ambient-glow-dark,
-html.theme-light .ambient-glow-light,
-html.theme-gold .ambient-glow-gold,
-html.theme-matrix .ambient-glow-matrix,
-html.theme-cyberpunk .ambient-glow-cyberpunk {
+html.dark:not(.theme-light) .ambient-glow-dark,
+html.theme-light .ambient-glow-light {
   opacity: 1;
 }
 
 /* ============================================================================
-   DYNAMIC MODE COLOR INVERSION & CONTRAST SHIELD ACROSS ALL 5 MODES
+   DYNAMIC MODE COLOR INVERSION & CONTRAST SHIELD (DUSK & PEARL MODES)
    Preserves intentional dark surfaces (.keep-dark-surface / bg-slate-9* / bg-black)
    and solid dark-filled buttons so light text NEVER turns dark on dark blocks.
    ============================================================================ */
@@ -326,43 +209,12 @@ html.theme-light :is(
   color: #1e293b !important;
 }
 
-/* Gold Mode (Amber): Ensure orange & amber texts never disappear into gold/warm-brown surfaces */
-html.theme-gold :is(
-  .text-orange-200, .text-orange-300, .text-orange-400, .text-orange-500
-):not(:is(.bg-amber-400, .bg-amber-500, .bg-orange-400, .bg-orange-500, .bg-yellow-500)) {
-  color: #ffedd5 !important;
-}
-
-html.theme-gold :is(
-  .text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500, .text-yellow-400
-):not(:is(.bg-amber-400, .bg-amber-400 *, .bg-amber-500, .bg-amber-500 *, .bg-orange-400, .bg-orange-500, .bg-yellow-500)) {
-  color: #fef08a !important;
-}
-
-/* Matrix Mode (Jade): Ensure green/emerald texts stay crisp against deep green surfaces */
-html.theme-matrix :is(
-  .text-emerald-300, .text-emerald-400, .text-green-300, .text-green-400, .text-lime-300
-):not(:is(.bg-emerald-500, .bg-green-600, .bg-lime-600)) {
-  color: #bbf7d0 !important;
-}
-
-/* Cyberpunk Mode (Prism): Ensure purple/violet/magenta texts stay crisp against deep violet surfaces */
-html.theme-cyberpunk :is(
-  .text-purple-300, .text-purple-400, .text-violet-300, .text-violet-400,
-  .text-indigo-300, .text-indigo-400, .text-fuchsia-300, .text-fuchsia-400
-):not(:is(.bg-purple-500, .bg-violet-500, .bg-indigo-600)) {
-  color: #f3e8ff !important;
-}
-
-/* Theme-Adaptive Subject Color Accents (auto-inverts dark rust/blue/yellow/sky across all 5 modes) */
+/* Theme-Adaptive Subject Color Accents (Dusk & Pearl) */
 .sub-accent-text {
   color: color-mix(in srgb, var(--sub-hex, #38bdf8) 76%, #ffffff 24%);
 }
 html.theme-light .sub-accent-text {
   color: color-mix(in srgb, var(--sub-hex, #075985) 38%, #0b1324 62%);
-}
-html.theme-gold .sub-accent-text {
-  color: color-mix(in srgb, var(--sub-hex, #fde68a) 44%, #ffffff 56%);
 }
 
 .sub-accent-pill {
@@ -375,13 +227,8 @@ html.theme-light .sub-accent-pill {
   border-color: color-mix(in srgb, var(--sub-hex, #075985) 42%, transparent);
   color: color-mix(in srgb, var(--sub-hex, #075985) 38%, #0b1324 62%);
 }
-html.theme-gold .sub-accent-pill {
-  background-color: color-mix(in srgb, var(--sub-hex, #fbbf24) 18%, #1c150a 82%);
-  border-color: color-mix(in srgb, var(--sub-hex, #fbbf24) 48%, transparent);
-  color: color-mix(in srgb, var(--sub-hex, #fde68a) 44%, #ffffff 56%);
-}
 
-/* Calm Theme-Adaptive Dashboard Action Blocks (Pearl, Dusk, Amber, Jade, Prism) */
+/* Calm Theme-Adaptive Dashboard Action Blocks (Dusk & Pearl) */
 .dash-live-banner {
   background: var(--bg-elevated);
   border-color: color-mix(in srgb, var(--status-green) 48%, var(--border-color));
@@ -448,15 +295,106 @@ html.theme-light .dash-streak-pill.is-active .dash-streak-count {
 html.theme-light .dash-streak-pill.is-active .dash-streak-label {
   color: var(--text-secondary);
 }
-html.theme-gold .dash-streak-pill.is-active {
-  background: var(--bg-elevated);
-  border-color: var(--accent-primary);
+
+/* Celebratory pulse when a daily study goal is completed */
+.dash-streak-pill {
+  position: relative;
 }
-html.theme-gold .dash-streak-pill.is-active .dash-streak-count {
-  color: var(--accent-primary);
+.dash-streak-shimmer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
 }
-html.theme-gold .dash-streak-pill.is-active .dash-streak-label {
-  color: var(--text-secondary);
+.dash-streak-pill.is-celebrating {
+  border-color: var(--status-amber) !important;
+  background: color-mix(in srgb, var(--status-amber) 16%, var(--bg-elevated)) !important;
+  animation: streak-celebrate-pop 0.9s cubic-bezier(0.22, 1.35, 0.36, 1) 1,
+             streak-celebrate-glow 1.35s ease-out 1;
+}
+html.theme-light .dash-streak-pill.is-celebrating {
+  border-color: #d97706 !important;
+  background: color-mix(in srgb, #f59e0b 14%, var(--bg-card)) !important;
+}
+.dash-streak-pill.is-celebrating .dash-streak-count {
+  color: var(--status-amber);
+  display: inline-block;
+  animation: streak-count-bounce 0.75s cubic-bezier(0.22, 1.4, 0.36, 1) 1;
+}
+.dash-streak-pill.is-celebrating .dash-streak-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 55%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(253, 224, 71, 0.42) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  animation: streak-shimmer-sweep 0.95s ease-out 0.08s 1 forwards;
+}
+.dash-streak-pill.is-celebrating::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid color-mix(in srgb, var(--status-amber) 75%, transparent);
+  pointer-events: none;
+  animation: streak-burst-ring 1.1s cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+@keyframes streak-celebrate-pop {
+  0% { transform: scale(1); }
+  22% { transform: scale(1.08); }
+  45% { transform: scale(0.97); }
+  70% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+@keyframes streak-celebrate-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.52);
+  }
+  45% {
+    box-shadow: 0 0 22px 4px rgba(245, 158, 11, 0.38);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+@keyframes streak-count-bounce {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.42) rotate(-6deg); }
+  62% { transform: scale(0.94) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes streak-shimmer-sweep {
+  0% { left: -65%; opacity: 0; }
+  25% { opacity: 1; }
+  100% { left: 130%; opacity: 0; }
+}
+@keyframes streak-burst-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16, 1.48);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-streak-pill.is-celebrating,
+  .dash-streak-pill.is-celebrating .dash-streak-count,
+  .dash-streak-pill.is-celebrating .dash-streak-shimmer::after,
+  .dash-streak-pill.is-celebrating::before {
+    animation: none !important;
+  }
 }
 
 .dash-spotlight-guide {
@@ -2176,5 +2114,6 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
 .exam-scenic-shimmer {
   animation: exam-scenic-glow 3.4s ease-in-out infinite;
 }
+
 
 

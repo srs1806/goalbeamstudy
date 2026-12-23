@@ -107,6 +107,7 @@ import {
   isNotificationSupported,
   setDeviceDailyNotifConfirmed,
   syncDailyNotificationScheduleToSW,
+  warmUpNotificationServiceWorker,
 } from './utils/notifications';
 import {
   APP_RELEASES,
@@ -756,26 +757,43 @@ export default function App() {
         window.history.replaceState({ screen: 'dashboard' }, '', homeHref);
       }
       window.dispatchEvent(new CustomEvent('goalbeam:force-targets-tab'));
-      window.setTimeout(() => {
+
+      const scrollToTargets = (attempt = 0) => {
         const el = document.querySelector('[data-guide-target="today-targets"]');
         if (el && typeof el.scrollIntoView === 'function') {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        if (attempt < 6) {
+          window.setTimeout(() => scrollToTargets(attempt + 1), 150);
         } else {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
-      }, 180);
+      };
+      window.setTimeout(() => scrollToTargets(0), 120);
     }
   }, []);
 
   // Handle quick notification action (?action=open-targets) so clicking a notification opens the Home Screen & Today's Targets
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const liveAction = new URLSearchParams(window.location.search).get('action');
-    const action = liveAction || initialNotificationActionRef.current;
-    if (action === 'open-targets' || action === 'mark_done') {
-      initialNotificationActionRef.current = null;
-      navigateToTodaysTargets();
-    }
+    const checkActionParam = () => {
+      const liveAction = new URLSearchParams(window.location.search).get('action');
+      const action = liveAction || initialNotificationActionRef.current;
+      if (action === 'open-targets' || action === 'mark_done') {
+        initialNotificationActionRef.current = null;
+        navigateToTodaysTargets();
+      }
+    };
+    checkActionParam();
+    window.addEventListener('pageshow', checkActionParam);
+    window.addEventListener('popstate', checkActionParam);
+    document.addEventListener('visibilitychange', checkActionParam);
+    return () => {
+      window.removeEventListener('pageshow', checkActionParam);
+      window.removeEventListener('popstate', checkActionParam);
+      document.removeEventListener('visibilitychange', checkActionParam);
+    };
   }, [navigateToTodaysTargets]);
 
   // Listen for global Morning Notification events & Service Worker / BroadcastChannel notification clicks across Mobile, Tablet & Laptop
@@ -839,6 +857,11 @@ export default function App() {
       }
     };
   }, [navigateToTodaysTargets]);
+
+  // Eagerly register/activate notification Service Worker on mount even before profile creation
+  useEffect(() => {
+    warmUpNotificationServiceWorker();
+  }, []);
 
   // Check and trigger daily scheduled study notifications (including on device wake-up / focus across Laptop, Mobile, Tablet)
   useEffect(() => {
@@ -1695,13 +1718,10 @@ export default function App() {
       data-entrance-target={landingTarget}
       className="relative h-dvh w-full max-w-full overflow-hidden flex flex-col bg-[var(--bg-main)] text-[var(--text-primary)] antialiased selection:bg-cyan-500 selection:text-black"
     >
-      {/* Top Radial Ambient Glow Backdrop (smooth opacity cross-fade across all 5 modes) */}
+      {/* Top Radial Ambient Glow Backdrop (smooth opacity cross-fade between Dusk and Pearl) */}
       <div className="app-ambient-backdrop" aria-hidden="true">
         <div className="ambient-glow-layer ambient-glow-dark" />
         <div className="ambient-glow-layer ambient-glow-light" />
-        <div className="ambient-glow-layer ambient-glow-gold" />
-        <div className="ambient-glow-layer ambient-glow-matrix" />
-        <div className="ambient-glow-layer ambient-glow-cyberpunk" />
       </div>
 
       {/* Center-Logo Star Mode Transition Overlay */}
@@ -2156,7 +2176,9 @@ export default function App() {
             },
           };
           handleUpdateProfile(updatedProfile);
-          await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en');
+          await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en', false, 'targets', {
+            bypassInactivityPause: true,
+          });
           setMorningNotificationPayload(null);
         }}
         onViewYourTarget={navigateToTodaysTargets}
@@ -2299,7 +2321,9 @@ export default function App() {
                       },
                     };
                     handleUpdateProfile(updatedProfile);
-                    await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en');
+                    await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en', false, 'targets', {
+                      bypassInactivityPause: true,
+                    });
                   }}
                   className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 transition-opacity cursor-pointer text-center"
                 >

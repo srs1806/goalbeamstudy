@@ -13,7 +13,7 @@ import {
 import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { getProfileStages } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
-import confetti from 'canvas-confetti';
+import { fireCelebrationConfetti } from '../utils/winterSeason';
 import { playGentleStudyChime } from '../utils/notifications';
 import {
   ChevronDown,
@@ -428,7 +428,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
   const triggerCelebration = () => {
     try {
-      confetti({
+      fireCelebrationConfetti({
         particleCount: 75,
         spread: 65,
         origin: { y: 0.65 },

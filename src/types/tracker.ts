@@ -347,7 +347,7 @@ export interface TrackerState {
   lastSyncedMonth?: string;
 }
 
-export type ThemeMode = 'dark' | 'light' | 'gold' | 'matrix' | 'cyberpunk';
+export type ThemeMode = 'dark' | 'light';
 
 export type ActiveScreen =
   | 'onboarding'

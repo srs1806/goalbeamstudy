@@ -5,7 +5,7 @@ import { SUPPORTED_LANGUAGES } from '../utils/translations';
 import { Logo } from './Logo';
 import logoImg256 from '../assets/logo-256.png';
 import { buildCleanFilenameSlug, getSiteOrigin } from '../utils/seoMetadata';
-import confetti from 'canvas-confetti';
+import { fireCelebrationConfetti } from '../utils/winterSeason';
 import {
   X,
   Download,
@@ -88,7 +88,7 @@ export const FlexCertificateModal: React.FC<FlexCertificateModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       try {
-        confetti({
+        fireCelebrationConfetti({
           particleCount: 110,
           spread: 85,
           origin: { y: 0.55 },

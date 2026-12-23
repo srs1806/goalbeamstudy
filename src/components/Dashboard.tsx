@@ -5,7 +5,11 @@ import {
   getMsUntilNext5am,
   getCurrentStagePriorityPhase,
 } from '../utils/planner';
-import { getLocalStudyDateKey } from '../utils/storage';
+import {
+  getLocalStudyDateKey,
+  STREAK_PULSE_EVENT,
+  STREAK_PULSE_STORAGE_KEY,
+} from '../utils/storage';
 import { buildSectionWiseMorningPayload } from '../utils/notifications';
 import { Logo } from './Logo';
 import { InfoTooltip } from './InfoTooltip';
@@ -25,7 +29,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
-import confetti from 'canvas-confetti';
+import { fireCelebrationConfetti } from '../utils/winterSeason';
 import { FlexCertificateModal } from './FlexCertificateModal';
 import { LiveTypingShowcase } from './LiveTypingShowcase';
 import { getT } from '../utils/translations';
@@ -110,19 +114,41 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [forceExpandExtras]);
 
+  const [highlightTargets, setHighlightTargets] = useState<boolean>(false);
+  const highlightTargetsTimerRef = useRef<number | null>(null);
+
+  const triggerTargetsHighlight = useCallback(() => {
+    setActiveDashTab('targets');
+    setHighlightTargets(true);
+    if (highlightTargetsTimerRef.current) {
+      window.clearTimeout(highlightTargetsTimerRef.current);
+    }
+    highlightTargetsTimerRef.current = window.setTimeout(() => {
+      setHighlightTargets(false);
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTargetsTimerRef.current) {
+        window.clearTimeout(highlightTargetsTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (forceTargetsTabNonce > 0) {
-      setActiveDashTab('targets');
+      triggerTargetsHighlight();
     }
-  }, [forceTargetsTabNonce]);
+  }, [forceTargetsTabNonce, triggerTargetsHighlight]);
 
   useEffect(() => {
     const handleForceTargetsTab = () => {
-      setActiveDashTab('targets');
+      triggerTargetsHighlight();
     };
     window.addEventListener('goalbeam:force-targets-tab', handleForceTargetsTab);
     return () => window.removeEventListener('goalbeam:force-targets-tab', handleForceTargetsTab);
-  }, []);
+  }, [triggerTargetsHighlight]);
 
   // Dynamic Community Counter Widget - Track overall platform-wide user activity across India
   const [communityCount, setCommunityCount] = useState<number>(() => {
@@ -139,7 +165,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const handleFlexProgress = () => {
     try {
-      confetti({
+      fireCelebrationConfetti({
         particleCount: 110,
         spread: 80,
         origin: { y: 0.5 },
@@ -228,41 +254,115 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const isTodayStreakEarned =
     streakCount > 0 && profile.streak?.lastActiveDate === getLocalStudyDateKey();
 
+  const [streakCelebrateKey, setStreakCelebrateKey] = useState<number>(0);
+  const [isStreakCelebrating, setIsStreakCelebrating] = useState<boolean>(false);
+  const streakCelebrateTimerRef = useRef<number | null>(null);
+  const prevStreakMetaRef = useRef<{
+    profileId: string;
+    count: number;
+    earned: boolean;
+    completedStages: number;
+  } | null>(null);
+
+  const triggerStreakCelebration = useCallback(() => {
+    setStreakCelebrateKey((k) => k + 1);
+    setIsStreakCelebrating(true);
+    if (streakCelebrateTimerRef.current) {
+      window.clearTimeout(streakCelebrateTimerRef.current);
+    }
+    streakCelebrateTimerRef.current = window.setTimeout(() => {
+      setIsStreakCelebrating(false);
+    }, 1500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (streakCelebrateTimerRef.current) {
+        window.clearTimeout(streakCelebrateTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Consume pending streak celebration from completing a goal in another tab (Chapters/Practice/Resources)
+  useEffect(() => {
+    const consumePendingPulse = () => {
+      try {
+        const rawTs = window.sessionStorage.getItem(STREAK_PULSE_STORAGE_KEY);
+        if (!rawTs) return;
+        window.sessionStorage.removeItem(STREAK_PULSE_STORAGE_KEY);
+        const ts = Number(rawTs);
+        if (!Number.isNaN(ts) && Date.now() - ts < 120_000) {
+          window.setTimeout(triggerStreakCelebration, 160);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    consumePendingPulse();
+    const handleEvent = () => consumePendingPulse();
+    window.addEventListener(STREAK_PULSE_EVENT, handleEvent);
+    return () => window.removeEventListener(STREAK_PULSE_EVENT, handleEvent);
+  }, [triggerStreakCelebration]);
+
+  // Also celebrate whenever completed stages increase or streak activates/increments for the current profile
+  useEffect(() => {
+    const stageKey = 'goalbeam_last_completed_stages';
+    const currentMeta = {
+      profileId: profile.id,
+      count: streakCount,
+      earned: isTodayStreakEarned,
+      completedStages,
+    };
+
+    if (prevStreakMetaRef.current === null) {
+      prevStreakMetaRef.current = currentMeta;
+      try {
+        const raw = window.sessionStorage.getItem(stageKey);
+        if (raw) {
+          const saved = JSON.parse(raw) as { profileId?: string; completedStages?: number };
+          if (
+            saved?.profileId === profile.id &&
+            typeof saved.completedStages === 'number' &&
+            completedStages > saved.completedStages
+          ) {
+            window.setTimeout(triggerStreakCelebration, 160);
+          }
+        }
+        window.sessionStorage.setItem(
+          stageKey,
+          JSON.stringify({ profileId: profile.id, completedStages })
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return;
+    }
+
+    const prev = prevStreakMetaRef.current;
+    prevStreakMetaRef.current = currentMeta;
+
+    if (prev.profileId === profile.id) {
+      const streakAdvanced =
+        currentMeta.count > prev.count || (!prev.earned && currentMeta.earned);
+      const goalProgressed = currentMeta.completedStages > prev.completedStages;
+      if (streakAdvanced || goalProgressed) {
+        triggerStreakCelebration();
+      }
+    }
+
+    try {
+      window.sessionStorage.setItem(
+        stageKey,
+        JSON.stringify({ profileId: profile.id, completedStages })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [profile.id, streakCount, isTodayStreakEarned, completedStages, triggerStreakCelebration]);
+
   return (
     <div className="space-y-4 sm:space-y-5 pb-16 sm:pb-20 animate-in fade-in min-w-0">
-      {/* Compact Website Guide Bar */}
-      {onOpenGuide && (
-        <div
-          data-scroll-skip="true"
-          className="entrance-reveal-node entrance-delay-3 rounded-2xl bg-[var(--bg-card)] border border-sky-500/45 hover:border-sky-400/75 px-3.5 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
-        >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-              <Film className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-xs sm:text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
-                Interactive Website Guide
-              </span>
-              <InfoTooltip
-                text="AI Voice-First Guided Tour in Hindi, English & Hinglish with Live Spotlight across every study workspace."
-                label="Website Guide details"
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenGuide}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-opacity"
-          >
-            <Film className="w-3.5 h-3.5 shrink-0" />
-            <span>Website Guide</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-          </button>
-        </div>
-      )}
-
       {/* TIER 1: Calm Hero Welcome + Core Daily Study Actions */}
       <div
         data-guide-target="hero-welcome"
@@ -368,8 +468,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Core Daily Actions (Resources + Day Streak) */}
-          <div className="entrance-reveal-node entrance-delay-2 flex flex-col sm:flex-row md:flex-col gap-2 self-stretch sm:self-auto shrink-0 w-full sm:w-auto md:w-56">
+          {/* Core Daily Actions (Resources + Day Streak + Website Guide) */}
+          <div className="entrance-reveal-node entrance-delay-2 flex flex-col gap-2 self-stretch sm:self-auto shrink-0 w-full sm:w-56">
             <button
               type="button"
               onClick={() => onNavigate('resources')}
@@ -381,15 +481,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </button>
 
             <div
+              key={streakCelebrateKey}
+              data-streak-celebrating={isStreakCelebrating ? 'true' : 'false'}
               className={`dash-streak-pill w-full h-10 px-3.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 select-none ${
                 streakCount > 0 ? 'is-active' : ''
-              }`}
+              } ${isStreakCelebrating ? 'is-celebrating' : ''}`}
               title={
                 isTodayStreakEarned
                   ? `${streakCount} Day Study Streak active today • Earned via Chapters, Resources PDF, or Quiz`
                   : 'Mark a chapter as started/in progress/completed, open a PDF in Resources, or take a quiz to log today’s streak'
               }
             >
+              <span className="dash-streak-shimmer" aria-hidden="true" />
               <FireFlame size="xs" showEmbers={streakCount > 0} className="shrink-0 -my-1" />
               <span className="dash-streak-count font-black text-sm tabular-nums">
                 {streakCount}
@@ -398,6 +501,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Day Streak
               </span>
             </div>
+
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-opacity"
+                title="AI Voice-First Guided Tour in Hindi, English & Hinglish with Live Spotlight across every study workspace."
+              >
+                <Film className="w-4 h-4 shrink-0" />
+                <span>Website Guide</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -510,7 +626,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div
             data-guide-target="today-targets"
             data-scroll-skip="true"
-            className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5"
+            className={`rounded-2xl bg-[var(--bg-card)] border p-4 sm:p-5 shadow-sm space-y-3.5 transition-all duration-300 ${
+              highlightTargets
+                ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/50'
+                : 'border-[var(--border-color)]'
+            }`}
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-1.5 min-w-0 flex-wrap">

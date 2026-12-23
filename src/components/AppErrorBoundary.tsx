@@ -81,7 +81,7 @@ export class AppErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#0b0f17] text-[#f1f5f9] flex items-center justify-center p-6">
+        <div className="min-h-dvh bg-[#0b0f17] text-[#f1f5f9] flex items-center justify-center p-6">
           <div className="w-full max-w-md rounded-2xl border border-slate-400/20 bg-[#131a26] p-6 text-center space-y-4">
             <div className="text-xs font-mono uppercase tracking-widest text-[#38bdf8]">
               GOALBEAM ⚡

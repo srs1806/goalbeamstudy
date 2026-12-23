@@ -78,9 +78,9 @@ function attachSectionDemo(
   if (demoType === 'themes') {
     return (actions, durationMs) => {
       const dur = Math.max(3600, durationMs || 5200);
-      const t1 = window.setTimeout(() => actions.previewTheme('light'), Math.round(dur * 0.18));
-      const t2 = window.setTimeout(() => actions.previewTheme('gold'), Math.round(dur * 0.48));
-      const tRestore = window.setTimeout(() => actions.restoreTheme(), Math.round(dur * 0.78));
+      const t1 = window.setTimeout(() => actions.previewTheme('light'), Math.round(dur * 0.2));
+      const t2 = window.setTimeout(() => actions.previewTheme('dark'), Math.round(dur * 0.56));
+      const tRestore = window.setTimeout(() => actions.restoreTheme(), Math.round(dur * 0.82));
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);

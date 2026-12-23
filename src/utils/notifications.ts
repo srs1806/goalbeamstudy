@@ -9,6 +9,7 @@ import {
 } from './chapterTranslations';
 import { getSubjectColorTheme as getRegistryTheme } from './subjectColors';
 import { DEPLOY_BASE_PREFIX, getAppAssetUrl } from './seoMetadata';
+import { SITE_CATALOG } from '../data/siteManifest';
 import {
   buildExamDaysNotificationCopy,
   drawExamCountdownScene,
@@ -228,8 +229,10 @@ function getAbsoluteAssetUrl(relativePath: string): string {
   return rel;
 }
 
+let hasCheckedSwUpdateThisSession = false;
+
 /**
- * Ensures the notification service worker is registered and activated cleanly.
+ * Ensures the notification service worker is registered, refreshed, and activated cleanly.
  */
 async function ensureActiveNotificationSW(timeoutMs: number = 4500): Promise<ServiceWorkerRegistration | undefined> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
@@ -238,8 +241,11 @@ async function ensureActiveNotificationSW(timeoutMs: number = 4500): Promise<Ser
     let reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
     if (!reg) {
       reg = await navigator.serviceWorker
-        .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope })
+        .register(getAppAssetUrl('sw-notifications.js'), { scope: swScope, updateViaCache: 'none' })
         .catch(() => undefined);
+    } else if (!hasCheckedSwUpdateThisSession && typeof reg.update === 'function') {
+      hasCheckedSwUpdateThisSession = true;
+      void reg.update().catch(() => {});
     }
     if (reg?.active) return reg;
 
@@ -274,6 +280,15 @@ async function ensureActiveNotificationSW(timeoutMs: number = 4500): Promise<Ser
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Eagerly warms up the notification Service Worker on app boot so manual alerts and
+ * scheduled notifications never cold-start or race against a missing worker.
+ */
+export function warmUpNotificationServiceWorker(): void {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  void ensureActiveNotificationSW(4500);
 }
 
 /**
@@ -330,7 +345,7 @@ export async function syncDailyNotificationScheduleToSW(
     const origin =
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
-        : 'https://goalbeam.in';
+        : SITE_CATALOG.fallbackUrl;
     const targetUrl = new URL(getAppAssetUrl('?action=open-targets'), origin).href;
 
     targetWorker.postMessage({
@@ -400,7 +415,7 @@ export function resumeNotificationsAfterInactivity(profile: Profile, lang: Langu
     localStorage.setItem(LAST_VISIT_STORAGE_KEY, String(Date.now()));
   } catch {}
   // Immediately dispatch today's target to device notification tray
-  sendMorningStudyReminder(profile, lang);
+  void sendMorningStudyReminder(profile, lang, false, 'targets', { bypassInactivityPause: true });
 }
 
 export function pauseNotificationsAfterInactivity(): void {
@@ -603,19 +618,19 @@ export async function generateExamCountdownBannerDataUrl(
   try {
     await waitForHandwritingFontsReady(420);
     const canvas = document.createElement('canvas');
-    canvas.width = 800;
-    canvas.height = 400;
+    canvas.width = 640;
+    canvas.height = 320;
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
-    drawExamCountdownScene(ctx, 0, 0, 800, 400, daysLeft, {
+    drawExamCountdownScene(ctx, 0, 0, 640, 320, daysLeft, {
       firstPaperDate,
       compact: false,
       pulsePhase: 0.72,
       cornerRadius: 0,
     });
 
-    return canvas.toDataURL('image/jpeg', 0.84);
+    return canvas.toDataURL('image/jpeg', 0.78);
   } catch {
     return undefined;
   }
@@ -756,9 +771,10 @@ export async function sendMorningStudyReminder(
   profile: Profile,
   language: LanguageMode = 'en',
   showInAppModal: boolean = false,
-  previewMode: 'screens' | 'targets' = 'targets'
+  previewMode: 'screens' | 'targets' = 'targets',
+  options?: { bypassInactivityPause?: boolean }
 ): Promise<MorningNotificationPayload> {
-  if (!showInAppModal && isNotificationsPausedForInactivity()) {
+  if (!showInAppModal && !options?.bypassInactivityPause && isNotificationsPausedForInactivity()) {
     return buildSectionWiseMorningPayload(profile, language);
   }
 
@@ -844,7 +860,7 @@ export async function checkAndTriggerMorningReminder(
   language: LanguageMode = 'en'
 ): Promise<boolean> {
   const settings = profile.notificationSettings;
-  const isEnabled = settings ? Boolean(settings.enabled) : false;
+  const isEnabled = settings ? settings.enabled !== false : true;
   if (!isEnabled) return false;
   if (isNotificationsPausedForInactivity()) return false;
 
