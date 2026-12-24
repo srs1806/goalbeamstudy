@@ -33,6 +33,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ManualVideoTour } from './ManualVideoTour';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
 import {
   getLocalizedSubjectName,
@@ -634,9 +635,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         ))}
       </div>
 
-      <div className="w-full max-w-2xl sm:h-full sm:max-h-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl p-3 sm:p-5 transition-all relative z-10 flex flex-col min-h-0 sm:overflow-hidden">
+      <div className="w-full max-w-2xl sm:h-full sm:max-h-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl px-3 pb-3 pt-5 sm:px-5 sm:pb-5 sm:pt-6 transition-all relative overflow-hidden z-10 flex flex-col min-h-0 sm:overflow-hidden">
+        <CardSnowCap variant="wide" />
+        <CardSectionSnowfall density="hero" />
         {/* Compact Top Logo & CBSE Branding (Zero scroll overhead) */}
-        <div className="shrink-0 flex items-center justify-between gap-2 mb-2 pb-2 border-b border-[var(--border-color)]/60">
+        <div className="relative z-10 shrink-0 flex items-center justify-between gap-2 mb-2 pb-2 border-b border-[var(--border-color)]/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <Logo size="sm" className="w-8 h-8 sm:w-10 sm:h-10 shrink-0" />
             <div className="min-w-0">

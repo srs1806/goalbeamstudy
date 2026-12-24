@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { FlexCertificateModal } from './FlexCertificateModal';
 import { LiveTypingShowcase } from './LiveTypingShowcase';
 import { getT } from '../utils/translations';
@@ -367,9 +368,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div
         data-guide-target="hero-welcome"
         data-scroll-skip="true"
-        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-6 shadow-sm"
+        className="entrance-hero-chrome relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 pb-4 pt-6 sm:px-6 sm:pb-6 sm:pt-7 shadow-sm"
       >
-        <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
+        <CardSnowCap variant="hero" />
+        <CardSectionSnowfall density="hero" />
+        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
           <div className="flex items-center gap-3 sm:gap-5 min-w-0 w-full sm:w-auto">
             {/* Circular Completion Button with Clean Velocity Arc around Logo */}
             <button
@@ -488,8 +491,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
               } ${isStreakCelebrating ? 'is-celebrating' : ''}`}
               title={
                 isTodayStreakEarned
-                  ? `${streakCount} Day Study Streak active today • Earned via Chapters, Resources PDF, or Quiz`
-                  : 'Mark a chapter as started/in progress/completed, open a PDF in Resources, or take a quiz to log today’s streak'
+                  ? `${streakCount} Day Streak counted for today’s first visit • Refreshes & repeat visits today won’t recount • Next count tomorrow after 5:00 AM`
+                  : 'Your streak is counted automatically on your first visit each day (after 5:00 AM rollover)'
               }
             >
               <span className="dash-streak-shimmer" aria-hidden="true" />
@@ -522,9 +525,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div
         data-guide-target="kpi-strip"
         data-scroll-skip="true"
-        className="entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
+        className="relative entrance-reveal-node entrance-delay-3 grid grid-cols-1 md:grid-cols-3 gap-4"
       >
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-sky-500/45 p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+        <CardSectionSnowfall density="section" />
+        <div className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-sky-500/45 px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm flex flex-col justify-between min-w-0">
+          <CardSnowCap variant="left" />
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
               <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -546,7 +551,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-amber-500/45 p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-amber-500/45 px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm flex flex-col justify-between min-w-0">
+          <CardSnowCap variant="center" />
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
               <Target className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -568,7 +574,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-card)] border border-emerald-500/45 p-4 sm:p-5 shadow-sm flex flex-col justify-between min-w-0">
+        <div className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-emerald-500/45 px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm flex flex-col justify-between min-w-0">
+          <CardSnowCap variant="right" />
           <div className="flex items-center justify-between flex-wrap gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
             <span className="flex items-center gap-1.5 uppercase tracking-wider">
               <TrendingUp className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -626,12 +633,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div
             data-guide-target="today-targets"
             data-scroll-skip="true"
-            className={`rounded-2xl bg-[var(--bg-card)] border p-4 sm:p-5 shadow-sm space-y-3.5 transition-all duration-300 ${
+            className={`relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm space-y-3.5 transition-all duration-300 ${
               highlightTargets
                 ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/50'
                 : 'border-[var(--border-color)]'
             }`}
           >
+            <CardSnowCap variant="wide" />
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -669,13 +677,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     key={cardKey}
                     onClick={() => handleTargetCardClick(item)}
                     style={{ borderLeftWidth: '3px', borderLeftColor: item.hexPrimary }}
-                    className={`p-3.5 rounded-xl bg-[var(--bg-elevated)] border flex flex-col justify-between transition-colors cursor-pointer group relative ${
+                    className={`overflow-hidden px-3.5 pb-3.5 pt-4 rounded-xl bg-[var(--bg-elevated)] border flex flex-col justify-between transition-colors cursor-pointer group relative ${
                       isAnimating
                         ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40 animate-target-card-tap'
                         : 'border-[var(--border-color)] hover:border-[var(--accent-primary)]/60'
                     }`}
                     title={`Click to open ${item.chapterName} in Chapters & focus target stage`}
                   >
+                    <CardSnowCap variant="compact" />
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-primary)]">
@@ -771,8 +780,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <section
           data-guide-target="extras-vault"
           data-scroll-skip="true"
-          className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-3.5 animate-in fade-in"
+          className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm space-y-3.5 animate-in fade-in"
         >
+          <CardSnowCap variant="wide" />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
@@ -789,7 +799,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Interactive Website Guide */}
             {onOpenGuide && (
-              <div className="rounded-xl bg-[var(--bg-elevated)] border border-sky-500/45 p-3.5 flex flex-col justify-between gap-3 h-full">
+              <div className="relative overflow-hidden rounded-xl bg-[var(--bg-elevated)] border border-sky-500/45 px-3.5 pb-3.5 pt-4 flex flex-col justify-between gap-3 h-full">
+                <CardSnowCap variant="compact" />
                 <div className="flex items-start gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                     <Film className="w-4 h-4" />
@@ -815,7 +826,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             )}
 
             {/* Flex 16:9 Academic Certificate */}
-            <div className="rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 p-3.5 flex flex-col justify-between gap-3">
+            <div className="relative overflow-hidden rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 px-3.5 pb-3.5 pt-4 flex flex-col justify-between gap-3">
+              <CardSnowCap variant="compact" />
               <div className="flex items-start gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <Award className="w-4 h-4" />

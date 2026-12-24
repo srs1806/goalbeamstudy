@@ -78,7 +78,7 @@ export function markUpdateFeatureResolved(featureId: string): string[] {
  *    - Mark home/main-screen tweaks as scope: 'main-screen-only' (automatically excluded from banner/notification)
  *    - Mark existing-section tweaks as scope: 'accessible-without-reset' (automatically excluded from banner/notification)
  */
-export const CURRENT_APP_VERSION = '2026.12.08.1';
+export const CURRENT_APP_VERSION = '2026.12.24.1';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
   {
@@ -168,6 +168,32 @@ export const APP_RELEASES: AppReleaseEntry[] = [
         description: 'New updates pop up gently from the bottom corner without blocking your screen.',
         actionScreen: 'dashboard',
         actionLabel: 'Home',
+      },
+    ],
+  },
+  {
+    version: '2026.12.24.1',
+    releasedAt: '2026-12-24T02:25:00.000Z',
+    headline: 'Winter Lights, Card Snow & Auto Daily Streak!',
+    summary: '20-day seasonal snow and blinking pinned-bar lights plus automatic daily-visit streaks.',
+    changes: [
+      {
+        id: 'winter-snow-blinking-lights',
+        scope: 'new-feature',
+        emoji: '❄️',
+        title: 'Winter Snow & Blinking Lights',
+        description: 'Card-top snowdrifts, falling snowflakes, and blinking lights on the top pinned bar. Auto-removes on Jan 12, 2027.',
+        actionScreen: 'dashboard',
+        actionLabel: 'See It Live',
+      },
+      {
+        id: 'daily-first-visit-streak',
+        scope: 'new-feature',
+        emoji: '🔥',
+        title: 'Auto First-Visit Daily Streak',
+        description: 'Your streak counts automatically once on your first visit each day (after 5:00 AM rollover) with a celebratory pulse.',
+        actionScreen: 'dashboard',
+        actionLabel: 'View Streak',
       },
     ],
   },

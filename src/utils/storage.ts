@@ -252,36 +252,15 @@ export function applyFontToDOM(font?: FontMode): void {
 }
 
 /**
- * Checks whether an existing earned streak has expired across 5:00 AM daily rollovers.
- * IMPORTANT: Never awards or increments a streak passively on app load/focus.
- * Streaks are only awarded on qualifying actions (chapters, PDFs, or tests/quizzes).
+ * Automatically counts the active profile's daily streak on the first visit of each study day
+ * (using the 5:00 AM daily rollover). Repeat visits, tab switches, and page refreshes on the
+ * same study day are ignored; the streak advances once when the user opens the app next day.
  */
 export function syncStreakOnRollover(profile: Profile): Profile {
-  const todayKey = getLocalStudyDateKey();
-  const prevCount = Math.max(0, Number(profile.streak?.count) || 0);
-  const lastActive = profile.streak?.lastActiveDate || '';
-
-  if (prevCount === 0 || !lastActive) {
-    if (profile.streak?.count === 0 && lastActive === '') {
-      return profile;
-    }
-    return {
-      ...profile,
-      streak: { count: 0, lastActiveDate: '' },
-    };
+  if (!profile || profile.id === 'guest-preview') {
+    return profile;
   }
-
-  const diffDays = getStudyDaysDiff(lastActive, todayKey);
-  if (Number.isNaN(diffDays) || diffDays >= 2) {
-    // Missed at least one full study day -> reset streak to 0 until next qualifying action
-    return {
-      ...profile,
-      streak: { count: 0, lastActiveDate: '' },
-    };
-  }
-
-  // diffDays === 0 (active today) or diffDays === 1 (active yesterday, awaiting today's study action)
-  return profile;
+  return updateStreak(profile);
 }
 
 export const STREAK_PULSE_STORAGE_KEY = 'goalbeam_pending_streak_pulse';
@@ -302,8 +281,10 @@ export function emitStreakCelebrationPulse(): void {
 }
 
 /**
- * Records a qualifying study activity (chapter started/in-progress/completed,
- * PDF opened from Resources, or test/quiz taken) against the 5:00 AM daily streak.
+ * Counts the user's daily streak once per study day (5:00 AM rollover).
+ * - First visit ever or after a missed day: sets streak to 1 for today.
+ * - Repeat visits, refreshes, or actions on the same day: returns profile unchanged.
+ * - Consecutive next study day: increments streak by 1 for today.
  */
 export function updateStreak(profile: Profile): Profile {
   const todayKey = getLocalStudyDateKey();
@@ -329,7 +310,7 @@ export function updateStreak(profile: Profile): Profile {
   }
 
   if (diffDays === 0) {
-    // Already recorded qualifying study activity today -> preserve current count
+    // Already counted today (repeat visit, refresh, or same-day action) -> do not recount
     if (profile.streak?.count === prevCount && lastActive === todayKey) {
       return profile;
     }
@@ -340,7 +321,7 @@ export function updateStreak(profile: Profile): Profile {
   }
 
   if (diffDays === 1) {
-    // Consecutive study day after 5:00 AM rollover -> increment streak
+    // Consecutive study day after 5:00 AM rollover -> increment streak once
     emitStreakCelebrationPulse();
     return {
       ...profile,
@@ -356,7 +337,7 @@ export function updateStreak(profile: Profile): Profile {
     };
   }
 
-  // Gap of 2+ study days -> qualifying action restarts streak at 1 today
+  // Gap of 2+ study days -> restart streak at 1 for today's visit
   emitStreakCelebrationPulse();
   return {
     ...profile,

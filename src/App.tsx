@@ -528,7 +528,8 @@ export default function App() {
     return attachScrollChoreography(scrollEl, currentScreen);
   }, [currentScreen, activeProfile?.id]);
 
-  // Keep active profile streak synced on mount, window focus, tab visibility return, and across 5:00 AM rollover
+  // Auto-count the active profile's daily streak once on first visit each study day (after 5:00 AM rollover);
+  // refreshes, repeat visits, and cloud hydrations on the same day never recount it.
   useEffect(() => {
     if (!activeProfile?.id) return;
 
@@ -570,7 +571,7 @@ export default function App() {
       window.removeEventListener('pageshow', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [activeProfile?.id]);
+  }, [activeProfile?.id, activeProfile?.streak?.lastActiveDate]);
 
   // Auth Readiness Gate: Subscribe to Firebase Auth state changes
   useEffect(() => {

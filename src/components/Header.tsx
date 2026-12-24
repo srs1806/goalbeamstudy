@@ -1,11 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Logo } from './Logo';
 import { BlinkingHeart } from './BlinkingHeart';
 import { ThemeMode, LanguageMode } from '../types/tracker';
-import { THEME_IDENTITIES, getThemeIdentity } from '../data/themesCatalog';
-import { Palette, ChevronDown, Check, Globe, ExternalLink, Share2 } from 'lucide-react';
+import { getThemeIdentity } from '../data/themesCatalog';
+import { Sun, Moon, Globe, ExternalLink, Share2 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ShareWebsiteModal } from './ShareWebsiteModal';
+import { FestiveFairyLights } from './seasonal/FestiveFairyLights';
 
 interface HeaderProps {
   currentTheme: ThemeMode;
@@ -17,91 +18,24 @@ interface HeaderProps {
   onLanguageChange?: (lang: LanguageMode) => void;
 }
 
-const ThemeSwatchStrip: React.FC<{ swatches: [string, string, string]; size?: 'sm' | 'md' }> = ({
-  swatches,
-  size = 'md',
-}) => (
-  <span
-    aria-hidden="true"
-    className={`inline-flex rounded-[5px] overflow-hidden border border-[color-mix(in_srgb,var(--text-primary)_22%,var(--border-color))] shrink-0 ${
-      size === 'sm' ? 'h-3.5 w-6 sm:h-4 sm:w-[26px]' : 'h-4 w-7'
-    }`}
-  >
-    <span className="flex-1 h-full" style={{ backgroundColor: swatches[0] }} />
-    <span className="flex-1 h-full" style={{ backgroundColor: swatches[1] }} />
-    <span className="flex-1 h-full" style={{ backgroundColor: swatches[2] }} />
-  </span>
-);
-
 export const Header: React.FC<HeaderProps> = ({
   currentTheme,
   onThemeChange,
   onBrandClick,
 }) => {
-  const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
 
-  const themeMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!themeMenuRef.current?.contains(target)) {
-        setIsThemeOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsThemeOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
+  const isLightMode = currentTheme === 'light';
+  const nextTheme: ThemeMode = isLightMode ? 'dark' : 'light';
   const currentThemeObj = getThemeIdentity(currentTheme);
+  const nextThemeObj = getThemeIdentity(nextTheme);
 
-  const renderThemeDropdown = () => (
-    <div className="absolute right-0 mt-2 w-48 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-lg shadow-black/15 p-1.5 z-50 animate-in fade-in zoom-in-95">
-      <div className="px-2.5 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-color)] mb-1 flex items-center gap-1.5">
-        <Palette className="w-3 h-3 text-[var(--accent-primary)]" strokeWidth={1.65} />
-        <span>Select Theme</span>
-      </div>
-      {THEME_IDENTITIES.map((theme) => {
-        const isSelected = currentTheme === theme.key;
-        return (
-          <button
-            key={theme.key}
-            type="button"
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const x = e.clientX || rect.left + rect.width / 2;
-              const y = e.clientY || rect.top + rect.height / 2;
-              setIsThemeOpen(false);
-              onThemeChange(theme.key, { x, y });
-            }}
-            className={`w-full min-h-[40px] sm:min-h-[34px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              isSelected
-                ? 'bg-[color-mix(in_srgb,var(--accent-primary)_12%,transparent)] text-[var(--accent-primary)] font-semibold'
-                : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <ThemeSwatchStrip swatches={theme.swatches} size="md" />
-              <span className="truncate">{theme.name}</span>
-            </div>
-            {isSelected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
-          </button>
-        );
-      })}
-    </div>
-  );
+  const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX || rect.left + rect.width / 2;
+    const y = e.clientY || rect.top + rect.height / 2;
+    onThemeChange(nextTheme, { x, y });
+  };
 
   return (
     <header className="entrance-header-chrome sticky top-0 z-50 shrink-0 w-full backdrop-blur-md bg-[var(--bg-card)]/90 border-b border-[var(--border-color)] px-2 sm:px-6 py-1.5 sm:py-2.5">
@@ -142,33 +76,47 @@ export const Header: React.FC<HeaderProps> = ({
           <PWAInstallButton variant="header-mobile" className="sm:hidden" />
           <PWAInstallButton variant="header-desktop" className="hidden sm:inline-flex" />
 
-          {/* Theme Mode Selector */}
-          <div className="relative shrink-0" ref={themeMenuRef} data-guide-target="theme-switcher">
-            <button
-              type="button"
-              onClick={() => {
-                setIsThemeOpen(!isThemeOpen);
-              }}
-              className="group min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 sm:gap-2 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap"
-              title="Select Theme"
-              aria-expanded={isThemeOpen}
+          {/* Direct Two-Mode Theme Toggle (Dusk / Pearl) */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isLightMode}
+            data-guide-target="theme-switcher"
+            onClick={handleToggleTheme}
+            className="group min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 sm:gap-2 max-[360px]:px-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            title={`Switch to ${nextThemeObj.name} (${nextTheme === 'light' ? 'Light' : 'Dark'}) Mode`}
+            aria-label={`Current theme: ${currentThemeObj.name}. Switch to ${nextThemeObj.name} mode`}
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ${
+                isLightMode
+                  ? 'bg-sky-500/20 border-sky-600/60'
+                  : 'bg-cyan-500/15 border-cyan-400/50'
+              }`}
             >
-              <ThemeSwatchStrip swatches={currentThemeObj.swatches} size="sm" />
-              <span className="font-semibold max-[340px]:hidden">{currentThemeObj.name}</span>
-              <ChevronDown className="w-3 h-3 text-[var(--text-muted)] shrink-0" strokeWidth={1.65} />
-            </button>
-
-            {isThemeOpen && renderThemeDropdown()}
-          </div>
+              <span
+                className={`inline-flex h-4 w-4 items-center justify-center rounded-full transition-transform duration-200 shadow-sm ${
+                  isLightMode
+                    ? 'translate-x-[17px] bg-amber-400 text-slate-900'
+                    : 'translate-x-[2px] bg-slate-900 text-cyan-300'
+                }`}
+              >
+                {isLightMode ? (
+                  <Sun className="w-2.5 h-2.5" strokeWidth={2.4} />
+                ) : (
+                  <Moon className="w-2.5 h-2.5" strokeWidth={2.4} />
+                )}
+              </span>
+            </span>
+            <span className="max-[340px]:hidden">{currentThemeObj.name}</span>
+          </button>
 
           {/* Share Website (Banner + Message) Button */}
           <button
             type="button"
             data-guide-target="share-button"
-            onClick={() => {
-              setIsThemeOpen(false);
-              setIsShareOpen(true);
-            }}
+            onClick={() => setIsShareOpen(true)}
             className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
             title="Share GOALBEAM (Banner + Message)"
             aria-label="Share GOALBEAM"
@@ -193,6 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <ShareWebsiteModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
+      <FestiveFairyLights variant="header" />
     </header>
   );
 };
