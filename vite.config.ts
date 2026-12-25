@@ -43,8 +43,16 @@ export default defineConfig(() => {
   const assetPrefix = normalizedBase === './' ? './' : normalizedBase;
   const swPrefix = normalizedBase === './' ? '' : normalizedBase;
 
+  const isFallingSnowBuildActive = Date.now() < Date.parse('2027-01-13T00:00:00Z');
+
   return {
     base: normalizedBase,
+    define: {
+      __ENABLE_FALLING_SNOW__: JSON.stringify(isFallingSnowBuildActive),
+      'import.meta.env.VITE_ENABLE_FALLING_SNOW': JSON.stringify(
+        isFallingSnowBuildActive ? 'true' : 'false'
+      ),
+    },
     plugins: [
       goalbeamShareBannerSyncPlugin(),
       react(),
@@ -132,6 +140,7 @@ export default defineConfig(() => {
             '**/*LeaderboardView*.js',
             '**/*SettingsView*.js',
             '**/*Onboarding*.js',
+            '**/*FallingSnowCanvas*.js',
             '**/*multilingual-study-translations*.js',
             '**/*favicon-512x512.png',
             '**/*pwa-maskable-512x512.png',

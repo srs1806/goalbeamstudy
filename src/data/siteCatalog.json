@@ -174,9 +174,9 @@
         "hinglish": "Stage Priority Strip"
       },
       "narrations": {
-        "en": "This strip tracks your inclusive exam countdown and smart Daily Target, prioritizing NCERT first, Reference Book second, and your selected study stages next.",
-        "hi": "यह पैनल आपका सटीक बोर्ड काउंटडाउन और स्मार्ट डेली टारगेट दिखाता है—पहले एनसीईआरटी, दूसरे रेफरेंस बुक और फिर आपके चुने गए स्टेज।",
-        "hinglish": "Is strip par inclusive exam countdown aur smart Daily Target rehta hai—pehle NCERT, doosre Reference Book aur phir aapke selected stages."
+        "en": "This strip tracks your inclusive exam countdown and smart Daily Target. Every enrolled subject gets one target daily, moving independently from NCERT to Reference Books and your next selected stages.",
+        "hi": "यह पैनल आपका सटीक बोर्ड काउंटडाउन और स्मार्ट डेली टारगेट दिखाता है। हर चुने हुए विषय का रोज़ एक टारगेट मिलता है, जो एनसीईआरटी के बाद खुद रेफरेंस बुक और अगले स्टेज पर आगे बढ़ता है।",
+        "hinglish": "Is strip par inclusive exam countdown aur smart Daily Target rehta hai. Har enrolled subject ka daily ek target milta hai, jo NCERT complete hone par khud Reference Book aur next stages par move karta hai."
       }
     },
     {

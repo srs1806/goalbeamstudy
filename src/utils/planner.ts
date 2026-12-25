@@ -279,26 +279,29 @@ export function getCurrentStagePriorityPhase(profile: Profile): StagePriorityPha
   };
 }
 
-export function getTodaysFocus(profile: Profile, limit = 6): FocusTargetItem[] {
+export function getTodaysFocus(profile: Profile, limit?: number): FocusTargetItem[] {
   const enrolledSubjectIds = Array.isArray(profile.selectedSubjectIds)
     ? profile.selectedSubjectIds
     : CLASS_10_SUBJECTS.map((s) => s.id);
 
   const prioritizedStages = sortStagesByPriority(getProfileStages(profile));
+  const perSubjectTargets: FocusTargetItem[] = [];
 
-  // Global Stage-Wise Waterfall:
-  // 1. Prioritize NCERT across ALL chapters & ALL enrolled subjects first.
-  // 2. Once NCERT is 100% done everywhere, advance to Reference Books across all subjects.
-  // 3. Then advance stage-by-stage through the remaining stages ranked by board importance.
-  for (const targetStage of prioritizedStages) {
-    const primaryPerSubject: FocusTargetItem[] = [];
-    const secondaryEntries: Array<{ item: FocusTargetItem; inProgress: boolean }> = [];
+  // Per-Subject Stage-Wise Priority:
+  // Every enrolled subject gets 1 compulsory daily target (e.g., 6 enrolled subjects => 6 targets).
+  // Within each subject independently:
+  // 1. Pick the first priority stage (NCERT first, then Reference Books, then optional stages)
+  //    that still has at least one incomplete chapter in THAT subject.
+  // 2. If a subject finishes NCERT, it immediately advances to Reference Books on its own
+  //    without waiting for other subjects or filling the target list with a single subject.
+  for (const subject of CLASS_10_SUBJECTS) {
+    if (!enrolledSubjectIds.includes(subject.id)) continue;
+    const includedChapters = profile.examSyllabus[subject.id] || [];
+    const subProg = profile.progress[subject.id] || {};
 
-    for (const subject of CLASS_10_SUBJECTS) {
-      if (!enrolledSubjectIds.includes(subject.id)) continue;
-      const includedChapters = profile.examSyllabus[subject.id] || [];
-      const subProg = profile.progress[subject.id] || {};
+    let chosenItem: FocusTargetItem | null = null;
 
+    for (const targetStage of prioritizedStages) {
       const subjectCandidates: Array<{ item: FocusTargetItem; inProgress: boolean }> = [];
 
       for (const group of subject.groups) {
@@ -340,7 +343,7 @@ export function getTodaysFocus(profile: Profile, limit = 6): FocusTargetItem[] {
       }
 
       if (subjectCandidates.length > 0) {
-        // Within this stage, prioritize chapters already in progress, then Red -> Yellow -> Green zone, then High-Yield
+        // Within this subject & stage, prefer in-progress chapters, then Red -> Yellow -> Green zone, then High-Yield
         subjectCandidates.sort((a, b) => {
           const aProg = a.inProgress ? 1 : 0;
           const bProg = b.inProgress ? 1 : 0;
@@ -354,31 +357,15 @@ export function getTodaysFocus(profile: Profile, limit = 6): FocusTargetItem[] {
           return a.item.chapterNo - b.item.chapterNo;
         });
 
-        primaryPerSubject.push(subjectCandidates[0].item);
-        for (let i = 1; i < subjectCandidates.length; i++) {
-          secondaryEntries.push(subjectCandidates[i]);
-        }
+        chosenItem = subjectCandidates[0].item;
+        break;
       }
     }
 
-    if (primaryPerSubject.length > 0) {
-      secondaryEntries.sort((a, b) => {
-        const aProg = a.inProgress ? 1 : 0;
-        const bProg = b.inProgress ? 1 : 0;
-        if (bProg !== aProg) return bProg - aProg;
-        const aZoneW = getPriorityZoneWeight(a.item.priorityZone);
-        const bZoneW = getPriorityZoneWeight(b.item.priorityZone);
-        if (bZoneW !== aZoneW) return bZoneW - aZoneW;
-        const aHy = a.item.highYield ? 1 : 0;
-        const bHy = b.item.highYield ? 1 : 0;
-        if (bHy !== aHy) return bHy - aHy;
-        return a.item.chapterNo - b.item.chapterNo;
-      });
-
-      const combined = [...primaryPerSubject, ...secondaryEntries.map((e) => e.item)];
-      return combined.slice(0, limit);
+    if (chosenItem) {
+      perSubjectTargets.push(chosenItem);
     }
   }
 
-  return [];
+  return typeof limit === 'number' ? perSubjectTargets.slice(0, limit) : perSubjectTargets;
 }

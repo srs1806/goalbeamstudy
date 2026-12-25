@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Logo } from './Logo';
 import logoImg256 from '../assets/logo-256.png';
 import { LazyImage } from './ui/LazyImage';
@@ -635,9 +636,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         ))}
       </div>
 
-      <div className="w-full max-w-2xl sm:h-full sm:max-h-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl px-3 pb-3 pt-5 sm:px-5 sm:pb-5 sm:pt-6 transition-all relative overflow-hidden z-10 flex flex-col min-h-0 sm:overflow-hidden">
-        <CardSnowCap variant="wide" />
-        <CardSectionSnowfall density="hero" />
+      <div className="w-full max-w-2xl sm:h-full sm:max-h-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl px-3.5 pb-4 pt-6 sm:px-5 sm:pb-5 sm:pt-7 transition-all relative overflow-x-clip overflow-y-visible z-10 flex flex-col min-h-0 sm:overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl z-0" aria-hidden="true">
+          <CardSnowCap variant="wide" />
+          <CardSectionSnowfall density="hero" />
+        </div>
         {/* Compact Top Logo & CBSE Branding (Zero scroll overhead) */}
         <div className="relative z-10 shrink-0 flex items-center justify-between gap-2 mb-2 pb-2 border-b border-[var(--border-color)]/60">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -661,7 +664,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         </div>
 
         {/* Dynamic Progress Indicator */}
-        <div className="shrink-0 mb-2.5 sm:mb-3">
+        <div className="relative z-10 shrink-0 mb-3">
           <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-[var(--text-secondary)] mb-1.5">
             <span className="truncate">
               {phase === 'details' && 'STEP 1 OF 6: Student Details'}
@@ -689,7 +692,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 1: Student Details (Scrollable safely on tiny/keyboard mobile viewports) */}
         {phase === 'details' && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 sm:gap-3 sm:overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between gap-3 sm:overflow-hidden animate-in fade-in">
             {showSignInRestore ? (
               <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 sm:overflow-y-auto">
                 <div className="space-y-3">
@@ -748,7 +751,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             ) : (
               <>
-            <div className="flex-1 min-h-0 flex flex-col justify-evenly sm:justify-start gap-2.5 sm:gap-3.5 sm:overflow-y-auto">
+            <div className="flex-1 min-h-0 flex flex-col justify-start gap-3 sm:gap-3.5 sm:overflow-y-auto pb-1">
               <div className="border-b border-[var(--border-color)] pb-2 shrink-0 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
@@ -944,12 +947,12 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             </div>
 
-            <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
+            <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-2 pt-3 mt-1 border-t border-[var(--border-color)]/60">
               {onSkipToExplore && (
                 <button
                   type="button"
                   onClick={onSkipToExplore}
-                  className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-all shrink-0"
+                  className="min-h-[44px] px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-all shrink-0"
                 >
                   Skip Setup
                 </button>
@@ -973,8 +976,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 2: 1st Paper Target Exam Date */}
         {phase === 'date' && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 sm:gap-3 sm:overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="flex-1 min-h-0 flex flex-col justify-evenly sm:justify-start gap-2.5 sm:gap-3.5 sm:overflow-y-auto">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between gap-3 sm:overflow-hidden animate-in fade-in">
+            <div className="flex-1 min-h-0 flex flex-col justify-start gap-3 sm:gap-3.5 sm:overflow-y-auto pb-1">
               <div className="border-b border-[var(--border-color)] pb-2 shrink-0">
                 <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <span className="inline-flex">
@@ -1030,9 +1033,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 </div>
               </div>
 
-              {/* Interactive Calendar Picker Modal */}
-              {showCalendarModal && (
-                <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 animate-in fade-in">
+              {/* Interactive Calendar Picker Modal (Portaled above Header & BottomNav) */}
+              {showCalendarModal && typeof document !== 'undefined' && createPortal(
+                <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 animate-in fade-in">
                   <div className="w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-2xl bg-[var(--bg-card)] border-2 border-amber-500/60 shadow-2xl p-4 sm:p-5 space-y-3.5">
                     {/* Modal Header */}
                     <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-2.5">
@@ -1213,7 +1216,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       </div>
                     </div>
                   </div>
-                </div>
+                </div>,
+                document.body
               )}
 
               {/* Clickable Suggestion Dates near Calendar (2x2 Grid so zero scroll on mobile) */}
@@ -1253,11 +1257,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             </div>
 
-            <div className="shrink-0 flex items-center gap-2.5 pt-1">
+            <div className="shrink-0 flex items-center gap-2.5 pt-3 mt-1 border-t border-[var(--border-color)]/60">
               <button
                 type="button"
                 onClick={() => setPhase('details')}
-                className="px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
+                className="min-h-[44px] px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Back
               </button>
@@ -1275,7 +1279,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 3: SELECT ENROLLED SUBJECTS + CHAPTER CHECKBOX MODAL */}
         {phase === 'subjects' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-2.5 sm:overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col gap-2.5 sm:overflow-hidden animate-in fade-in">
             <div className="border-b border-[var(--border-color)] pb-2 shrink-0">
               <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent-primary)] shrink-0" />
@@ -1390,7 +1394,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             </div>
 
             {/* Strictly Internally Scrollable Subject List */}
-            <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+            <div className="min-h-0 sm:flex-1 flex flex-col gap-1.5 sm:overflow-hidden">
               <div className="shrink-0 flex items-center justify-between text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] gap-1">
                 <span>CBSE Subjects ({selectedSubjectIds.length} Selected)</span>
                 <span className="text-emerald-400 font-extrabold truncate">
@@ -1398,7 +1402,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 </span>
               </div>
 
-              <div className="flex-1 min-h-[210px] sm:min-h-0 max-h-[50dvh] sm:max-h-none overflow-y-auto space-y-2 pr-1">
+              <div className="min-h-[200px] sm:min-h-0 max-h-[48dvh] sm:max-h-none sm:flex-1 overflow-y-auto overscroll-contain space-y-2 pr-1">
                 {CLASS_10_SUBJECTS.filter((sub) => {
                   const codeNum = Number(sub.code);
                   const isSkill = codeNum >= 400;
@@ -1479,9 +1483,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             </div>
 
-            {/* Chapter Checkbox Selection Modal inside Step 3 */}
-            {chapterModalSubject && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
+            {/* Chapter Checkbox Selection Modal inside Step 3 (Portaled above Header & BottomNav) */}
+            {chapterModalSubject && typeof document !== 'undefined' && createPortal(
+              <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
                 <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-card)] border-2 border-[var(--accent-primary)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
                   <div className="p-3.5 sm:p-4 border-b border-[var(--border-color)] flex items-center justify-between gap-2 bg-[var(--bg-elevated)]">
                     <div className="min-w-0">
@@ -1608,14 +1612,15 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     </button>
                   </div>
                 </div>
-              </div>
+              </div>,
+              document.body
             )}
 
-            <div className="shrink-0 flex items-center gap-2.5 pt-1">
+            <div className="shrink-0 flex items-center gap-2.5 pt-3 mt-1 border-t border-[var(--border-color)]/60">
               <button
                 type="button"
                 onClick={() => setPhase('date')}
-                className="px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
+                className="min-h-[44px] px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Back
               </button>
@@ -1636,7 +1641,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 4: Syllabus Selection */}
         {phase === 'syllabus' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2 sm:overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col gap-2.5 sm:overflow-hidden animate-in fade-in">
             <div className="border-b border-[var(--border-color)] pb-2 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2 min-w-0 truncate">
@@ -1737,7 +1742,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             </div>
 
             {/* Strictly Internally Scrollable Chapters Checkboxes */}
-            <div className="flex-1 min-h-[210px] sm:min-h-0 max-h-[50dvh] sm:max-h-none overflow-y-auto space-y-2 pr-1">
+            <div className="min-h-[200px] sm:min-h-0 max-h-[46dvh] sm:max-h-none sm:flex-1 overflow-y-auto overscroll-contain space-y-2 pr-1">
               {currentSyllabusSubject.groups.map((group) => {
                 const filteredChapters = group.chapters.filter((ch) => {
                   if (!syllabusSearchQuery.trim()) return true;
@@ -1802,7 +1807,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             </div>
 
             {/* Syllabus Navigation Controls */}
-            <div className="shrink-0 flex items-center justify-between gap-2.5 pt-1">
+            <div className="shrink-0 flex items-center justify-between gap-2.5 pt-3 mt-1 border-t border-[var(--border-color)]/60">
               <button
                 type="button"
                 onClick={() => {
@@ -1842,7 +1847,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 5: Select Study References & Milestones */}
         {phase === 'stages' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2 sm:overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col gap-2.5 sm:overflow-hidden animate-in fade-in">
             <div className="border-b border-[var(--border-color)] pb-2 shrink-0">
               <div className="flex items-center justify-between flex-wrap gap-1.5">
                 <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
@@ -2012,7 +2017,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             )}
 
             {/* Strictly Internally Scrollable List of Catalog & Custom Stages */}
-            <div className="flex-1 min-h-[210px] sm:min-h-0 max-h-[50dvh] sm:max-h-none overflow-y-auto space-y-2 pr-1">
+            <div className="min-h-[200px] sm:min-h-0 max-h-[46dvh] sm:max-h-none sm:flex-1 overflow-y-auto overscroll-contain space-y-2 pr-1">
               {[...CATALOG_STAGES_OPTIONS, ...customStagesList].filter((st, index, self) => {
                 if (self.findIndex((s) => s.key === st.key) !== index) return false;
                 if (!stagesSearchQuery.trim()) return true;
@@ -2096,11 +2101,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             </div>
 
             {/* Stage Navigation Controls */}
-            <div className="shrink-0 flex items-center justify-between gap-2.5 pt-1">
+            <div className="shrink-0 flex items-center justify-between gap-2.5 pt-3 mt-1 border-t border-[var(--border-color)]/60">
               <button
                 type="button"
                 onClick={() => setPhase('syllabus')}
-                className="px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
+                className="min-h-[44px] px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Back
               </button>
@@ -2127,7 +2132,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 6: Record Completed Work */}
         {phase === 'finished' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2 sm:overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col gap-2.5 sm:overflow-hidden animate-in fade-in">
             <div className="border-b border-[var(--border-color)] pb-2 shrink-0">
               <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
@@ -2138,7 +2143,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </p>
             </div>
 
-            <div className="flex-1 min-h-[210px] sm:min-h-0 max-h-[50dvh] sm:max-h-none overflow-y-auto space-y-2.5 pr-1">
+            <div className="min-h-[200px] sm:min-h-0 max-h-[44dvh] sm:max-h-none sm:flex-1 overflow-y-auto overscroll-contain space-y-2.5 pr-1">
               {enrolledSubjects
                 .filter((sub) => finishedSubjectFilter === 'all' || sub.id === finishedSubjectFilter)
                 .map((sub) => {
@@ -2221,11 +2226,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </div>
             )}
 
-            <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
+            <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-2 pt-3 mt-1 border-t border-[var(--border-color)]/60">
               <button
                 type="button"
                 onClick={() => setPhase('stages')}
-                className="px-3 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                className="min-h-[44px] px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] text-xs font-bold cursor-pointer shrink-0 transition-colors"
               >
                 Back
               </button>
@@ -2258,7 +2263,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
         {/* STEP 7: Interactive Video Tour */}
         {phase === 'videotour' && (
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="relative z-10 flex-1 min-h-[420px] sm:min-h-0 flex flex-col sm:overflow-hidden animate-in fade-in">
             <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
               <ManualVideoTour onProceedToDashboard={handleFinish} />
             </div>

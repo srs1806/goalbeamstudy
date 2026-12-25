@@ -476,7 +476,7 @@ export function buildSectionWiseMorningPayload(
   const stats = getOverallStats(profile);
   const daysLeft = getDaysUntilFirstPaper(profile.firstPaperDate);
   const streakCount = profile.streak?.count ?? 0;
-  const focusItems = getTodaysFocus(profile, 6);
+  const focusItems = getTodaysFocus(profile);
   const chPrefix = getLocalizedChapterPrefix(language);
 
   const now = new Date();

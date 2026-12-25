@@ -70,6 +70,17 @@ import {
 } from './utils/accountSync';
 
 const Onboarding = lazy(() => loadOnboarding().then((m) => ({ default: m.Onboarding })));
+
+const ENABLE_FALLING_SNOW = import.meta.env.VITE_ENABLE_FALLING_SNOW === 'true';
+const FALLING_SNOW_START_MS = Date.parse('2026-12-24T00:00:00Z');
+const FALLING_SNOW_END_MS = Date.parse('2027-01-13T00:00:00Z');
+const isFallingSnowWindowActive = (): boolean => {
+  const now = Date.now();
+  return now >= FALLING_SNOW_START_MS && now < FALLING_SNOW_END_MS;
+};
+const LazyFallingSnowCanvas = ENABLE_FALLING_SNOW
+  ? lazy(() => import('./components/seasonal/FallingSnowCanvas'))
+  : null;
 const ChaptersView = lazy(() => loadChaptersView().then((m) => ({ default: m.ChaptersView })));
 const PracticeView = lazy(() => loadPracticeView().then((m) => ({ default: m.PracticeView })));
 const PlannerView = lazy(() => loadPlannerView().then((m) => ({ default: m.PlannerView })));
@@ -258,6 +269,47 @@ export default function App() {
     return hasActiveGuideSession() || isNotifDeepLink ? 'ready' : 'pending';
   });
   const [forceTargetsTabNonce, setForceTargetsTabNonce] = useState<number>(0);
+  const [isFallingSnowActive, setIsFallingSnowActive] = useState<boolean>(
+    () => ENABLE_FALLING_SNOW && isFallingSnowWindowActive()
+  );
+
+  useEffect(() => {
+    if (!ENABLE_FALLING_SNOW) return;
+
+    let cutoffTimer: number | undefined;
+    const syncSnowWindow = () => {
+      const active = isFallingSnowWindowActive();
+      setIsFallingSnowActive(active);
+      if (cutoffTimer !== undefined) {
+        window.clearTimeout(cutoffTimer);
+        cutoffTimer = undefined;
+      }
+      if (active) {
+        const msLeft = FALLING_SNOW_END_MS - Date.now();
+        if (msLeft > 0 && msLeft < 2_147_000_000) {
+          cutoffTimer = window.setTimeout(syncSnowWindow, msLeft + 50);
+        }
+      }
+    };
+
+    syncSnowWindow();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncSnowWindow();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      if (cutoffTimer !== undefined) {
+        window.clearTimeout(cutoffTimer);
+      }
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, []);
   const [landingTarget, setLandingTarget] = useState<BrandLogoTargetKind>('hero');
   const entranceRevealTimerRef = useRef<number | null>(null);
 
@@ -1725,6 +1777,13 @@ export default function App() {
         <div className="ambient-glow-layer ambient-glow-light" />
       </div>
 
+      {/* Fixed Full-Viewport Falling Snowflakes Overlay (lazy-loaded & auto-expires 2027-01-13T00:00:00Z) */}
+      {LazyFallingSnowCanvas && isFallingSnowActive && (
+        <Suspense fallback={null}>
+          <LazyFallingSnowCanvas />
+        </Suspense>
+      )}
+
       {/* Center-Logo Star Mode Transition Overlay */}
       <ThemeTransitionOverlay transition={modeTransition} />
 
@@ -1775,7 +1834,7 @@ export default function App() {
           currentScreen !== 'dashboard' ? 'entrance-reveal-node entrance-delay-2 ' : ''
         }${
           currentScreen === 'onboarding'
-            ? 'relative flex-1 min-h-0 w-full max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-3 overflow-y-auto overflow-x-clip flex flex-col items-center justify-start sm:justify-center'
+            ? 'relative flex-1 min-h-0 w-full max-w-4xl mx-auto px-2 sm:px-6 pt-2 pb-6 sm:py-3 overflow-y-auto overflow-x-clip flex flex-col items-center justify-start sm:justify-center'
             : 'relative flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-5 sm:pt-6 pb-24 sm:pb-28 overflow-y-auto overflow-x-clip'
         }`}
       >

@@ -654,7 +654,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </span>
                 )}
                 <InfoTooltip
-                  text="Stage-wise priority order: #1 Compulsory NCERT first across subjects, #2 Compulsory Reference Books second, then your selected optional stages in order."
+                  text="One compulsory daily target per enrolled subject. Each subject follows stage priority independently: #1 NCERT first, then #2 Reference Books once that subject's NCERT is done, followed by optional stages."
                   label="Today target explanation"
                 />
               </div>

@@ -24,6 +24,11 @@ import {
 import { Logo } from './Logo';
 import { FireFlame } from './FireFlame';
 import { ScholarBoyAvatar } from './ScholarBoyAvatar';
+import {
+  fetchGuideSpeechBlob,
+  warmUpGuideAudioElement,
+  speakFallbackMaleBrowserVoice,
+} from '../utils/guideTtsClient';
 
 interface ManualVideoTourProps {
   onProceedToDashboard: () => void;
@@ -369,6 +374,12 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
   const isMutedRef = useRef(isAudioMuted);
   isMutedRef.current = isAudioMuted;
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const activeBlobUrlRef = useRef<string | null>(null);
+  const speechAbortRef = useRef<AbortController | null>(null);
+  const fallbackCancelRef = useRef<(() => void) | null>(null);
+  const speechGenIdRef = useRef<number>(0);
+
   const currentChapter = TOUR_CHAPTERS[currentChapterIndex] || TOUR_CHAPTERS[0];
   const activeInteractionIdx = currentChapter.interactionIndex;
   const currentInteraction = GUIDE_INTERACTIONS[activeInteractionIdx] || GUIDE_INTERACTIONS[0];
@@ -389,28 +400,91 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
   }, [chapterElapsed, currentChapter.durationSeconds]);
 
   const cancelSpeech = () => {
+    speechGenIdRef.current += 1;
+    if (speechAbortRef.current) {
+      speechAbortRef.current.abort();
+      speechAbortRef.current = null;
+    }
+    if (fallbackCancelRef.current) {
+      try {
+        fallbackCancelRef.current();
+      } catch {}
+      fallbackCancelRef.current = null;
+    }
+    const el = audioRef.current;
+    if (el) {
+      try {
+        el.onended = null;
+        el.onerror = null;
+        el.pause();
+      } catch {}
+    }
+    if (activeBlobUrlRef.current) {
+      URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
     }
   };
 
+  useEffect(() => {
+    if (typeof Audio === 'undefined') return;
+    const el = new Audio();
+    el.preload = 'auto';
+    audioRef.current = el;
+    return () => {
+      try {
+        el.pause();
+      } catch {}
+      audioRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = Math.max(0.85, Math.min(1.35, playbackSpeed));
+    }
+  }, [playbackSpeed]);
+
   const speakText = (text: string, forceSpeak = false) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
     if (isMutedRef.current && !forceSpeak) return;
 
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice =
-      voices.find((v) => v.lang.toLowerCase().includes('en-in')) ||
-      voices.find((v) => v.lang.toLowerCase().includes('hi-in')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-      voices[0];
-    if (preferredVoice) utter.voice = preferredVoice;
-    utter.lang = preferredVoice?.lang || 'en-IN';
-    utter.rate = Math.max(0.85, Math.min(1.35, playbackRateRef.current));
-    utter.pitch = 1.03;
-    window.speechSynthesis.speak(utter);
+    cancelSpeech();
+    const myGenId = speechGenIdRef.current;
+    const lang = scriptLanguage === 'hinglish' ? 'hinglish' : 'en';
+    const stepKey = `video-${TOUR_CHAPTERS[currentChapterIndex]?.id || 'scene'}`;
+    const abortCtrl = new AbortController();
+    speechAbortRef.current = abortCtrl;
+
+    warmUpGuideAudioElement(audioRef.current);
+
+    void (async () => {
+      try {
+        const blob = await fetchGuideSpeechBlob(lang, stepKey, text, abortCtrl.signal);
+        if (speechGenIdRef.current !== myGenId || abortCtrl.signal.aborted) return;
+        const el = audioRef.current;
+        if (!el) return;
+
+        const blobUrl = URL.createObjectURL(blob);
+        activeBlobUrlRef.current = blobUrl;
+        el.src = blobUrl;
+        el.volume = 0.96;
+        el.muted = false;
+        el.playbackRate = Math.max(0.85, Math.min(1.35, playbackRateRef.current));
+        el.onerror = () => {
+          if (speechGenIdRef.current !== myGenId) return;
+          fallbackCancelRef.current = speakFallbackMaleBrowserVoice(text, lang, {});
+        };
+        await el.play();
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || speechGenIdRef.current !== myGenId) return;
+        fallbackCancelRef.current = speakFallbackMaleBrowserVoice(text, lang, {});
+      }
+    })();
   };
 
   useEffect(() => {

@@ -14,6 +14,7 @@ import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { getProfileStages } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { playGentleStudyChime } from '../utils/notifications';
 import {
   ChevronDown,
@@ -584,10 +585,12 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
       {/* Unified Responsive Control Center */}
       <div
         data-guide-target="chapters-controls"
-        className="relative z-30 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-2.5 sm:p-4 shadow-sm space-y-2.5"
+        className="relative z-30 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-2.5 pb-2.5 pt-5 sm:px-4 sm:pb-4 sm:pt-6 shadow-sm space-y-2.5"
       >
+        <CardSnowCap variant="wide" className="rounded-t-2xl" />
+        <CardSectionSnowfall density="hero" className="rounded-t-2xl" />
         {/* MOBILE / SMALL SCREEN HEADER (< lg): Custom Subject Picker + Search Icon + Filter Icon */}
-        <div className="flex lg:hidden items-center gap-2 min-w-0">
+        <div className="relative z-30 flex lg:hidden items-center gap-2 min-w-0">
           <SubjectDropdownPicker
             selectedSubjectId={selectedSubjectId}
             enrolledSubjectsList={enrolledSubjectsList}
@@ -762,7 +765,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
         )}
 
         {/* DESKTOP HEADER (>= lg): Full inline unified toolbar */}
-        <div className="hidden lg:block space-y-2.5">
+        <div className="relative z-30 hidden lg:block space-y-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
               <div className="flex items-center gap-2">

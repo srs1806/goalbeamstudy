@@ -10,6 +10,7 @@ import {
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { getChapterPriorityZone, PRIORITY_ZONE_META } from '../data/priorityZones';
 import { updateStreak } from '../utils/storage';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { mergeMistakesIntoBank } from './practice/mistakeUtils';
 import {
   buildDigrajChapterTest,
@@ -243,9 +244,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {/* Compact Header Banner */}
       <div
         data-guide-target="practice-controls"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-2.5"
+        className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm space-y-2.5"
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <CardSnowCap variant="wide" />
+        <CardSectionSnowfall density="hero" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-[var(--text-muted)] mb-0.5">
               Class 10 {profile.board || 'CBSE'} · Social Science Practice

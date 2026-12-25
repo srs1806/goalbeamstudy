@@ -9,6 +9,7 @@ import {
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import { BoardPracticeTab, LanguageMode, Profile, Subject } from '../types/tracker';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import {
   BookOpen,
   Search,
@@ -738,9 +739,11 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       {/* Compact Unified Resource Finder Header */}
       <div
         data-guide-target="resources-controls"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-1.5"
+        className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm space-y-1.5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardSnowCap variant="wide" />
+        <CardSectionSnowfall density="hero" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen className="w-5 h-5 text-[var(--accent-primary)] shrink-0" />
             <h1 className="text-lg sm:text-xl font-black tracking-tight text-[var(--text-primary)] truncate">

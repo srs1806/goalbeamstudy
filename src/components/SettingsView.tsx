@@ -17,6 +17,7 @@ import {
   sortStagesByPriority,
 } from '../data/stagesCatalog';
 import { getDynamicAcademicYear } from '../utils/academicYear';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import {
   Type,
   Check,
@@ -744,9 +745,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
          ======================================================== */}
       <div
         data-guide-target="settings-workspace"
-        className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-sm"
+        className="relative z-20 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] px-3.5 pb-3 pt-5 sm:px-4 sm:pb-3.5 sm:pt-6 shadow-sm"
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <CardSnowCap variant="wide" className="rounded-t-xl" />
+        <CardSectionSnowfall density="hero" className="rounded-t-xl" />
+        <div className="relative z-30 flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Identity Summary */}
           <div className="flex items-center gap-3 min-w-0">
             <ScholarBoyAvatar size="md" className="shrink-0" />

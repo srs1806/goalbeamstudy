@@ -5,6 +5,7 @@ import { buildSuggestedExamDateSheet } from '../data/plannerPresets';
 import { getLocalStudyDateKey } from '../utils/storage';
 import { CalendarDays, RotateCcw, BookOpen } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
+import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 
 interface PlannerViewProps {
   profile: Profile;
@@ -90,9 +91,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       {/* Compact Header */}
       <div
         data-guide-target="planner-workspace"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
-        <div className="min-w-0 space-y-1">
+        <CardSnowCap variant="wide" />
+        <CardSectionSnowfall density="hero" />
+        <div className="relative z-10 min-w-0 space-y-1">
           <p className="text-[11px] font-semibold text-[var(--text-muted)]">
             {todayKey} · Live Board Countdown
           </p>
@@ -121,9 +124,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       {/* Board Exam Date-Sheet Section */}
       <div
         data-guide-target="planner-datesheet"
-        className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4"
+        className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] px-4 pb-4 pt-5 sm:px-5 sm:pb-5 sm:pt-6 shadow-sm space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardSnowCap variant="wide" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarDays className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
             <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)]">

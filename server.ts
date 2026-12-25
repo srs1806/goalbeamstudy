@@ -1393,37 +1393,44 @@ TASK:
 
 // ============================================================================
 // 6.6 Gemini AI Voice TTS for Interactive On-Page Website Guide
-// Locked Model: gemini-3.8-flash-tts (v1beta, audio/wav, Puck Only) — never swaps voices mid-tour
+// Primary Model: gemini-3.8-flash-lite-tts (Interactions API, v1beta, audio/wav, Puck Only)
+// Consistent single voice + explicit Indian English / Hindi language tags & calm mentor tone
 // Layers: Memory LRU + .tts-cache Disk Persistence + Serialized Queue + Smart RPM Retry
 // ============================================================================
 type GuideTtsLang = 'hi' | 'hinglish' | 'en';
 
-const GUIDE_TTS_VOICE_MAP: Record<GuideTtsLang, { voiceName: 'Puck'; style: string }> = {
+const GUIDE_TTS_VOICE_MAP: Record<
+  GuideTtsLang,
+  { voiceName: 'Puck'; language: 'en-IN' | 'hi-IN'; style: string }
+> = {
   en: {
     voiceName: 'Puck',
+    language: 'en-IN',
     style:
-      'Friendly, warm, expressive human mentor speaking directly to a student with lively natural inflection, gentle pauses for breath, conversational warmth, and encouraging energy—never flat or robotic',
+      'Calm, clear, warm Indian English mentor speaking at a steady, easy-to-understand pace with crisp pronunciation, gentle natural pauses between phrases, and friendly confidence—never rushed, breathy, or robotic',
   },
   hi: {
     voiceName: 'Puck',
+    language: 'hi-IN',
     style:
-      'Warm, expressive, friendly Indian human mentor speaking natural everyday Hindi with genuine enthusiasm, natural breathing pauses, lively emphasis on key words, and encouraging warmth—never stiff or announcer-like',
+      'Calm, clear, warm Indian mentor speaking natural everyday Hindi at a steady, easy-to-understand pace with crisp pronunciation, gentle natural pauses between sentences, and encouraging clarity—never rushed, stiff, or announcer-like',
   },
   hinglish: {
     voiceName: 'Puck',
+    language: 'hi-IN',
     style:
-      'Warm, relatable, friendly Indian human mentor speaking relaxed conversational Hindi and English (Hinglish) with natural smiles, lively emphasis, gentle breath pauses, and genuine warmth—never flat or robotic',
+      'Calm, clear, friendly Indian mentor speaking natural conversational Hindi and English (Hinglish) at a steady, easy-to-understand pace with crisp pronunciation of both Hindi and English words and gentle natural pauses—never rushed or robotic',
   },
 };
 
 const GUIDE_TTS_CACHE_MAX = 240;
 const GUIDE_TTS_DISK_DIR = path.resolve(__dirname, '.tts-cache');
-const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 1500;
-const GUIDE_TTS_MODELS = ['gemini-3.8-flash-tts'] as const;
+const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 450;
+const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
 type GuideTtsModelName = (typeof GUIDE_TTS_MODELS)[number];
 
 const guideTtsWavCache = new Map<string, Buffer>();
-const guideTtsInFlight = new Map<string, Promise<Buffer>>();
+const guideTtsInFlight = new Map<string, Promise<{ buf: Buffer; model: GuideTtsModelName }>>();
 const guideTtsRateLimits = new Map<string, number[]>();
 const guideTtsModelCooldownUntil = new Map<GuideTtsModelName, number>();
 let cachedGuideTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
@@ -1638,48 +1645,49 @@ async function generateGuideWavWithModel(
   model: GuideTtsModelName,
   text: string,
   voiceName: 'Puck',
+  language: 'en-IN' | 'hi-IN',
   style: string
 ): Promise<Buffer> {
-  const client = getGuideTtsClient();
+  const audioAi = getGuideTtsClient();
   const maxAttempts = 2;
   let lastErr: unknown;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      const response = await enqueueGuideTtsUpstream(() =>
+      const interaction = await enqueueGuideTtsUpstream(() =>
         withTimeoutMs(
-          client.models.generateContent({
+          audioAi.interactions.create({
             model,
-            contents: [
+            input: [
               {
-                role: 'user',
-                parts: [{ text, speechMetadata: { style } } as any],
+                type: 'text',
+                text,
+                annotations: [
+                  {
+                    type: 'speech_metadata',
+                    style,
+                  },
+                ],
               },
             ],
-            config: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName },
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [
+                {
+                  language,
+                  voice: voiceName,
                 },
-              },
+              ],
             },
-          }),
-          20000,
+            store: false,
+          } as any),
+          22000,
           `Gemini Guide TTS (${model})`
         )
       );
 
-      const parts = response?.candidates?.[0]?.content?.parts || [];
-      let base64Audio: string | undefined;
-      for (const part of parts) {
-        if (part?.inlineData?.data && typeof part.inlineData.data === 'string') {
-          base64Audio = part.inlineData.data;
-          break;
-        }
-      }
-
-      if (!base64Audio) {
+      const base64Audio = (interaction as any)?.output_audio?.data;
+      if (!base64Audio || typeof base64Audio !== 'string') {
         throw new Error('TTS model returned empty audio payload.');
       }
 
@@ -1693,12 +1701,12 @@ async function generateGuideWavWithModel(
       if (isQuotaOrRateLimitError(err)) {
         const daily = isDailyQuotaExhaustion(err);
         const rawDelay = parseRawRetryDelaySeconds(err);
-        if (!daily && attempt < maxAttempts - 1 && (rawDelay === null || rawDelay <= 12)) {
-          const waitMs = Math.min(12500, Math.max(2000, (rawDelay ?? 3) * 1000 + 300));
+        if (!daily && attempt < maxAttempts - 1 && (rawDelay === null || rawDelay <= 10)) {
+          const waitMs = Math.min(10500, Math.max(1500, (rawDelay ?? 2) * 1000 + 250));
           await new Promise((resolve) => setTimeout(resolve, waitMs));
           continue;
         }
-        const retrySecs = daily ? 300 : Math.min(20, Math.max(8, rawDelay ?? 12));
+        const retrySecs = daily ? 120 : Math.min(12, Math.max(5, rawDelay ?? 8));
         guideTtsModelCooldownUntil.set(model, Date.now() + retrySecs * 1000);
         if (err && typeof err === 'object') {
           err.isDailyQuota = daily;
@@ -1707,7 +1715,7 @@ async function generateGuideWavWithModel(
         throw err;
       }
       if (attempt < maxAttempts - 1 && isTransientNonQuotaTtsError(err)) {
-        const delayMs = 450 + Math.floor(Math.random() * 200);
+        const delayMs = 350 + Math.floor(Math.random() * 200);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         continue;
       }
@@ -1720,25 +1728,27 @@ async function generateGuideWavWithModel(
 async function generateGuideWavWithRetry(
   text: string,
   voiceName: 'Puck',
+  language: 'en-IN' | 'hi-IN',
   style: string
-): Promise<Buffer> {
+): Promise<{ buf: Buffer; model: GuideTtsModelName }> {
   const now = Date.now();
   let lastErr: unknown;
   let allQuotaExhausted = true;
-  let minRemainingRetrySecs = 12;
+  let minRemainingRetrySecs = 8;
 
   for (const model of GUIDE_TTS_MODELS) {
     const cooldownUntil = guideTtsModelCooldownUntil.get(model) || 0;
     if (now < cooldownUntil) {
       minRemainingRetrySecs = Math.max(
-        5,
+        3,
         Math.min(minRemainingRetrySecs, Math.ceil((cooldownUntil - now) / 1000))
       );
       continue;
     }
 
     try {
-      return await generateGuideWavWithModel(model, text, voiceName, style);
+      const buf = await generateGuideWavWithModel(model, text, voiceName, language, style);
+      return { buf, model };
     } catch (err) {
       lastErr = err;
       if (!isQuotaOrRateLimitError(err)) {
@@ -1804,10 +1814,10 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
       ? (rawLangInput as GuideTtsLang)
       : 'en';
 
-  const { voiceName, style } = GUIDE_TTS_VOICE_MAP[lang];
+  const { voiceName, language, style } = GUIDE_TTS_VOICE_MAP[lang];
   const cacheKey = crypto
     .createHash('sha256')
-    .update(JSON.stringify({ v: 4, lang, voiceName, style, text: cleanText }))
+    .update(JSON.stringify({ v: 5, lang, language, voiceName, style, text: cleanText }))
     .digest('hex');
 
   const cachedBuf = guideTtsWavCache.get(cacheKey);
@@ -1831,11 +1841,11 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
   try {
     let pending = guideTtsInFlight.get(cacheKey);
     if (!pending) {
-      pending = generateGuideWavWithRetry(cleanText, voiceName, style)
-        .then((wavBuf) => {
-          setGuideTtsCache(cacheKey, wavBuf);
-          writeGuideTtsDiskCache(cacheKey, wavBuf);
-          return wavBuf;
+      pending = generateGuideWavWithRetry(cleanText, voiceName, language, style)
+        .then((result) => {
+          setGuideTtsCache(cacheKey, result.buf);
+          writeGuideTtsDiskCache(cacheKey, result.buf);
+          return result;
         })
         .finally(() => {
           guideTtsInFlight.delete(cacheKey);
@@ -1843,11 +1853,12 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
       guideTtsInFlight.set(cacheKey, pending);
     }
 
-    const wavBuffer = await pending;
+    const result = await pending;
     res.setHeader('Content-Type', 'audio/wav');
     res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Guide-TTS-Model', result.model);
     res.setHeader('X-Guide-TTS-Cache', stepId ? `miss:${stepId}` : 'miss');
-    return res.status(200).send(wavBuffer);
+    return res.status(200).send(result.buf);
   } catch (err: any) {
     const isQuota = isQuotaOrRateLimitError(err);
     const isDailyQuota = Boolean(err?.isDailyQuota) || isDailyQuotaExhaustion(err);
