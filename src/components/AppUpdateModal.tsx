@@ -8,6 +8,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { PendingAppUpdateSummary, AppUpdateChangeItem } from '../data/appUpdates';
+import { getAppAssetUrl } from '../utils/seoMetadata';
 import logoImg256 from '../assets/logo-256.png';
 
 interface AppUpdateModalProps {
@@ -85,9 +86,13 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
               <img
-                src={logoImg256}
+                src={getAppAssetUrl('logo.png')}
                 alt="Goalbeam Logo"
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (target.src !== logoImg256) target.src = logoImg256;
+                }}
               />
             </div>
             <div className="min-w-0">

@@ -1409,13 +1409,13 @@ html.theme-light .nav-3d-button-inactive {
   border-width: 2px !important;
 }
 
-/* Native View Transitions API custom styling (chapter target redirect only) */
+/* Native View Transitions API custom styling (smooth crossfade + subtle scale) */
 ::view-transition-old(root) {
-  animation: 0.2s ease-out both fade-out-subtle;
+  animation: 0.24s cubic-bezier(0.22, 1, 0.36, 1) both fade-out-subtle;
 }
 
 ::view-transition-new(root) {
-  animation: 0.2s ease-out both fade-in-subtle;
+  animation: 0.28s cubic-bezier(0.22, 1, 0.36, 1) both fade-in-subtle;
 }
 
 /* ============================================================================
@@ -2319,4 +2319,103 @@ html.theme-light .festive-micro-bulb {
     animation: none !important;
     opacity: 0.95;
   }
+  .screen-stage-enter,
+  .animate-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
+
+/* ============================================================================
+   SMOOTH SCREEN, MODAL, DRAWER & DROPDOWN TRANSITIONS
+   (Provides real GPU-accelerated animations for animate-in utilities in TW v4)
+   ============================================================================ */
+@keyframes gb-screen-glide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gb-ui-enter {
+  0% {
+    opacity: var(--gb-enter-opacity, 1);
+    transform: translate3d(var(--gb-enter-x, 0), var(--gb-enter-y, 0), 0)
+      scale(var(--gb-enter-scale, 1));
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.screen-stage-enter {
+  animation: gb-screen-glide-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-in {
+  --gb-enter-opacity: 1;
+  --gb-enter-x: 0px;
+  --gb-enter-y: 0px;
+  --gb-enter-scale: 1;
+  --gb-enter-duration: 260ms;
+  animation: gb-ui-enter var(--gb-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.fade-in {
+  --gb-enter-opacity: 0;
+}
+
+.zoom-in-95 {
+  --gb-enter-scale: 0.96;
+}
+
+.slide-in-from-top {
+  --gb-enter-y: -14px;
+}
+
+.slide-in-from-top-2 {
+  --gb-enter-y: -8px;
+}
+
+.slide-in-from-top-3 {
+  --gb-enter-y: -12px;
+}
+
+.slide-in-from-bottom {
+  --gb-enter-y: 18px;
+}
+
+.slide-in-from-bottom-2 {
+  --gb-enter-y: 8px;
+}
+
+.slide-in-from-bottom-3 {
+  --gb-enter-y: 12px;
+}
+
+.animate-in.duration-150 {
+  --gb-enter-duration: 200ms;
+}
+
+.animate-in.duration-200 {
+  --gb-enter-duration: 250ms;
+}
+
+.animate-in.duration-300 {
+  --gb-enter-duration: 340ms;
+}
+
+/* Smooth accordion & button tactile transitions */
+html,
+body {
+  scroll-behavior: smooth;
+}
+

@@ -10,6 +10,7 @@ import {
   Compass,
   CheckCircle2,
   Sparkles,
+  ExternalLink,
 } from 'lucide-react';
 import { InAppReaderDocument } from '../data/inAppResourceReader';
 
@@ -123,6 +124,19 @@ export const InAppDocumentReaderModal: React.FC<InAppDocumentReaderModalProps> =
                 <Compass className="w-3.5 h-3.5 shrink-0" />
                 <span>Start DIGRAJ SINGH RAJPUT test</span>
               </button>
+            )}
+
+            {doc.officialUrl && /^https?:\/\//i.test(doc.officialUrl) && (
+              <a
+                href={doc.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onRecordStudyActivity?.()}
+                className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>Open Official Source</span>
+              </a>
             )}
 
             <button

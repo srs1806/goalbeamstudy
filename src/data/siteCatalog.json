@@ -10,6 +10,8 @@
   "fallbackUrl": "https://ais-pre-6w7glvhulcqoh47lsmotwo-231466351973.asia-east1.run.app",
   "srsHubUrl": "https://srshub.ai.studio/",
   "srsHubLabel": "SRS Hub",
+  "feedbackUrl": "https://forms.gle/eewfQ26Tv169FLrQ9",
+  "feedbackLabel": "Feedback & Contact Us",
   "themeColor": "#060a13",
   "logoPath": "logo.png",
   "bannerPath": "share-banner.png",
@@ -52,8 +54,9 @@
   "shareHighlights": [
     "54 CBSE Subjects & Chapters with Red/Yellow/Green zones & Fast Catch-Up",
     "DIGRAJ SINGH RAJPUT SST Tests (Chapter-wise & Book-wise History, Geography, Civics & Economics)",
-    "100% In-App Resource Vault (Official Portals, 2026-27 SQPs, Topper Copies, 10-Yr PYQs & Visual SST Map Atlas)",
-    "Exam Date-Sheet Countdown, 3 Official CBSE Mediums (English, Hindi, Urdu), Streaks & Cloud Sync",
+    "Direct Official CBSE, NCERT & DIKSHA Portals, 2026-27 SQPs, Topper Copies, 10-Yr PYQs & SST Map Atlas inside Social Science",
+    "Exam Date-Sheet Countdown, 3 Official CBSE Mediums (English, Hindi, Urdu), Direct App Install, Feedback Form & Cloud Sync",
+    "Feedback & Contact Us: https://forms.gle/eewfQ26Tv169FLrQ9",
     "Explore more websites by Shahid Shaikh on SRS Hub (https://srshub.ai.studio/)"
   ],
   "showcasePhrases": [
@@ -124,9 +127,9 @@
         "hinglish": "Themes & Share Bar"
       },
       "narrations": {
-        "en": "Up top, switch between Dusk and Pearl modes, install Goalbeam offline, visit SRS Hub for more websites, or share the live banner with both URLs and message together.",
-        "hi": "ऊपर हेडर से डस्क और पर्ल मोड बदलें, इसे ऑफलाइन ऐप बनाएं, अन्य वेबसाइट के लिए एसआरएस हब खोलें, या बैनर और दोनों लिंक एक साथ शेयर करें।",
-        "hinglish": "Upar header se Dusk aur Pearl modes switch karein, app install karein, SRS Hub par doosri websites dekhein, ya banner aur dono links ek saath share karein."
+        "en": "From the top bar, switch between Dusk and Pearl themes, install Goalbeam directly to your device, or share the banner and link together.",
+        "hi": "ऊपर हेडर से डस्क और पर्ल थीम बदलें, ऐप को सीधे अपने फोन या कंप्यूटर में इंस्टॉल करें, या बैनर और लिंक एक साथ शेयर करें।",
+        "hinglish": "From the top bar, switch Dusk and Pearl themes, install Goalbeam directly on your device, or share the banner and link together."
       }
     },
     {
@@ -249,9 +252,9 @@
         "hinglish": "Resources & SST Maps"
       },
       "narrations": {
-        "en": "Resource Finder puts Official CBSE Portals, NCERT notes, SQPs, PYQs, Digraj SST launcher, and zoomable India SST map images in one unified screen without redirects.",
-        "hi": "रिसोर्स फाइंडर में ही आधिकारिक सीबीएसई पोर्टल, नोट्स, सैंपल पेपर, दिगराज टेस्ट लॉन्चर और हाई-रिज़ॉल्यूशन एसएसटी मैप एक साथ बिना रीडायरेक्ट मिलते हैं।",
-        "hinglish": "Resource Finder ke andar hi Official CBSE Portals, notes, SQPs, PYQs, Digraj SST launcher aur clear SST Map images bina redirect ke milte hain."
+        "en": "Resource Finder links directly to official CBSE, NCERT, and Diksha portals, sample papers, and past papers. Inside Social Science, you also get the Visual India Map Atlas.",
+        "hi": "रिसोर्स फाइंडर में आधिकारिक सीबीएसई, एनसीईआरटी और दीक्षा पोर्टल के असली लिंक, सैंपल पेपर और पिछले वर्षों के प्रश्नपत्र मिलते हैं। सोशल साइंस के अंदर इंडिया मैप एटलस भी है।",
+        "hinglish": "Resource Finder gives real links to official CBSE, NCERT, and Diksha portals, sample papers, and past papers. Inside Social Science, open the Visual India Map Atlas."
       }
     },
     {
@@ -324,9 +327,9 @@
         "hinglish": "Settings & Sync"
       },
       "narrations": {
-        "en": "In Profile Settings, choose official CBSE English, Hindi, or Urdu mediums, read syllabus guides in-app, and sync across devices.",
-        "hi": "प्रोफाइल सेटिंग्स में सीबीएसई के अंग्रेज़ी, हिंदी या उर्दू माध्यम चुनें, ऐप के अंदर सिलेबस पढ़ें और क्लाउड सिंक जोड़ें।",
-        "hinglish": "Profile Settings mein official CBSE English, Hindi ya Urdu medium chunein, in-app syllabus dekhein aur cloud sync karein."
+        "en": "In Profile Settings, choose English, Hindi, or Urdu medium, sync across devices, or send suggestions through the Feedback and Contact Us form.",
+        "hi": "प्रोफाइल सेटिंग्स में अंग्रेज़ी, हिंदी या उर्दू माध्यम चुनें, क्लाउड सिंक जोड़ें, और फीडबैक व कॉन्टैक्ट फॉर्म से अपने सुझाव भेजें।",
+        "hinglish": "In Profile Settings, choose English, Hindi, or Urdu medium, turn on cloud sync, or share your thoughts using the Feedback and Contact Us form."
       }
     },
     {

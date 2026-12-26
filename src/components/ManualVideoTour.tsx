@@ -102,21 +102,21 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
   },
   {
     id: 'tab_resources',
-    title: '03. In-App Resources & SST Map Atlas',
-    shortTitle: 'In-App Vault',
+    title: '03. Official CBSE, NCERT & DIKSHA Links',
+    shortTitle: 'Official Vault',
     timestamp: '00:38',
     durationSeconds: 20,
     icon: '📑',
-    headline: '100% In-App Official Portals, Notes, PYQs & Visual SST Map Atlas',
+    headline: 'Direct Official CBSE, NCERT & DIKSHA Links · SST Map Atlas Inside SST',
     stepCallouts: [
-      'All 9 CBSE Official Portals Inside App',
-      'Zoomable Class 10 India SST Map Images',
-      'Zero External Redirects · Instant PDF Reader',
+      'Real Links to All 9 Official Portals',
+      'Direct Official SQPs, PYQs & NCERT PDFs',
+      'Visual India Map Atlas Inside SST',
     ],
     spokenScriptHinglish:
-      'Resources Vault me ab sabhi Official CBSE Portals, Notes, Sample Papers, PYQs aur high-resolution Class 10 India SST Map images seedhe app ke andar khulti hain — bina kisi external redirect ke!',
+      'Resources Vault me ab sabhi 9 official CBSE, NCERT aur DIKSHA portals ke real direct links milte hain. Visual India Map Atlas seedha Social Science subject ke andar available hai!',
     spokenScriptEnglish:
-      'Every CBSE Official Portal, NCERT note, Sample Question Paper, PYQ pack, and high-resolution Class 10 SST India Map image opens directly inside Goalbeam with zero external redirects.',
+      'Every CBSE, NCERT, and DIKSHA portal, sample paper, and past paper opens directly via real official links. The Visual India Map Atlas now lives right inside the Social Science subject.',
     interactionIndex: 2,
   },
   {
@@ -254,9 +254,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
     questionEnglish: 'Q3: Which upgrade in the In-App Resources Vault helps you most?',
     options: [
       {
-        label: '100% In-App Readers (No Redirects)',
-        replyHinglish: 'Sahi kaha! Official portals, notes aur SQPs ab seedhe GOALBEAM ke andar khulte hain.',
-        replyEnglish: 'Spot on! Every official portal, note, and SQP opens right inside Goalbeam.',
+        label: 'Real Official Portal Links',
+        replyHinglish: 'Sahi kaha! Official CBSE, NCERT aur DIKSHA links seedhe yahan se khulte hain.',
+        replyEnglish: 'Spot on! Every official CBSE, NCERT, and DIKSHA portal opens directly via real links.',
       },
       {
         label: 'Visual India SST Map Atlas',
@@ -790,8 +790,8 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">100% In-App Resource Vault (Zero External Redirects)</span>
-                      <span className="text-[11px] text-emerald-400 font-bold">In-App Reader ✓</span>
+                      <span className="font-bold text-white">Real Official CBSE, NCERT &amp; DIKSHA Links</span>
+                      <span className="text-[11px] text-emerald-400 font-bold">Direct Links ✓</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
                       <div className="py-1.5 rounded bg-cyan-500/20 text-cyan-300">9 CBSE Portals</div>

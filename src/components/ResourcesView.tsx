@@ -35,7 +35,7 @@ import {
   Circle,
   Compass,
   Lock,
-  ZoomIn,
+  ExternalLink,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -55,12 +55,11 @@ import {
 } from '../data/sstStudyPack';
 import {
   IN_APP_OFFICIAL_PORTALS,
-  SST_VISUAL_MAP_ATLAS,
   InAppReaderDocument,
-  SstMapVisualAtlasItem,
   buildInAppDocumentFromResource,
 } from '../data/inAppResourceReader';
 import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
+import { SstMapAtlasWidget } from './SstMapAtlasWidget';
 
 interface ResourcesViewProps {
   profile?: Profile;
@@ -395,10 +394,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   const [addSubjectSelectedChapters, setAddSubjectSelectedChapters] = useState<string[]>([]);
   const [addSubjectChapterSearch, setAddSubjectChapterSearch] = useState<string>('');
 
-  // In-App Document Reader & Visual Map Atlas Lightbox state (zero external redirects)
+  // In-App Document Reader state (optional local notes viewer)
   const [activeInAppDoc, setActiveInAppDoc] = useState<InAppReaderDocument | null>(null);
-  const [activeAtlasId, setActiveAtlasId] = useState<string>(SST_VISUAL_MAP_ATLAS[0].id);
-  const [zoomedMapAtlas, setZoomedMapAtlas] = useState<SstMapVisualAtlasItem | null>(null);
 
   // Google Search Data live sync state inside Step 4 (renders strictly in-app)
   const [isGoogleSyncLoading, setIsGoogleSyncLoading] = useState<boolean>(false);
@@ -1622,12 +1619,13 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Mobile Stacked Resource Cards (100% In-App Readers) */}
+              {/* Mobile Stacked Resource Cards (Real Official Links & PDFs) */}
               <div className="md:hidden space-y-2.5">
                 {filteredResources.map((res: ResourceItem) => {
                   const subColor = getSubjectColor(res.subjectId);
                   const primarySubLinks = res.subLinks?.filter((sl) => sl.type !== 'ms') || [];
                   const msSubLinks = res.subLinks?.filter((sl) => sl.type === 'ms') || [];
+                  const hasRealPrimaryUrl = Boolean(res.url && /^(https?:\/\/|\/)/i.test(res.url));
 
                   const openPrimary = (customLabel?: string) => {
                     onRecordStudyActivity?.();
@@ -1642,40 +1640,28 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     setActiveInAppDoc(doc);
                   };
 
-                  const openMs = (customLabel?: string) => {
-                    onRecordStudyActivity?.();
-                    const doc = buildInAppDocumentFromResource(res, 'ms');
-                    if (customLabel) {
-                      doc.title = `${res.title} — ${customLabel}`;
-                    }
-                    setActiveInAppDoc(doc);
-                  };
-
-                  const openPortalGuide = () => {
-                    onRecordStudyActivity?.();
-                    setActiveInAppDoc(buildInAppDocumentFromResource(res, 'portal'));
-                  };
-
                   const primaryActionLabel =
                     res.id === 'dsr_official_test_series_mcq'
                       ? 'Start DIGRAJ Test'
                       : res.category === 'digraj_singh_rajput'
                       ? 'Open SST Pack'
                       : res.category === 'revision_notes'
-                      ? 'Read Notes'
+                      ? 'Open Notes'
                       : res.category === 'extra_qa'
-                      ? 'Read Extra Q&A'
+                      ? 'Open Extra Q&A'
                       : res.category === 'cbse_pyq'
-                      ? 'Open PYQ Pack'
+                      ? 'Open Official PYQ'
                       : res.category === 'ncert_books'
-                      ? 'Read NCERT Guide'
+                      ? 'Open NCERT Book'
                       : res.category === 'ncert_solutions' || res.category === 'reference_books'
-                      ? 'Read Solutions'
+                      ? 'Open Solutions'
                       : res.category === 'cbse_topper_answers'
-                      ? 'View Topper Rules'
+                      ? 'Topper Answer PDF'
                       : res.category === 'cbse_sqp'
-                      ? 'Open SQP Blueprint'
-                      : 'Open In-App';
+                      ? 'Open Official SQP'
+                      : res.category === 'cbse_circulars'
+                      ? 'Open Circular'
+                      : 'Open Official Link';
 
                   return (
                     <div
@@ -1715,58 +1701,40 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[var(--border-color)]/60">
-                        {res.studySheetId || res.opensMapChecklist ? (
-                          <>
-                            {res.studySheetId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleOpenStudySheet(
-                                    res.studySheetId!,
-                                    res.id.includes('pyq') || res.id.includes('extra_qa')
-                                      ? 'sureshot'
-                                      : 'notes'
-                                  )
-                                }
-                                className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] items-center gap-1 cursor-pointer hover:opacity-90"
-                              >
-                                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                                <span>
-                                  {res.id.includes('pyq') || res.id.includes('extra_qa')
-                                    ? 'Sure-Shot Q&As'
-                                    : 'Notes & Mind Map'}
-                                </span>
-                              </button>
-                            )}
-                            {res.opensMapChecklist && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setShowMapChecklistPanel(true);
-                                  document.getElementById('sst-map-atlas-panel')?.scrollIntoView({
-                                    behavior: 'smooth',
-                                    block: 'start',
-                                  });
-                                }}
-                                className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] font-bold text-[11px] items-center gap-1 cursor-pointer"
-                              >
-                                <MapPin className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                                <span>Visual Map Atlas</span>
-                              </button>
-                            )}
-                          </>
+                        {res.id === 'dsr_official_test_series_mcq' ? (
+                          <button
+                            type="button"
+                            onClick={() => openPrimary()}
+                            className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] items-center gap-1 hover:opacity-90 cursor-pointer"
+                          >
+                            <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Start DIGRAJ Test</span>
+                          </button>
                         ) : primarySubLinks.length > 0 ? (
                           primarySubLinks.map((sl, idx) => (
-                            <button
+                            <a
                               key={idx}
-                              type="button"
-                              onClick={() => openPrimary(sl.label.replace(' (PDF)', ''))}
+                              href={sl.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => onRecordStudyActivity?.()}
                               className="px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] inline-flex items-center gap-1 hover:opacity-90 cursor-pointer"
                             >
-                              <FileText className="w-3.5 h-3.5 shrink-0" />
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span>{sl.label.replace(' (PDF)', '')}</span>
-                            </button>
+                            </a>
                           ))
+                        ) : hasRealPrimaryUrl ? (
+                          <a
+                            href={res.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => onRecordStudyActivity?.()}
+                            className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] items-center gap-1 hover:opacity-90 cursor-pointer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span>{primaryActionLabel}</span>
+                          </a>
                         ) : (
                           <button
                             type="button"
@@ -1778,72 +1746,99 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                           </button>
                         )}
 
-                        {res.studySheetId ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenStudySheet(res.studySheetId!, 'mindmap')}
-                              className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] font-bold text-[11px] items-center gap-1 cursor-pointer transition-colors"
-                            >
-                              <GitBranch className="w-3 h-3 text-cyan-400 shrink-0" />
-                              <span>Mind Map</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenStudySheet(res.studySheetId!, 'video')}
-                              className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-emerald-400 text-emerald-400 font-bold text-[11px] items-center gap-1 cursor-pointer transition-colors"
-                            >
-                              <PlayCircle className="w-3 h-3 shrink-0" />
-                              <span>Topic Guide</span>
-                            </button>
-                          </>
-                        ) : msSubLinks.length > 0 ? (
+                        {res.opensMapChecklist && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedSubject('sst');
+                              setShowMapChecklistPanel(true);
+                              window.setTimeout(() => {
+                                document.getElementById('sst-map-atlas-panel')?.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'start',
+                                });
+                              }, 60);
+                            }}
+                            className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] font-bold text-[11px] items-center gap-1 cursor-pointer"
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                            <span>SST Map Atlas</span>
+                          </button>
+                        )}
+
+                        {res.studySheetId && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenStudySheet(
+                                res.studySheetId!,
+                                res.id.includes('pyq') || res.id.includes('extra_qa')
+                                  ? 'sureshot'
+                                  : 'notes'
+                              )
+                            }
+                            className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] font-bold text-[11px] items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <BookOpen className="w-3 h-3 text-cyan-400 shrink-0" />
+                            <span>Quick Sheet</span>
+                          </button>
+                        )}
+
+                        {msSubLinks.length > 0 ? (
                           msSubLinks.map((sl, idx) => (
-                            <button
+                            <a
                               key={idx}
-                              type="button"
-                              onClick={() => openMs(sl.label.replace(' (PDF)', ''))}
+                              href={sl.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => onRecordStudyActivity?.()}
                               className="px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/60 text-emerald-300 font-extrabold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                             >
                               <FileCheck2 className="w-3 h-3 shrink-0" />
                               <span>{sl.label.replace(' (PDF)', '')}</span>
-                            </button>
+                            </a>
                           ))
                         ) : res.markingSchemeUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => openMs()}
+                          <a
+                            href={res.markingSchemeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => onRecordStudyActivity?.()}
                             className="inline-flex px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/60 text-emerald-300 font-extrabold text-[11px] items-center gap-1 cursor-pointer"
                           >
                             <FileCheck2 className="w-3 h-3 shrink-0" />
-                            <span>{res.category === 'revision_notes' ? 'Quick Summary' : 'Answers Key'}</span>
-                          </button>
+                            <span>{res.category === 'revision_notes' ? 'Quick Summary' : 'Marking Scheme'}</span>
+                          </a>
                         ) : null}
 
-                        <button
-                          type="button"
-                          onClick={openPortalGuide}
-                          className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-blue-400 text-[var(--text-secondary)] font-bold text-[11px] items-center gap-1 transition-colors cursor-pointer"
-                        >
-                          <BookOpen className="w-3 h-3 text-cyan-400 shrink-0" />
-                          <span>In-App Guide</span>
-                        </button>
+                        {res.officialPortalUrl && /^https?:\/\//i.test(res.officialPortalUrl) && (
+                          <a
+                            href={res.officialPortalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => onRecordStudyActivity?.()}
+                            className="inline-flex px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/60 hover:border-blue-400 text-[var(--text-secondary)] font-bold text-[11px] items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <Globe className="w-3 h-3 text-cyan-400 shrink-0" />
+                            <span>Official Portal</span>
+                          </a>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Desktop Multi-Column Resource Table (100% In-App Readers) */}
+              {/* Desktop Multi-Column Resource Table (Real Official Links & PDFs) */}
               <div className="hidden md:block overflow-x-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-sm">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-b border-[var(--border-color)] text-[11px] uppercase tracking-wider font-extrabold">
                       <th className="py-2.5 px-3 whitespace-nowrap">Subject &amp; Code</th>
                       <th className="py-2.5 px-3 whitespace-nowrap min-w-[200px]">Document / Session</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap text-center">In-App Material</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap text-center">Official Link / PDF</th>
                       <th className="py-2.5 px-3 whitespace-nowrap text-center">Answers / Marking Scheme</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap text-center">Syllabus &amp; Source Guide</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap text-center">Official Portal</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-color)]">
@@ -1851,6 +1846,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                       const subColor = getSubjectColor(res.subjectId);
                       const primarySubLinks = res.subLinks?.filter((sl) => sl.type !== 'ms') || [];
                       const msSubLinks = res.subLinks?.filter((sl) => sl.type === 'ms') || [];
+                      const hasRealPrimaryUrl = Boolean(res.url && /^(https?:\/\/|\/)/i.test(res.url));
 
                       const openPrimary = (customLabel?: string) => {
                         onRecordStudyActivity?.();
@@ -1859,15 +1855,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                           return;
                         }
                         const doc = buildInAppDocumentFromResource(res, 'primary');
-                        if (customLabel) {
-                          doc.title = `${res.title} — ${customLabel}`;
-                        }
-                        setActiveInAppDoc(doc);
-                      };
-
-                      const openMs = (customLabel?: string) => {
-                        onRecordStudyActivity?.();
-                        const doc = buildInAppDocumentFromResource(res, 'ms');
                         if (customLabel) {
                           doc.title = `${res.title} — ${customLabel}`;
                         }
@@ -1883,22 +1870,24 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                         res.id === 'dsr_official_test_series_mcq'
                           ? 'Start DIGRAJ SST Test'
                           : res.category === 'digraj_singh_rajput'
-                          ? 'Read SST Study Pack'
+                          ? 'Open SST Pack'
                           : res.category === 'revision_notes'
-                          ? 'Read Notes'
+                          ? 'Open Notes'
                           : res.category === 'extra_qa'
-                          ? 'Read Extra Q&A'
+                          ? 'Open Extra Q&A'
                           : res.category === 'cbse_pyq'
-                          ? 'Open PYQ Pack'
+                          ? 'Open Official PYQ'
                           : res.category === 'ncert_books'
-                          ? 'Read NCERT Guide'
+                          ? 'Open NCERT Book'
                           : res.category === 'ncert_solutions' || res.category === 'reference_books'
-                          ? 'Read Solutions'
+                          ? 'Open Solutions'
                           : res.category === 'cbse_topper_answers'
-                          ? 'View Topper Playbook'
+                          ? 'Topper Answer PDF'
                           : res.category === 'cbse_sqp'
-                          ? 'Open SQP Blueprint'
-                          : 'Read In-App';
+                          ? 'Open Official SQP'
+                          : res.category === 'cbse_circulars'
+                          ? 'Open Circular'
+                          : 'Open Official Link';
 
                       return (
                         <tr
@@ -1948,135 +1937,145 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             </div>
                           </td>
 
-                          {/* 3. Direct In-App Material */}
+                          {/* 3. Direct Official Link / PDF */}
                           <td className="py-2.5 px-3 whitespace-nowrap text-center align-middle">
-                            {res.studySheetId || res.opensMapChecklist ? (
-                              <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                                {res.studySheetId && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOpenStudySheet(
-                                        res.studySheetId!,
-                                        res.id.includes('pyq') || res.id.includes('extra_qa')
-                                          ? 'sureshot'
-                                          : 'notes'
-                                      )
-                                    }
-                                    className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              {res.id === 'dsr_official_test_series_mcq' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openPrimary()}
+                                  className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
+                                >
+                                  <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{primaryActionLabel}</span>
+                                </button>
+                              ) : primarySubLinks.length > 0 ? (
+                                primarySubLinks.map((sl, idx) => (
+                                  <a
+                                    key={idx}
+                                    href={sl.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => onRecordStudyActivity?.()}
+                                    className="px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs inline-flex items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
                                   >
-                                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                                    <span>
-                                      {res.id.includes('pyq') || res.id.includes('extra_qa')
-                                        ? 'Read Sure-Shot Q&As'
-                                        : 'Read Notes & Mind Map'}
-                                    </span>
-                                  </button>
-                                )}
-                                {res.opensMapChecklist && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setShowMapChecklistPanel(true);
+                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{sl.label.replace(' (PDF)', '')}</span>
+                                  </a>
+                                ))
+                              ) : hasRealPrimaryUrl ? (
+                                <a
+                                  href={res.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() => onRecordStudyActivity?.()}
+                                  className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{primaryActionLabel}</span>
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openPrimary()}
+                                  className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
+                                >
+                                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{primaryActionLabel}</span>
+                                </button>
+                              )}
+                              {res.opensMapChecklist && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSubject('sst');
+                                    setShowMapChecklistPanel(true);
+                                    window.setTimeout(() => {
                                       document.getElementById('sst-map-atlas-panel')?.scrollIntoView({
                                         behavior: 'smooth',
                                         block: 'start',
                                       });
-                                    }}
-                                    className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] font-bold text-xs items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                                  >
-                                    <MapPin className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                                    <span>Open Visual Map Atlas</span>
-                                  </button>
-                                )}
-                              </div>
-                            ) : primarySubLinks.length > 0 ? (
-                              <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                                {primarySubLinks.map((sl, idx) => (
-                                  <button
-                                    key={idx}
-                                    type="button"
-                                    onClick={() => openPrimary(sl.label.replace(' (PDF)', ''))}
-                                    className="px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs flex items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{sl.label.replace(' (PDF)', '')}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => openPrimary()}
-                                className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
-                              >
-                                <FileText className="w-3.5 h-3.5 shrink-0" />
-                                <span>{primaryActionLabel}</span>
-                              </button>
-                            )}
+                                    }, 60);
+                                  }}
+                                  className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/50 text-[var(--text-primary)] font-bold text-xs items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                  <MapPin className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                                  <span>SST Map Atlas</span>
+                                </button>
+                              )}
+                            </div>
                           </td>
 
-                          {/* 4. Answers / Marking Scheme (MS) / Mind Map & Topic Guide */}
+                          {/* 4. Answers / Marking Scheme (MS) / Quick Sheet */}
                           <td className="py-2.5 px-3 whitespace-nowrap text-center align-middle">
-                            {res.studySheetId ? (
-                              <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenStudySheet(res.studySheetId!, 'mindmap')}
-                                  className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-primary)] font-bold text-xs items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
-                                >
-                                  <GitBranch className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                                  <span>Mind Map</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenStudySheet(res.studySheetId!, 'video')}
-                                  className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-emerald-400/50 text-emerald-400 font-bold text-xs items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
-                                >
-                                  <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-                                  <span>Topic Guide</span>
-                                </button>
-                              </div>
-                            ) : msSubLinks.length > 0 ? (
+                            {msSubLinks.length > 0 ? (
                               <div className="flex items-center justify-center gap-1.5 flex-wrap">
                                 {msSubLinks.map((sl, idx) => (
-                                  <button
+                                  <a
                                     key={idx}
-                                    type="button"
-                                    onClick={() => openMs(sl.label.replace(' (PDF)', ''))}
-                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs flex items-center gap-1 transition-all cursor-pointer"
+                                    href={sl.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => onRecordStudyActivity?.()}
+                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs inline-flex items-center gap-1 transition-all cursor-pointer"
                                   >
                                     <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
                                     <span>{sl.label.replace(' (PDF)', '')}</span>
-                                  </button>
+                                  </a>
                                 ))}
                               </div>
                             ) : res.markingSchemeUrl ? (
-                              <button
-                                type="button"
-                                onClick={() => openMs()}
+                              <a
+                                href={res.markingSchemeUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => onRecordStudyActivity?.()}
                                 className="inline-flex px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs items-center gap-1 transition-all cursor-pointer"
                               >
                                 <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
                                 <span>{res.category === 'revision_notes' ? 'Summary Key' : 'Marking Scheme'}</span>
-                              </button>
+                              </a>
+                            ) : res.studySheetId ? (
+                              <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenStudySheet(res.studySheetId!, 'notes')}
+                                  className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-primary)] font-bold text-xs items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                  <span>Quick Notes</span>
+                                </button>
+                              </div>
                             ) : (
                               <span className="text-[11px] text-[var(--text-muted)] italic">
-                                Answers Included
+                                On Official Page
                               </span>
                             )}
                           </td>
 
-                          {/* 5. In-App Overview */}
+                          {/* 5. Official Portal */}
                           <td className="py-2.5 px-3 whitespace-nowrap text-center align-middle">
-                            <button
-                              type="button"
-                              onClick={openPortalGuide}
-                              className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-secondary)] hover:text-cyan-300 font-bold text-xs items-center gap-1 transition-all cursor-pointer"
-                            >
-                              <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                              <span>In-App Overview</span>
-                            </button>
+                            {res.officialPortalUrl && /^https?:\/\//i.test(res.officialPortalUrl) ? (
+                              <a
+                                href={res.officialPortalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => onRecordStudyActivity?.()}
+                                className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-secondary)] hover:text-cyan-300 font-bold text-xs items-center gap-1 transition-all cursor-pointer"
+                              >
+                                <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span>Official Portal</span>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={openPortalGuide}
+                                className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-secondary)] hover:text-cyan-300 font-bold text-xs items-center gap-1 transition-all cursor-pointer"
+                              >
+                                <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span>Source Info</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -2126,8 +2125,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* INTEGRATED SST MAP & PRACTICE (DIGRAJ SST TEST + VISUAL INDIA MAP ATLAS)  */}
+      {/* SST-ONLY PRACTICE, VISUAL INDIA MAP ATLAS & INTERACTIVE CHECKLIST         */}
       {/* ========================================================================= */}
+      {selectedSubject === 'sst' && (
       <div className="space-y-4">
         {onOpenPractice && (
           <div
@@ -2157,121 +2157,8 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           </div>
         )}
 
-        {/* Visual India Map Atlas for Class 10 CBSE Map Work */}
-        <div
-          id="sst-map-atlas-panel"
-          className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 sm:p-5 shadow-sm space-y-4"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--border-color)]">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-xs text-[var(--accent-primary)] font-bold">
-                <MapPin className="w-4 h-4 shrink-0" />
-                <span>Visual CBSE Class 10 India Map Atlas (History + Geography)</span>
-              </div>
-              <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
-                Annotated Board Exam Map Diagrams &amp; Pin Locations
-              </h3>
-            </div>
-            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-              Tap any map card or click Zoom to inspect pins
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            {SST_VISUAL_MAP_ATLAS.map((atlas) => {
-              const isActive = atlas.id === activeAtlasId;
-              return (
-                <button
-                  key={atlas.id}
-                  type="button"
-                  onClick={() => setActiveAtlasId(atlas.id)}
-                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
-                    isActive
-                      ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
-                      : 'bg-[var(--bg-elevated)]/60 border-[var(--border-color)] hover:border-[var(--accent-primary)]/50'
-                  }`}
-                >
-                  <div className="aspect-[4/3] w-full rounded-lg overflow-hidden border border-[var(--border-color)] bg-slate-950">
-                    <img
-                      src={atlas.imageSrc}
-                      alt={atlas.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="text-[10px] font-black uppercase text-[var(--accent-primary)]">
-                    {atlas.subjectTag}
-                  </div>
-                  <div className="text-xs font-bold text-[var(--text-primary)] line-clamp-2 leading-snug">
-                    {atlas.title}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {(() => {
-            const activeMap =
-              SST_VISUAL_MAP_ATLAS.find((m) => m.id === activeAtlasId) || SST_VISUAL_MAP_ATLAS[0];
-            return (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1 items-start">
-                <div className="lg:col-span-6 space-y-2">
-                  <div className="relative rounded-xl overflow-hidden border border-[var(--border-color)] bg-slate-950 group">
-                    <img
-                      src={activeMap.imageSrc}
-                      alt={activeMap.title}
-                      referrerPolicy="no-referrer"
-                      onClick={() => setZoomedMapAtlas(activeMap)}
-                      className="w-full h-auto max-h-[420px] object-contain mx-auto cursor-zoom-in"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setZoomedMapAtlas(activeMap)}
-                      className="absolute bottom-2.5 right-2.5 px-2.5 py-1.5 rounded-lg bg-slate-950/85 hover:bg-slate-900 border border-cyan-400/60 text-cyan-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-lg"
-                    >
-                      <ZoomIn className="w-3.5 h-3.5 shrink-0" />
-                      <span>Zoom Full Map</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-6 space-y-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[10px] font-black uppercase">
-                      {activeMap.subjectTag}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
-                      {activeMap.marksLabel}
-                    </span>
-                  </div>
-
-                  <h4 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] leading-snug">
-                    {activeMap.title}
-                  </h4>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {activeMap.summary}
-                  </p>
-
-                  <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] space-y-2">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-[var(--accent-primary)]">
-                      Pinned CBSE Board Locations on This Map
-                    </div>
-                    <ul className="space-y-1.5 list-disc pl-4 text-xs text-[var(--text-primary)] leading-relaxed">
-                      {activeMap.keyLocations.map((loc, idx) => (
-                        <li key={idx}>{loc}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-[var(--text-secondary)] leading-relaxed">
-                    <span className="font-extrabold text-amber-400">Board Examiner Tip: </span>
-                    {activeMap.examTips}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
+        {/* Visual India Map Atlas for Class 10 CBSE SST Map Work */}
+        <SstMapAtlasWidget id="sst-map-atlas-panel" />
 
         {/* Always-Ready Interactive CBSE Class 10 SST Map Checklist */}
         <div
@@ -2465,9 +2352,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* ========================================================================= */}
-      {/* INTEGRATED OFFICIAL PORTALS (100% IN-APP READERS — ZERO REDIRECTS)        */}
+      {/* OFFICIAL CBSE, NCERT & DIKSHA PORTALS (DIRECT OFFICIAL LINKS)             */}
       {/* ========================================================================= */}
       <div
         id="official-portals-panel"
@@ -2480,23 +2368,22 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               <span>Official CBSE, NCERT &amp; DIKSHA Portals</span>
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              All 9 official portals built directly inside Resource Finder for instant reading and offline PDF printing with zero external redirects.
+              Direct verified links to official CBSE Academic, CBSE Gov, NCERT, and DIKSHA government portals.
             </p>
           </div>
           <InfoTooltip
-            text="Open official CBSE Academic blueprints, Competency Question Banks, NCERT Textbooks & Exemplar guides, Model Answer Playbooks, and DIKSHA labs directly inside the app."
+            text="Opens the real official CBSE Academic, CBSE Question Papers, NCERT Textbooks & Exemplar, and DIKSHA websites in a new tab."
             label="Official portals info"
           />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {IN_APP_OFFICIAL_PORTALS.map((portal) => (
-            <button
+            <a
               key={portal.id}
-              type="button"
-              onClick={() => {
-                onRecordStudyActivity?.();
-                setActiveInAppDoc(portal.document);
-              }}
+              href={portal.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onRecordStudyActivity?.()}
               className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/60 transition-colors flex flex-col justify-between gap-2.5 group min-w-0 text-left cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2.5 w-full">
@@ -2511,19 +2398,22 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                     {portal.desc}
                   </p>
                 </div>
-                <BookOpen className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                <ExternalLink className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
               </div>
               <div className="pt-2 border-t border-[var(--border-color)]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[var(--text-secondary)] w-full">
                 <span className="truncate">{portal.domain}</span>
-                <span className="text-[var(--accent-primary)] font-bold shrink-0">Open In-App</span>
+                <span className="text-[var(--accent-primary)] font-bold shrink-0 inline-flex items-center gap-1">
+                  <span>Open Official</span>
+                  <ExternalLink className="w-3 h-3" />
+                </span>
               </div>
-            </button>
+            </a>
           ))}
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* IN-APP DOCUMENT READER & SST MAP LIGHTBOX MODALS                          */}
+      {/* IN-APP DOCUMENT READER MODAL (OPTIONAL QUICK NOTES)                       */}
       {/* ========================================================================= */}
       <InAppDocumentReaderModal
         document={activeInAppDoc}
@@ -2533,51 +2423,6 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           onOpenPractice ? () => onOpenPractice('digraj', 'sst', undefined, 'digraj') : undefined
         }
       />
-
-      {zoomedMapAtlas && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200"
-          role="dialog"
-          aria-modal="true"
-          aria-label={zoomedMapAtlas.title}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setZoomedMapAtlas(null);
-          }}
-        >
-          <div className="relative w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-[var(--border-color)] bg-[var(--bg-elevated)]">
-              <div className="min-w-0">
-                <div className="text-[10px] font-black uppercase text-[var(--accent-primary)]">
-                  {zoomedMapAtlas.subjectTag} · {zoomedMapAtlas.marksLabel}
-                </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
-                  {zoomedMapAtlas.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setZoomedMapAtlas(null)}
-                className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 text-rose-400 border border-rose-500/80 hover:border-rose-400 cursor-pointer shrink-0"
-                title="Close Zoom Map"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-3 sm:p-5 overflow-y-auto space-y-3 bg-slate-950/60">
-              <img
-                src={zoomedMapAtlas.imageSrc}
-                alt={zoomedMapAtlas.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-auto max-h-[65vh] object-contain mx-auto rounded-xl border border-[var(--border-color)] bg-slate-950"
-              />
-              <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)]">
-                <span className="font-bold text-amber-400">Exam Tip: </span>
-                {zoomedMapAtlas.examTips}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* ADD SUBJECT & CHAPTER CHECKBOX POPUP MODAL                                */}

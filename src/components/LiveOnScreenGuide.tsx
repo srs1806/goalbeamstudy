@@ -700,17 +700,21 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     }
 
     const scheduleNextStepPrefetch = () => {
-      if (!nextStep || runGenerationIdRef.current !== myRunId) return;
+      if (runGenerationIdRef.current !== myRunId) return;
       if (prefetchTimerRef.current) window.clearTimeout(prefetchTimerRef.current);
       prefetchTimerRef.current = window.setTimeout(() => {
         if (runGenerationIdRef.current !== myRunId || isPausedRef.current || isMutedRef.current) return;
-        enqueueGuideAudioPrefetch(
-          language,
-          nextStep.id,
-          nextStep.getNarration(language, nameForNarration),
-          1
-        );
-      }, 450);
+        for (let offset = 1; offset <= 2; offset++) {
+          const upcoming = WEBSITE_GUIDE_STEPS[stepIndex + offset];
+          if (!upcoming) break;
+          enqueueGuideAudioPrefetch(
+            language,
+            upcoming.id,
+            upcoming.getNarration(language, nameForNarration),
+            offset
+          );
+        }
+      }, 300);
     };
 
     if (isPausedRef.current) {
@@ -802,6 +806,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         onBlocked: () => {
           if (runGenerationIdRef.current !== myRunId) return;
           setVoiceStatus('autoplay-blocked');
+          igniteStepActionInSync(step.minStayMs, myRunId);
         },
       });
 
@@ -889,6 +894,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
         const msg = String(playErr?.message || '');
         if (name === 'NotAllowedError' || /gesture|not allowed|interact/i.test(msg)) {
           setVoiceStatus('autoplay-blocked');
+          igniteStepActionInSync(metadataDurationMs, myRunId);
         } else {
           const usedWebAudio = await playViaWebAudioFallback(blob);
           if (!usedWebAudio && runGenerationIdRef.current === myRunId) {

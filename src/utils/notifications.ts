@@ -354,6 +354,9 @@ export async function syncDailyNotificationScheduleToSW(
         enabled: profile.notificationSettings?.enabled !== false,
         paused: isNotificationsPausedForInactivity(),
         lastFiredSlotKey: getLocalFiredNotificationSlot(),
+        firstPaperDate: payload.firstPaperDate,
+        morningReminderTime: payload.reminderTime || '05:00',
+        imageDaysLeft: payload.daysLeft,
         title,
         body,
         image: bannerImage,
@@ -665,9 +668,9 @@ export async function showStudyNotification(
   const baseOptions: any = {
     icon: absIconUrl,
     badge: absIconUrl,
-    tag: 'zenith-today-target',
+    tag: options?.tag || `goalbeam-alert-${Date.now()}`,
     renotify: true,
-    requireInteraction: true,
+    requireInteraction: false,
     silent: false,
     vibrate: [180, 80, 180],
     ...options,
@@ -732,7 +735,7 @@ export async function showStudyNotification(
       icon: absIconUrl,
       badge: absIconUrl,
       tag: baseOptions.tag,
-      requireInteraction: true,
+      requireInteraction: false,
       silent: false,
     };
     const notification = new Notification(title, windowOptions);
@@ -772,7 +775,7 @@ export async function sendMorningStudyReminder(
   language: LanguageMode = 'en',
   showInAppModal: boolean = false,
   previewMode: 'screens' | 'targets' = 'targets',
-  options?: { bypassInactivityPause?: boolean }
+  options?: { bypassInactivityPause?: boolean; slotTag?: string }
 ): Promise<MorningNotificationPayload> {
   if (!showInAppModal && !options?.bypassInactivityPause && isNotificationsPausedForInactivity()) {
     return buildSectionWiseMorningPayload(profile, language);
@@ -815,10 +818,12 @@ export async function sendMorningStudyReminder(
     payload.firstPaperDate
   );
 
+  const uniqueTag = options?.slotTag || `goalbeam-manual-${payload.cycleDateKey}-${Date.now()}`;
   const sent = await showStudyNotification(notifTitle, {
     body: notifBody,
     icon: getAbsoluteAssetUrl('logo.png'),
     image: bannerImage,
+    tag: uniqueTag,
     silent: false,
   });
 
@@ -837,7 +842,32 @@ const DAILY_NOTIFICATION_SLOTS = [
   { id: '09pm', hour: 21, minute: 0 },
 ] as const;
 
-const FIRED_SLOTS_STORAGE_KEY = 'zenith_fired_notification_slot';
+export const FIRED_SLOTS_STORAGE_KEY = 'zenith_fired_notification_slot';
+export const DAILY_COUNTDOWN_TOAST_EVENT = 'goalbeam:daily-countdown-toast';
+const DAILY_COUNTDOWN_SHOWN_KEY = 'goalbeam_daily_countdown_toast_slot';
+
+function getEffectiveDailySlots(customReminderTime?: string): Array<{ id: string; hour: number; minute: number; total: number }> {
+  const map = new Map<number, { id: string; hour: number; minute: number; total: number }>();
+  for (const slot of DAILY_NOTIFICATION_SLOTS) {
+    const total = slot.hour * 60 + slot.minute;
+    map.set(total, { id: slot.id, hour: slot.hour, minute: slot.minute, total });
+  }
+  if (customReminderTime && typeof customReminderTime === 'string') {
+    const match = customReminderTime.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (match) {
+      const hour = Number(match[1]);
+      const minute = Number(match[2]);
+      if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+        const total = hour * 60 + minute;
+        if (!map.has(total)) {
+          const id = `custom-${String(hour).padStart(2, '0')}${String(minute).padStart(2, '0')}`;
+          map.set(total, { id, hour, minute, total });
+        }
+      }
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.total - b.total);
+}
 
 export function getLocalFiredNotificationSlot(): string {
   if (typeof window === 'undefined') return '';
@@ -848,11 +878,30 @@ export function getLocalFiredNotificationSlot(): string {
   }
 }
 
+export function getActiveDailySlotKey(customReminderTime?: string, now: Date = new Date()): string | null {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const todayStr = `${year}-${month}-${day}`;
+  const nowTotalMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const slots = getEffectiveDailySlots(customReminderTime);
+  let activeSlot: { id: string; hour: number; minute: number; total: number } | null = null;
+  for (const slot of slots) {
+    if (nowTotalMinutes >= slot.total) {
+      activeSlot = slot;
+    }
+  }
+  if (!activeSlot) return null;
+  return `${todayStr}-${activeSlot.id}`;
+}
+
 /**
- * Periodic & Wake-Up check: sends daily study notifications at:
- * 1) 5:00 AM, 2) 12:00 PM, 3) 4:00 PM, 4) 9:00 PM
- * Tracks fired slots strictly per device in localStorage so Google Account Sync
- * shares the On/Off preference without one device silencing another device.
+ * Periodic & Wake-Up check: sends daily exam countdown notifications at:
+ * 1) User's chosen morningReminderTime (e.g. 05:00), plus 12:00 PM, 4:00 PM, 9:00 PM.
+ * Uses a unique per-slot tag so the OS always delivers a fresh daily alert instead of
+ * collapsing it silently into an older notification. Tracks fired slots strictly per device
+ * in localStorage so Google Account Sync never silences another device.
  */
 export async function checkAndTriggerMorningReminder(
   profile: Profile,
@@ -864,37 +913,49 @@ export async function checkAndTriggerMorningReminder(
   if (!isEnabled) return false;
   if (isNotificationsPausedForInactivity()) return false;
 
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const todayStr = `${year}-${month}-${day}`;
-
-  const nowTotalMinutes = now.getHours() * 60 + now.getMinutes();
-
-  let activeSlot: (typeof DAILY_NOTIFICATION_SLOTS)[number] | null = null;
-  for (const slot of DAILY_NOTIFICATION_SLOTS) {
-    if (nowTotalMinutes >= slot.hour * 60 + slot.minute) {
-      activeSlot = slot;
-    }
-  }
-
-  if (!activeSlot) {
+  const slotKey = getActiveDailySlotKey(settings?.morningReminderTime);
+  if (!slotKey) {
     return false;
   }
 
-  // Never consume the daily slot before OS notification permission is actually granted on THIS device
+  // Emit a lightweight in-app countdown reminder once per daily slot when the app is open,
+  // even if the browser restricts background OS notifications.
+  if (typeof window !== 'undefined') {
+    try {
+      const lastToastSlot = localStorage.getItem(DAILY_COUNTDOWN_SHOWN_KEY) || '';
+      if (lastToastSlot !== slotKey) {
+        const previewDays = getDaysUntilFirstPaper(profile.firstPaperDate);
+        const copy = buildExamDaysNotificationCopy(previewDays, profile.firstPaperDate);
+        localStorage.setItem(DAILY_COUNTDOWN_SHOWN_KEY, slotKey);
+        window.dispatchEvent(
+          new CustomEvent(DAILY_COUNTDOWN_TOAST_EVENT, {
+            detail: {
+              slotKey,
+              daysLeft: previewDays,
+              title: copy.title,
+              body: copy.body,
+            },
+          })
+        );
+      }
+    } catch {
+      // Ignore storage/event issues
+    }
+  }
+
+  // Never consume the OS notification slot before permission is actually granted on THIS device
   if (getNotificationPermission() !== 'granted') {
     return false;
   }
 
-  const slotKey = `${todayStr}-${activeSlot.id}`;
   // Per-device check only: do NOT block based on cloud-synced settings.lastNotifiedDate from another device
   if (getLocalFiredNotificationSlot() === slotKey) {
     return false;
   }
 
-  const payload = await sendMorningStudyReminder(profile, language);
+  const payload = await sendMorningStudyReminder(profile, language, false, 'targets', {
+    slotTag: `goalbeam-daily-${slotKey}`,
+  });
   if (!payload.sentToDevice) {
     return false;
   }
@@ -904,6 +965,7 @@ export async function checkAndTriggerMorningReminder(
   } catch {
     // Ignore storage unavailability
   }
+  await syncDailyNotificationScheduleToSW(profile, language);
   onReminderSent(slotKey, payload);
   return true;
 }

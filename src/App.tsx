@@ -101,6 +101,7 @@ import { BellRing, Sunrise, ArrowLeft, PartyPopper, Check, X } from 'lucide-reac
 import { IconFrame } from './components/ui/IconFrame';
 import {
   checkAndTriggerMorningReminder,
+  DAILY_COUNTDOWN_TOAST_EVENT,
   MORNING_NOTIFICATION_EVENT,
   MorningNotificationPayload,
   sendMorningStudyReminder,
@@ -405,6 +406,12 @@ export default function App() {
   const [showSecondVisitPromptModal, setShowSecondVisitPromptModal] = useState<boolean>(false);
   const [activeLegalModal, setActiveLegalModal] = useState<'about' | 'privacy' | 'disclaimer' | null>(null);
   const [pendingAppUpdate, setPendingAppUpdate] = useState<PendingAppUpdateSummary | null>(null);
+  const [dailyCountdownToast, setDailyCountdownToast] = useState<{
+    slotKey: string;
+    daysLeft: number;
+    title: string;
+    body: string;
+  } | null>(null);
   const [updateSnoozedThisSession, setUpdateSnoozedThisSession] = useState<boolean>(false);
   const [updateToastStepping, setUpdateToastStepping] = useState<boolean>(false);
   const updateToastNextTimerRef = useRef<number | null>(null);
@@ -920,9 +927,21 @@ export default function App() {
   useEffect(() => {
     if (!activeProfile) return;
 
+    const handleDailyCountdownToast = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        slotKey: string;
+        daysLeft: number;
+        title: string;
+        body: string;
+      }>).detail;
+      if (detail && detail.title) {
+        setDailyCountdownToast(detail);
+      }
+    };
+    window.addEventListener(DAILY_COUNTDOWN_TOAST_EVENT, handleDailyCountdownToast);
+
     const triggerReminder = async () => {
-      // Always sync current enabled/disabled preference into this device's Service Worker cache
-      void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
+      // Check & fire daily reminder first so the updated lastFiredSlotKey is synced right after
       await checkAndTriggerMorningReminder(
         activeProfile,
         () => {
@@ -930,14 +949,17 @@ export default function App() {
         },
         trackerState.language || 'en'
       );
+      void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
     };
 
-    triggerReminder();
-    const interval = setInterval(triggerReminder, 20000);
+    void triggerReminder();
+    const interval = setInterval(() => {
+      void triggerReminder();
+    }, 20000);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        triggerReminder();
+        void triggerReminder();
       }
     };
 
@@ -947,12 +969,14 @@ export default function App() {
 
     return () => {
       clearInterval(interval);
+      window.removeEventListener(DAILY_COUNTDOWN_TOAST_EVENT, handleDailyCountdownToast);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       window.removeEventListener('pageshow', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [
     activeProfile?.id,
+    activeProfile?.firstPaperDate,
     activeProfile?.notificationSettings?.enabled,
     activeProfile?.notificationSettings?.morningReminderTime,
     trackerState.language,
@@ -997,14 +1021,6 @@ export default function App() {
       try {
         storedSeen = localStorage.getItem(SEEN_APP_VERSION_KEY);
       } catch {}
-
-      const hasSavedProfile = trackerState.profiles.length > 0;
-      if (!storedSeen && !hasSavedProfile) {
-        try {
-          localStorage.setItem(SEEN_APP_VERSION_KEY, latestVersion);
-        } catch {}
-        return;
-      }
 
       const resolvedIds = loadResolvedUpdateFeatureIds();
       const { pending, shouldAdvanceSeenTo } = collectPendingQualifyingUpdate(
@@ -1068,11 +1084,11 @@ export default function App() {
 
     const updateTimer = window.setTimeout(() => {
       setUpdateBannerDelayPassed(true);
-    }, 1550);
+    }, 900);
 
     const syncTimer = window.setTimeout(() => {
       setSyncBannerDelayPassed(true);
-    }, 1850);
+    }, 1500);
 
     return () => {
       window.clearTimeout(updateTimer);
@@ -1840,12 +1856,13 @@ export default function App() {
       >
         <Suspense
           fallback={
-            <div className="w-full py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)]">
+            <div className="w-full py-16 flex flex-col items-center justify-center gap-3 text-[var(--text-secondary)] animate-in fade-in duration-200">
               <div className="w-7 h-7 rounded-full border-2 border-[var(--accent-primary)] border-t-transparent animate-spin" />
               <span className="text-xs font-medium tracking-wide">Loading workspace...</span>
             </div>
           }
         >
+        <div key={currentScreen} className="screen-stage-enter w-full min-w-0">
         {(() => {
           const pageProfile = activeProfile || GUEST_PREVIEW_PROFILE;
           const isIncompleteProfile = !activeProfile;
@@ -2087,6 +2104,7 @@ export default function App() {
 
           return null;
         })()}
+        </div>
         </Suspense>
 
         {/* Website Footer (hidden during zero-scroll entry & chapter selection screens) */}
@@ -2128,6 +2146,15 @@ export default function App() {
               >
                 Disclaimer
               </button>
+              <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+              <a
+                href="https://forms.gle/eewfQ26Tv169FLrQ9"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[36px] px-1.5 inline-flex items-center hover:text-[var(--accent-primary)] underline-offset-4 hover:underline cursor-pointer transition-colors"
+              >
+                Feedback &amp; Contact Us
+              </a>
             </div>
           </footer>
         )}
@@ -2523,6 +2550,40 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Non-blocking Daily Exam Countdown Reminder Toast */}
+      {dailyCountdownToast &&
+        entrancePhase === 'ready' &&
+        !transitionState?.isOpen &&
+        currentScreen !== 'onboarding' && (
+          <aside
+            role="status"
+            aria-live="polite"
+            className="fixed top-[68px] right-3 left-3 sm:left-auto sm:right-5 z-[124] sm:w-[360px] pointer-events-none"
+          >
+            <div className="pointer-events-auto rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-amber-400/55 shadow-[0_14px_38px_-10px_rgba(0,0,0,0.55)] p-3 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-3 duration-300">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
+                <BellRing className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
+                  {dailyCountdownToast.title}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {dailyCountdownToast.body}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss daily countdown reminder"
+                onClick={() => setDailyCountdownToast(null)}
+                className="min-w-[30px] min-h-[30px] rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </aside>
+        )}
 
       {/* Sequential One-Feature-at-a-Time Bottom-Corner Toaster */}
       <AppUpdateModal

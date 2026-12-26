@@ -47,6 +47,8 @@ import {
   ShieldCheck,
   AlertCircle,
   Play,
+  ExternalLink,
+  MessageSquare,
 } from 'lucide-react';
 import {
   getInMemoryAuthToken,
@@ -2038,6 +2040,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
 
               <PWAInstallButton variant="card" />
+
+              <a
+                href="https://forms.gle/eewfQ26Tv169FLrQ9"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-amber-500/60 hover:border-amber-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-amber-400 border border-[var(--border-color)] flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                      Feedback &amp; Contact Us
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)] truncate">
+                      Share suggestions, report bugs, or reach out directly
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-bold text-amber-400 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                  <span>Open</span>
+                  <ExternalLink className="w-3 h-3" />
+                </span>
+              </a>
             </div>
 
             {/* Academic Session Strip */}

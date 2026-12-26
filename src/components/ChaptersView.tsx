@@ -11,6 +11,7 @@ import {
   InAppReaderDocument,
 } from '../data/inAppResourceReader';
 import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
+import { SstMapAtlasWidget } from './SstMapAtlasWidget';
 import { getProfileStages } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
@@ -252,6 +253,10 @@ interface ChapterStageGridProps {
   chapterStages: Record<string, StageStatus> | undefined;
   targetStageKey?: string;
   singleRow?: boolean;
+  compact?: boolean;
+  overflowCount?: number;
+  isExpanded?: boolean;
+  onToggleOverflow?: () => void;
   onCycleStage: (stageKey: StageKey, currentStatus: StageStatus | undefined) => void;
 }
 
@@ -260,72 +265,170 @@ const ChapterStageGrid: React.FC<ChapterStageGridProps> = ({
   chapterStages = {},
   targetStageKey,
   singleRow = false,
+  compact = false,
+  overflowCount = 0,
+  isExpanded = false,
+  onToggleOverflow,
   onCycleStage,
 }) => {
-  return (
-    <div
-      className={singleRow ? 'grid gap-2 w-full' : 'grid grid-cols-2 sm:grid-cols-3 gap-2 w-full'}
-      style={
-        singleRow
-          ? { gridTemplateColumns: `repeat(${Math.max(1, stages.length)}, minmax(0, 1fr))` }
-          : undefined
-      }
-    >
-      {stages.map((st) => {
-        const status: StageStatus = chapterStages[st.key] || 'none';
-        const isDone = status === 'done';
-        const isInProgress = status === 'in_progress';
-        const isTargeted = targetStageKey === st.key;
+  const showOverflowToggle = singleRow && overflowCount > 0 && Boolean(onToggleOverflow);
 
-        return (
-          <button
-            key={st.key}
-            type="button"
-            onClick={() => onCycleStage(st.key, status)}
-            className={`min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl flex items-center justify-between gap-1.5 border text-xs font-bold transition-colors cursor-pointer select-none bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] w-full min-w-0 ${
-              isTargeted
-                ? 'ring-2 ring-cyan-400 border-cyan-400 bg-cyan-500/15 text-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.35)] stage-targeted-beacon'
-                : isDone
-                ? 'border-2 border-emerald-500 text-emerald-300'
-                : isInProgress
-                ? 'text-amber-300 animate-border-blink-only'
-                : 'border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50'
-            }`}
-            title={`Tap to cycle stage: ${st.label}${isTargeted ? ' (Today Target)' : ''}`}
-          >
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="text-sm shrink-0" aria-hidden="true">
-                {st.emoji || '📖'}
-              </span>
-              <span className="text-xs font-bold leading-tight truncate text-left">
-                {st.shortLabel}
-              </span>
-            </div>
-            <span className="shrink-0">
-              {isTargeted && !isDone ? (
-                <span className="px-1.5 py-0.5 rounded text-[10px] bg-cyan-400 text-slate-950 font-black animate-pulse whitespace-nowrap">
-                  Target
-                </span>
-              ) : isDone ? (
-                <span
-                  aria-label="Done"
-                  className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-black"
-                >
-                  ✓
-                </span>
-              ) : isInProgress ? (
-                <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-400 text-slate-950 font-black whitespace-nowrap">
-                  Doing
-                </span>
-              ) : (
-                <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap">
-                  Start
-                </span>
-              )}
+  const renderStageButton = (st: ReturnType<typeof getProfileStages>[number]) => {
+    const status: StageStatus = chapterStages[st.key] || 'none';
+    const isDone = status === 'done';
+    const isInProgress = status === 'in_progress';
+    const isTargeted = targetStageKey === st.key;
+
+    if (compact && singleRow) {
+      return (
+        <button
+          key={st.key}
+          type="button"
+          onClick={() => onCycleStage(st.key, status)}
+          className={`min-h-[48px] px-1.5 sm:px-2 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 border text-[11px] font-bold transition-all duration-200 cursor-pointer select-none bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] active:scale-[0.98] flex-1 min-w-0 ${
+            isTargeted
+              ? 'ring-2 ring-cyan-400 border-cyan-400 bg-cyan-500/15 text-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.35)] stage-targeted-beacon'
+              : isDone
+              ? 'border-2 border-emerald-500 text-emerald-300'
+              : isInProgress
+              ? 'text-amber-300 animate-border-blink-only'
+              : 'border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50'
+          }`}
+          title={`Tap to cycle stage: ${st.label}${isTargeted ? ' (Today Target)' : ''}`}
+          aria-label={`${st.label}: ${isDone ? 'Done' : isInProgress ? 'Doing' : 'Not started'}`}
+        >
+          <span className="flex items-center justify-center gap-1 min-w-0 max-w-full">
+            <span className="text-[13px] leading-none shrink-0" aria-hidden="true">
+              {st.emoji || '📖'}
             </span>
+            <span className="text-[10.5px] sm:text-[11px] font-bold leading-tight truncate">
+              {st.shortLabel}
+            </span>
+          </span>
+          <span className="leading-none flex items-center justify-center">
+            {isTargeted && !isDone ? (
+              <span className="px-1.5 py-[1px] rounded text-[9px] bg-cyan-400 text-slate-950 font-black animate-pulse whitespace-nowrap">
+                Target
+              </span>
+            ) : isDone ? (
+              <span className="text-[10px] font-black text-emerald-400 whitespace-nowrap">
+                ✓ Done
+              </span>
+            ) : isInProgress ? (
+              <span className="px-1.5 py-[1px] rounded text-[9px] bg-amber-400 text-slate-950 font-black whitespace-nowrap">
+                Doing
+              </span>
+            ) : (
+              <span className="text-[10px] text-[var(--text-muted)] font-medium whitespace-nowrap">
+                Start
+              </span>
+            )}
+          </span>
+        </button>
+      );
+    }
+
+    return (
+      <button
+        key={st.key}
+        type="button"
+        onClick={() => onCycleStage(st.key, status)}
+        className={`min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl flex items-center justify-between gap-1.5 border text-xs font-bold transition-all duration-200 cursor-pointer select-none bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] active:scale-[0.98] w-full min-w-0 ${
+          isTargeted
+            ? 'ring-2 ring-cyan-400 border-cyan-400 bg-cyan-500/15 text-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.35)] stage-targeted-beacon'
+            : isDone
+            ? 'border-2 border-emerald-500 text-emerald-300'
+            : isInProgress
+            ? 'text-amber-300 animate-border-blink-only'
+            : 'border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50'
+        }`}
+        title={`Tap to cycle stage: ${st.label}${isTargeted ? ' (Today Target)' : ''}`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <span className="text-sm shrink-0" aria-hidden="true">
+            {st.emoji || '📖'}
+          </span>
+          <span className="text-xs font-bold leading-tight truncate text-left">
+            {st.shortLabel}
+          </span>
+        </div>
+        <span className="shrink-0">
+          {isTargeted && !isDone ? (
+            <span className="px-1.5 py-0.5 rounded text-[10px] bg-cyan-400 text-slate-950 font-black animate-pulse whitespace-nowrap">
+              Target
+            </span>
+          ) : isDone ? (
+            <span
+              aria-label="Done"
+              className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-black"
+            >
+              ✓
+            </span>
+          ) : isInProgress ? (
+            <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-400 text-slate-950 font-black whitespace-nowrap">
+              Doing
+            </span>
+          ) : (
+            <span className="text-[11px] text-[var(--text-muted)] font-medium whitespace-nowrap">
+              Start
+            </span>
+          )}
+        </span>
+      </button>
+    );
+  };
+
+  if (singleRow) {
+    return (
+      <div className="flex items-stretch flex-nowrap gap-1.5 sm:gap-2 w-full min-w-0">
+        <div
+          className="grid gap-1.5 sm:gap-2 flex-1 min-w-0"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(1, stages.length)}, minmax(0, 1fr))`,
+          }}
+        >
+          {stages.map(renderStageButton)}
+        </div>
+        {showOverflowToggle && (
+          <button
+            type="button"
+            onClick={onToggleOverflow}
+            aria-expanded={isExpanded}
+            aria-label={
+              isExpanded
+                ? `Hide ${overflowCount} extra stages`
+                : `Show ${overflowCount} more stages`
+            }
+            title={
+              isExpanded
+                ? `Hide ${overflowCount} extra stages`
+                : `Show ${overflowCount} more stages`
+            }
+            className={`shrink-0 ${
+              compact ? 'min-h-[48px] px-2 sm:px-2.5' : 'min-h-[44px] px-2.5 sm:px-3'
+            } rounded-xl border text-[11px] font-extrabold flex flex-col items-center justify-center gap-0.5 transition-all duration-200 cursor-pointer select-none whitespace-nowrap ${
+              isExpanded
+                ? 'bg-[var(--accent-primary)]/18 border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                : 'bg-[var(--bg-elevated)] border-blue-500/55 hover:border-[var(--accent-primary)] text-[var(--text-primary)]'
+            }`}
+          >
+            <span className="leading-none font-mono tabular-nums">
+              {isExpanded ? 'Less' : `+${overflowCount}`}
+            </span>
+            {isExpanded ? (
+              <ChevronUp className="w-3 h-3 shrink-0" />
+            ) : (
+              <ChevronDown className="w-3 h-3 shrink-0" />
+            )}
           </button>
-        );
-      })}
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 w-full">
+      {stages.map(renderStageButton)}
     </div>
   );
 };
@@ -407,9 +510,46 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   }, [targetChapterFocus?.timestamp, targetChapterFocus?.chapterId, targetChapterFocus?.subjectId]);
 
   const activeStages = getProfileStages(profile);
-  const requiredSingleRowWidth =
-    activeStages.length * 142 + Math.max(0, activeStages.length - 1) * 8 + 32;
-  const stagesFitInOneRow = containerWidth >= requiredSingleRowWidth;
+  const isWideContainer = containerWidth >= 640;
+  const cardInnerWidth = Math.max(220, containerWidth - (isWideContainer ? 32 : 24));
+  const stageGap = isWideContainer ? 8 : 6;
+  const minHorizontalStageWidth = 128;
+  const minCompactStageWidth = isWideContainer ? 84 : 72;
+  const overflowToggleWidth = isWideContainer ? 54 : 46;
+
+  // Priority 1: Fit ALL stages in one single row on both mobile and desktop.
+  // First try full horizontal pills, then compact two-line tiles.
+  const allFitHorizontal =
+    activeStages.length * minHorizontalStageWidth +
+      Math.max(0, activeStages.length - 1) * stageGap <=
+    cardInnerWidth;
+  const allFitCompact =
+    activeStages.length * minCompactStageWidth +
+      Math.max(0, activeStages.length - 1) * stageGap <=
+    cardInnerWidth;
+
+  const stagesFitInOneRow = allFitHorizontal || allFitCompact;
+  const availableWithToggle = Math.max(
+    minCompactStageWidth,
+    cardInnerWidth - overflowToggleWidth - stageGap
+  );
+  const maxVisibleStagesInRow = stagesFitInOneRow
+    ? activeStages.length
+    : Math.max(
+        1,
+        Math.min(
+          activeStages.length - 1,
+          Math.floor((availableWithToggle + stageGap) / (minCompactStageWidth + stageGap))
+        )
+      );
+  const estimatedVisibleStageWidth =
+    maxVisibleStagesInRow > 0
+      ? ((stagesFitInOneRow ? cardInnerWidth : availableWithToggle) -
+          Math.max(0, maxVisibleStagesInRow - 1) * stageGap) /
+        maxVisibleStagesInRow
+      : minHorizontalStageWidth;
+  const useCompactSingleRowTiles = !allFitHorizontal && estimatedVisibleStageWidth < minHorizontalStageWidth;
+  const hasStageOverflow = activeStages.length > maxVisibleStagesInRow;
   const showInlineCardActions = containerWidth >= 740;
 
   const enrolledIds =
@@ -1118,7 +1258,11 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                             }`}
                                           >
                                             <FileText className="w-3.5 h-3.5" />
-                                            <span>{stagesFitInOneRow ? 'Notes' : 'Stages & Notes'}</span>
+                                            <span>
+                                              {hasStageOverflow
+                                                ? `+${Math.max(0, activeStages.length - maxVisibleStagesInRow)} & Notes`
+                                                : 'Notes'}
+                                            </span>
                                             {isExpanded ? (
                                               <ChevronUp className="w-3 h-3" />
                                             ) : (
@@ -1153,43 +1297,54 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                 </div>
                               </div>
 
-                              {/* WHEN ALL STAGES FIT IN ONE SINGLE ROW: Directly show them inline without a dropdown */}
-                              {stagesFitInOneRow && (
-                                <div className="pt-3 mt-3 border-t border-[var(--border-color)]">
-                                  {isGuestLocked ? (
-                                    <LockedFeatureOverlay
-                                      variant="compact"
-                                      featureLabel="Stage Mastery"
-                                      onCompleteProfile={triggerCompleteProfile}
-                                    >
-                                      <ChapterStageGrid
-                                        stages={activeStages}
-                                        chapterStages={chProg.stages}
-                                        targetStageKey={isTargetedChapter ? targetChapterFocus?.stageKey : undefined}
-                                        singleRow
-                                        onCycleStage={() => {}}
-                                      />
-                                    </LockedFeatureOverlay>
-                                  ) : (
-                                    <ChapterStageGrid
-                                      stages={activeStages}
-                                      chapterStages={chProg.stages}
-                                      targetStageKey={isTargetedChapter ? targetChapterFocus?.stageKey : undefined}
-                                      singleRow
-                                      onCycleStage={(stKey, stStatus) =>
-                                        cycleStageStatus(subject.id, chapter.id, stKey, stStatus)
-                                      }
-                                    />
-                                  )}
-                                </div>
-                              )}
-                            </div>
+                              {/* SINGLE-ROW STAGE BAR: Fits all stages if possible; otherwise fits max possible + smart priority promotion */}
+                              {(() => {
+                                const targetedStage = isTargetedChapter
+                                  ? targetChapterFocus?.stageKey
+                                  : undefined;
 
-                            {/* EXPANDED DRAWER: Shows stages & actions inside dropdown when they don't fit in 1 row, plus Revision Notes */}
-                            {isExpanded && (
-                              <div className="px-3 pb-3.5 pt-2.5 sm:px-4 sm:pb-4 border-t border-[var(--border-color)] bg-[var(--bg-elevated)]/35 space-y-3 animate-in fade-in duration-150">
-                                {!stagesFitInOneRow && (
-                                  <div className="space-y-3">
+                                let visibleStages = activeStages;
+                                let overflowStages: typeof activeStages = [];
+
+                                if (hasStageOverflow) {
+                                  const inProgressList: typeof activeStages = [];
+                                  const notStartedList: typeof activeStages = [];
+                                  const doneList: typeof activeStages = [];
+
+                                  for (const st of activeStages) {
+                                    const status: StageStatus = chProg.stages?.[st.key] || 'none';
+                                    if (status === 'in_progress') {
+                                      inProgressList.push(st);
+                                    } else if (status === 'done') {
+                                      doneList.push(st);
+                                    } else {
+                                      notStartedList.push(st);
+                                    }
+                                  }
+
+                                  if (targetedStage) {
+                                    const promoteTarget = (list: typeof activeStages) => {
+                                      const idx = list.findIndex((s) => s.key === targetedStage);
+                                      if (idx > 0) {
+                                        const [targetItem] = list.splice(idx, 1);
+                                        list.unshift(targetItem);
+                                      }
+                                    };
+                                    promoteTarget(inProgressList);
+                                    promoteTarget(notStartedList);
+                                  }
+
+                                  const prioritized = [
+                                    ...inProgressList,
+                                    ...notStartedList,
+                                    ...doneList,
+                                  ];
+                                  visibleStages = prioritized.slice(0, maxVisibleStagesInRow);
+                                  overflowStages = prioritized.slice(maxVisibleStagesInRow);
+                                }
+
+                                return (
+                                  <div className="pt-2.5 mt-2.5 sm:pt-3 sm:mt-3 border-t border-[var(--border-color)]">
                                     {isGuestLocked ? (
                                       <LockedFeatureOverlay
                                         variant="compact"
@@ -1197,24 +1352,115 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                         onCompleteProfile={triggerCompleteProfile}
                                       >
                                         <ChapterStageGrid
-                                          stages={activeStages}
+                                          stages={visibleStages}
                                           chapterStages={chProg.stages}
-                                          targetStageKey={isTargetedChapter ? targetChapterFocus?.stageKey : undefined}
+                                          targetStageKey={targetedStage}
+                                          singleRow
+                                          compact={useCompactSingleRowTiles}
+                                          overflowCount={overflowStages.length}
+                                          isExpanded={isExpanded}
+                                          onToggleOverflow={() =>
+                                            setExpandedChapterId(isExpanded ? null : cardKey)
+                                          }
                                           onCycleStage={() => {}}
                                         />
                                       </LockedFeatureOverlay>
                                     ) : (
                                       <ChapterStageGrid
-                                        stages={activeStages}
+                                        stages={visibleStages}
                                         chapterStages={chProg.stages}
-                                        targetStageKey={isTargetedChapter ? targetChapterFocus?.stageKey : undefined}
+                                        targetStageKey={targetedStage}
+                                        singleRow
+                                        compact={useCompactSingleRowTiles}
+                                        overflowCount={overflowStages.length}
+                                        isExpanded={isExpanded}
+                                        onToggleOverflow={() =>
+                                          setExpandedChapterId(isExpanded ? null : cardKey)
+                                        }
                                         onCycleStage={(stKey, stStatus) =>
                                           cycleStageStatus(subject.id, chapter.id, stKey, stStatus)
                                         }
                                       />
                                     )}
                                   </div>
-                                )}
+                                );
+                              })()}
+                            </div>
+
+                            {/* EXPANDED DRAWER: Shows only overflow stages (when all don't fit in 1 row), mobile actions & Revision Notes */}
+                            {isExpanded && (
+                              <div className="px-3 pb-3.5 pt-2.5 sm:px-4 sm:pb-4 border-t border-[var(--border-color)] bg-[var(--bg-elevated)]/35 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                                {hasStageOverflow && (() => {
+                                  const targetedStage = isTargetedChapter
+                                    ? targetChapterFocus?.stageKey
+                                    : undefined;
+                                  const inProgressList: typeof activeStages = [];
+                                  const notStartedList: typeof activeStages = [];
+                                  const doneList: typeof activeStages = [];
+
+                                  for (const st of activeStages) {
+                                    const status: StageStatus = chProg.stages?.[st.key] || 'none';
+                                    if (status === 'in_progress') {
+                                      inProgressList.push(st);
+                                    } else if (status === 'done') {
+                                      doneList.push(st);
+                                    } else {
+                                      notStartedList.push(st);
+                                    }
+                                  }
+
+                                  if (targetedStage) {
+                                    const promoteTarget = (list: typeof activeStages) => {
+                                      const idx = list.findIndex((s) => s.key === targetedStage);
+                                      if (idx > 0) {
+                                        const [targetItem] = list.splice(idx, 1);
+                                        list.unshift(targetItem);
+                                      }
+                                    };
+                                    promoteTarget(inProgressList);
+                                    promoteTarget(notStartedList);
+                                  }
+
+                                  const overflowStages = [
+                                    ...inProgressList,
+                                    ...notStartedList,
+                                    ...doneList,
+                                  ].slice(maxVisibleStagesInRow);
+
+                                  return overflowStages.length > 0 ? (
+                                    <div className="space-y-2">
+                                      <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                                        <span>Remaining Stages ({overflowStages.length})</span>
+                                        <span className="normal-case font-sans text-[10px]">
+                                          Completed move here automatically
+                                        </span>
+                                      </div>
+                                      {isGuestLocked ? (
+                                        <LockedFeatureOverlay
+                                          variant="compact"
+                                          featureLabel="Stage Mastery"
+                                          onCompleteProfile={triggerCompleteProfile}
+                                        >
+                                          <ChapterStageGrid
+                                            stages={overflowStages}
+                                            chapterStages={chProg.stages}
+                                            targetStageKey={targetedStage}
+                                            onCycleStage={() => {}}
+                                          />
+                                        </LockedFeatureOverlay>
+                                      ) : (
+                                        <ChapterStageGrid
+                                          stages={overflowStages}
+                                          chapterStages={chProg.stages}
+                                          targetStageKey={targetedStage}
+                                          onCycleStage={(stKey, stStatus) =>
+                                            cycleStageStatus(subject.id, chapter.id, stKey, stStatus)
+                                          }
+                                        />
+                                      )}
+                                    </div>
+                                  ) : null;
+                                })()}
 
                                 {!showInlineCardActions && (
                                   <div className="flex items-center gap-2 flex-wrap">
@@ -1316,6 +1562,14 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                     </span>
                   </div>
                 </div>
+
+                {subject.id === 'sst' && (
+                  <SstMapAtlasWidget
+                    id={`chapters-sst-map-atlas-${subject.id}`}
+                    defaultOpen={false}
+                    collapsible
+                  />
+                )}
 
                 {subjectGroupCards}
               </div>

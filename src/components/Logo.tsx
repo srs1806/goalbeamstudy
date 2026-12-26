@@ -20,7 +20,8 @@ export const Logo: React.FC<LogoProps> = ({
   borderless = false,
   eager = false,
 }) => {
-  const [currentSrc, setCurrentSrc] = useState<string>(logoImg256);
+  const primaryLogoUrl = getAppAssetUrl('logo.png');
+  const [currentSrc, setCurrentSrc] = useState<string>(primaryLogoUrl);
   const [imgError, setImgError] = useState(false);
 
   const sizeMap = {
@@ -36,8 +37,8 @@ export const Logo: React.FC<LogoProps> = ({
   const hasCustomDimensions = /\bw-|\bh-/.test(className);
 
   const handleImgError = () => {
-    if (currentSrc === logoImg256) {
-      setCurrentSrc(getAppAssetUrl('logo.png'));
+    if (currentSrc === primaryLogoUrl) {
+      setCurrentSrc(logoImg256);
     } else {
       setImgError(true);
     }
@@ -45,7 +46,7 @@ export const Logo: React.FC<LogoProps> = ({
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden p-[2px] ${borderless ? 'border-0' : 'border-2 border-cyan-500/80'} bg-slate-950 shadow-md select-none ${hasCustomDimensions ? '' : sizeMap[size]} ${className}`}
+      className={`relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden p-[2px] ${borderless ? 'border-0' : 'border-2 border-cyan-500/80'} bg-slate-950 shadow-md ${hasCustomDimensions ? '' : sizeMap[size]} ${className}`}
     >
       {!imgError ? (
         <LazyImage
@@ -54,7 +55,7 @@ export const Logo: React.FC<LogoProps> = ({
           loading={eager ? 'eager' : 'lazy'}
           decoding={eager ? 'sync' : 'async'}
           wrapperClassName="w-full h-full rounded-full"
-          className="w-full h-full object-contain select-none block pointer-events-none rounded-full"
+          className="w-full h-full object-contain block pointer-events-auto rounded-full"
           style={{ 
             imageRendering: '-webkit-optimize-contrast',
             display: 'block',

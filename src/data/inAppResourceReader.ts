@@ -34,6 +34,7 @@ export interface InAppReaderDocument {
   markingTips?: string[];
   isMarkingScheme?: boolean;
   opensDigrajTest?: boolean;
+  officialUrl?: string;
 }
 
 export interface SstMapVisualAtlasItem {
@@ -126,6 +127,7 @@ export interface InAppOfficialPortalCard {
   title: string;
   tag: string;
   domain: string;
+  url: string;
   desc: string;
   document: InAppReaderDocument;
 }
@@ -135,7 +137,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-sqp-2026-27',
     title: 'SQP Table 2026-27',
     tag: 'CBSE Academic',
-    domain: 'In-App CBSE Reader',
+    domain: 'cbseacademic.nic.in',
+    url: 'https://cbseacademic.nic.in/SQP_CLASSX_2025-26.html',
     desc: 'Official Class X Sample Papers & Marking Schemes',
     document: {
       id: 'portal-sqp-2026-27',
@@ -175,7 +178,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-qb',
     title: 'CBSE Question Bank',
     tag: 'Competency',
-    domain: 'In-App Competency Vault',
+    domain: 'cbseacademic.nic.in',
+    url: 'https://cbseacademic.nic.in/qbclass10.html',
     desc: 'Official Class 10 Competency Question Bank Sets',
     document: {
       id: 'portal-qb',
@@ -219,7 +223,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-apq',
     title: 'Additional Practice Papers',
     tag: 'CBSE Academic',
-    domain: 'In-App APQ Practice',
+    domain: 'cbseacademic.nic.in',
+    url: 'https://cbseacademic.nic.in/AdditionalPracticeQuestions.html',
     desc: 'CBSE Official Additional Practice Question Sets',
     document: {
       id: 'portal-apq',
@@ -249,7 +254,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-ncert-books',
     title: 'NCERT Class 10 Textbooks',
     tag: 'Official Books',
-    domain: 'In-App NCERT Reader',
+    domain: 'ncert.nic.in',
+    url: 'https://ncert.nic.in/textbook.php',
     desc: 'Chapter-wise official NCERT e-textbooks in all CBSE mediums',
     document: {
       id: 'portal-ncert-books',
@@ -280,7 +286,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-exemplar',
     title: 'NCERT Exemplar',
     tag: 'HOTS Problems',
-    domain: 'In-App Exemplar Solutions',
+    domain: 'ncert.nic.in',
+    url: 'https://ncert.nic.in/exemplar-problem.php',
     desc: 'Official NCERT Exemplar Problem & Solution Guides',
     document: {
       id: 'portal-exemplar',
@@ -314,7 +321,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-curriculum',
     title: 'CBSE Class 10 Curriculum',
     tag: 'Syllabus 2026-27',
-    domain: 'In-App Syllabus Blueprint',
+    domain: 'cbseacademic.nic.in',
+    url: 'https://cbseacademic.nic.in/curriculum_2026.html',
     desc: 'Official subject-wise Class X syllabus & unit weightage',
     document: {
       id: 'portal-curriculum',
@@ -355,7 +363,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-pyq-10yr',
     title: '10-Yr Board PYQs',
     tag: 'Past Papers',
-    domain: 'In-App PYQ Archive',
+    domain: 'www.cbse.gov.in',
+    url: 'https://www.cbse.gov.in/cbsenew/question-paper.html',
     desc: 'CBSE Past 10-Year Question Paper & Answer Archive',
     document: {
       id: 'portal-pyq-10yr',
@@ -382,7 +391,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-topper-copies',
     title: 'Topper Model Copies',
     tag: 'Presentation',
-    domain: 'In-App Topper Playbook',
+    domain: 'www.cbse.gov.in',
+    url: 'https://www.cbse.gov.in/cbsenew/model-answer.html',
     desc: 'Handwritten Merit Student Answer Sheet Playbook',
     document: {
       id: 'portal-topper-copies',
@@ -411,7 +421,8 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     id: 'portal-diksha',
     title: 'DIKSHA Portal',
     tag: 'Gov. of India',
-    domain: 'In-App Concept Activities',
+    domain: 'diksha.gov.in',
+    url: 'https://diksha.gov.in/',
     desc: 'Experiential Learning, NCERT Labs & Board Viva Companion',
     document: {
       id: 'portal-diksha',
@@ -643,5 +654,11 @@ export function buildInAppDocumentFromResource(
     ],
     isMarkingScheme: variant === 'ms',
     opensDigrajTest: res.category === 'digraj_singh_rajput',
+    officialUrl:
+      variant === 'ms'
+        ? res.markingSchemeUrl || res.url
+        : variant === 'portal'
+        ? res.officialPortalUrl || res.url
+        : res.url,
   };
 }

@@ -1401,32 +1401,29 @@ type GuideTtsLang = 'hi' | 'hinglish' | 'en';
 
 const GUIDE_TTS_VOICE_MAP: Record<
   GuideTtsLang,
-  { voiceName: 'Puck'; language: 'en-IN' | 'hi-IN'; style: string }
+  { voiceName: 'Kore'; language: 'en-IN' | 'hi-IN'; style: string }
 > = {
   en: {
-    voiceName: 'Puck',
+    voiceName: 'Kore',
     language: 'en-IN',
-    style:
-      'Calm, clear, warm Indian English mentor speaking at a steady, easy-to-understand pace with crisp pronunciation, gentle natural pauses between phrases, and friendly confidence—never rushed, breathy, or robotic',
+    style: 'Clear, calm, articulate teacher speaking slowly with crisp pronunciation and natural pauses.',
   },
   hi: {
-    voiceName: 'Puck',
+    voiceName: 'Kore',
     language: 'hi-IN',
-    style:
-      'Calm, clear, warm Indian mentor speaking natural everyday Hindi at a steady, easy-to-understand pace with crisp pronunciation, gentle natural pauses between sentences, and encouraging clarity—never rushed, stiff, or announcer-like',
+    style: 'Clear, calm, warm Hindi teacher speaking slowly with natural everyday pronunciation and gentle pauses.',
   },
   hinglish: {
-    voiceName: 'Puck',
-    language: 'hi-IN',
-    style:
-      'Calm, clear, friendly Indian mentor speaking natural conversational Hindi and English (Hinglish) at a steady, easy-to-understand pace with crisp pronunciation of both Hindi and English words and gentle natural pauses—never rushed or robotic',
+    voiceName: 'Kore',
+    language: 'en-IN',
+    style: 'Clear, calm, friendly Indian teacher speaking steadily with crisp pronunciation of both English and Hindi words.',
   },
 };
 
 const GUIDE_TTS_CACHE_MAX = 240;
 const GUIDE_TTS_DISK_DIR = path.resolve(__dirname, '.tts-cache');
-const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 450;
-const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
+const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 250;
+const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts'] as const;
 type GuideTtsModelName = (typeof GUIDE_TTS_MODELS)[number];
 
 const guideTtsWavCache = new Map<string, Buffer>();
@@ -1644,7 +1641,7 @@ function isTransientNonQuotaTtsError(err: any): boolean {
 async function generateGuideWavWithModel(
   model: GuideTtsModelName,
   text: string,
-  voiceName: 'Puck',
+  voiceName: 'Kore',
   language: 'en-IN' | 'hi-IN',
   style: string
 ): Promise<Buffer> {
@@ -1681,7 +1678,7 @@ async function generateGuideWavWithModel(
             },
             store: false,
           } as any),
-          22000,
+          36000,
           `Gemini Guide TTS (${model})`
         )
       );
@@ -1727,7 +1724,7 @@ async function generateGuideWavWithModel(
 
 async function generateGuideWavWithRetry(
   text: string,
-  voiceName: 'Puck',
+  voiceName: 'Kore',
   language: 'en-IN' | 'hi-IN',
   style: string
 ): Promise<{ buf: Buffer; model: GuideTtsModelName }> {
@@ -1817,7 +1814,7 @@ app.post('/api/guide/tts', async (req: Request, res: Response) => {
   const { voiceName, language, style } = GUIDE_TTS_VOICE_MAP[lang];
   const cacheKey = crypto
     .createHash('sha256')
-    .update(JSON.stringify({ v: 5, lang, language, voiceName, style, text: cleanText }))
+    .update(JSON.stringify({ v: 6, lang, language, voiceName, style, text: cleanText }))
     .digest('hex');
 
   const cachedBuf = guideTtsWavCache.get(cacheKey);

@@ -78,7 +78,7 @@ export function markUpdateFeatureResolved(featureId: string): string[] {
  *    - Mark home/main-screen tweaks as scope: 'main-screen-only' (automatically excluded from banner/notification)
  *    - Mark existing-section tweaks as scope: 'accessible-without-reset' (automatically excluded from banner/notification)
  */
-export const CURRENT_APP_VERSION = '2026.12.24.1';
+export const CURRENT_APP_VERSION = '2026.12.26.1';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
   {
@@ -194,6 +194,52 @@ export const APP_RELEASES: AppReleaseEntry[] = [
         description: 'Your streak counts automatically once on your first visit each day (after 5:00 AM rollover) with a celebratory pulse.',
         actionScreen: 'dashboard',
         actionLabel: 'View Streak',
+      },
+    ],
+  },
+  {
+    version: '2026.12.26.1',
+    releasedAt: '2026-12-26T00:15:00.000Z',
+    headline: 'Smarter Chapters, Daily Countdown Alerts & Smoother Motion!',
+    summary: 'Single-row smart chapter stages, guaranteed daily subject targets, repaired daily countdown notifications, and buttery transitions.',
+    changes: [
+      {
+        id: 'smart-single-row-chapter-stages',
+        scope: 'new-feature',
+        emoji: '📚',
+        title: 'Smart Single-Row Chapter Stages',
+        description: 'Maximum stages fit in one clean row on mobile and desktop. Completed stages move to the dropdown while Doing & Not-Started stay visible.',
+        actionScreen: 'chapters',
+        actionLabel: 'Open Chapters',
+      },
+      {
+        id: 'guaranteed-per-subject-daily-targets',
+        scope: 'new-feature',
+        emoji: '🎯',
+        title: 'One Daily Target Per Subject',
+        description: 'Every enrolled subject gets its own daily target—when NCERT finishes for a subject, it automatically moves to the next priority stage.',
+        actionScreen: 'dashboard',
+        actionLabel: 'View Targets',
+      },
+      {
+        id: 'daily-countdown-alerts-repair',
+        scope: 'new-feature',
+        emoji: '⏰',
+        title: 'Upgraded Daily Countdown Alerts',
+        description: 'Daily exam days-remaining alerts now recalculate live every day, honor your chosen reminder time, and send fresh alerts every slot.',
+        actionScreen: 'settings',
+        actionLabel: 'Alert Settings',
+        customAction: 'open-notifications',
+      },
+      {
+        id: 'repaired-voice-guide-and-smooth-motion',
+        scope: 'new-feature',
+        emoji: '🎙️',
+        title: 'Upgraded Voice Guide & Smoother Transitions',
+        description: 'Clearer natural voice narration across every tour step plus smoother screen, modal, and dropdown animations everywhere.',
+        actionScreen: 'dashboard',
+        actionLabel: 'Open Guide',
+        customAction: 'open-guide',
       },
     ],
   },

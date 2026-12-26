@@ -6,7 +6,7 @@ export interface GuideAudioClipResult {
   revoke: () => void;
 }
 
-const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v6';
+const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v7';
 const MEMORY_BLOB_CACHE_MAX = 48;
 const SILENT_WARMUP_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -80,27 +80,29 @@ export function warmUpGuideAudioContext(): void {
  */
 export function warmUpGuideAudioElement(audioEl: HTMLAudioElement | null): void {
   warmUpGuideAudioContext();
-  if (audioEl) {
+  if (typeof Audio !== 'undefined') {
     try {
-      audioEl.muted = false;
-      audioEl.volume = 0.96;
-      if (!audioEl.src) {
-        audioEl.src = SILENT_WARMUP_WAV;
-      }
-      const p = audioEl.play();
+      const unlockEl = new Audio(SILENT_WARMUP_WAV);
+      unlockEl.muted = false;
+      unlockEl.volume = 0.01;
+      const p = unlockEl.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
           try {
-            if (audioEl.src === SILENT_WARMUP_WAV) {
-              audioEl.pause();
-              audioEl.currentTime = 0;
-            }
+            unlockEl.pause();
+            unlockEl.src = '';
           } catch {}
         }).catch(() => {});
       }
     } catch {
       // ignore gesture unlock restriction
     }
+  }
+  if (audioEl) {
+    try {
+      audioEl.muted = false;
+      audioEl.volume = 1.0;
+    } catch {}
   }
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -453,7 +455,7 @@ async function requestGuideTtsFromEndpoint(
   const fetchTimeout = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, 35000);
+  }, 45000);
 
   try {
     const res = await fetch(endpointUrl, {
@@ -479,8 +481,8 @@ async function requestGuideTtsFromEndpoint(
       const retrySecs = Number(info?.retryAfterSec || 6);
       const isDaily = Boolean(info?.isDailyQuota) || retrySecs >= 600;
       const cooldownMs = isDaily
-        ? Math.min(120_000, Math.max(30_000, retrySecs * 1000))
-        : Math.min(10_000, Math.max(2_000, retrySecs * 1000));
+        ? Math.min(30_000, Math.max(10_000, retrySecs * 1000))
+        : Math.min(6_000, Math.max(1_500, retrySecs * 1000));
       serverTtsCooldownUntil = Date.now() + cooldownMs;
       clearGuidePrefetchQueue();
       const err: Error & { retryAfterMs?: number; isDailyQuota?: boolean; status?: number } =
@@ -814,7 +816,7 @@ export function speakFallbackMaleBrowserVoice(
     if (cancelled || finished) return;
     const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = useDefaultFallbackLang ? 'en-US' : lang === 'hi' ? 'hi-IN' : 'en-IN';
-    utterance.rate = lang === 'hi' ? 0.92 : 0.94;
+    utterance.rate = lang === 'hi' ? 0.90 : 0.92;
     utterance.pitch = 1.0;
     utterance.volume = 1;
 
@@ -885,8 +887,10 @@ export function speakFallbackMaleBrowserVoice(
       speakAttempt(false);
 
       startWatchdog = window.setTimeout(() => {
-        triggerStartOnce();
-      }, 900);
+        if (!started && !cancelled && !finished) {
+          options.onUnavailable?.(estimatedDurationMs);
+        }
+      }, 1100);
 
       keepAliveTimer = window.setInterval(() => {
         if (cancelled || finished) return;
