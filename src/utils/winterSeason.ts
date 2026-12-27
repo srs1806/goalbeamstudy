@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
 
 /**
- * 20-day automatic seasonal window:
- * Starts Dec 23, 2026 00:00 IST and automatically turns off on Jan 12, 2027 00:00 IST.
+ * 7-day automatic seasonal window:
+ * Starts Dec 23, 2026 00:00 IST and automatically turns off on Dec 30, 2026 00:00 IST.
  * After this window ends, all winter/Christmas elements vanish automatically with no manual changes.
  */
 export const WINTER_SEASON_START_MS = Date.parse('2026-12-23T00:00:00+05:30');
-export const WINTER_SEASON_END_MS = Date.parse('2027-01-12T00:00:00+05:30');
+export const WINTER_SEASON_END_MS = Date.parse('2026-12-30T00:00:00+05:30');
 
 export function isWinterSeasonActive(now: number = Date.now()): boolean {
   return now >= WINTER_SEASON_START_MS && now < WINTER_SEASON_END_MS;
 }
 
 /**
- * React hook that tracks whether the 20-day winter/Christmas window is currently active.
- * Re-checks periodically so even a long-lived tab automatically reverts on Jan 12, 2027.
+ * React hook that tracks whether the 7-day winter/Christmas window is currently active.
+ * Re-checks periodically so even a long-lived tab automatically reverts on Dec 30, 2026.
  */
 export function useWinterSeasonActive(): boolean {
   const [active, setActive] = useState<boolean>(() => isWinterSeasonActive());
@@ -79,8 +79,8 @@ function getChristmasSnowflakeShape(): confetti.Shape | null {
 
 /**
  * Drop-in replacement for canvas-confetti.
- * Automatically bursts Christmas-colored confetti & snowflakes during the 20-day winter window,
- * then reverts transparently to the caller's normal confetti options after Jan 12, 2027.
+ * Automatically bursts Christmas-colored confetti & snowflakes during the 7-day winter window,
+ * then reverts transparently to the caller's normal confetti options after Dec 30, 2026.
  */
 export function fireCelebrationConfetti(options: confetti.Options = {}): void {
   if (!isWinterSeasonActive()) {

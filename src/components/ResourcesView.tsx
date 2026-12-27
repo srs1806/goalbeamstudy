@@ -401,7 +401,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   const [isGoogleSyncLoading, setIsGoogleSyncLoading] = useState<boolean>(false);
   const [googleSyncResult, setGoogleSyncResult] = useState<{
     summary: string;
-    groundedLinks: Array<{ title: string; subjectId?: string }>;
+    groundedLinks: Array<{ title: string; url: string; subjectId?: string }>;
     timestamp: string;
   } | null>(null);
   const [showGoogleSyncDetails, setShowGoogleSyncDetails] = useState<boolean>(false);
@@ -439,36 +439,54 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
       if (data && data.success) {
         const pdfItems = Array.isArray(data.pdfLinks) ? data.pdfLinks : [];
         const chunks = data.groundingMetadata?.groundingChunks || [];
-        const seenTitles = new Set<string>();
-        const mergedDocs: Array<{ title: string; subjectId?: string }> = [];
+        const seenUrls = new Set<string>();
+        const mergedDocs: Array<{ title: string; url: string; subjectId?: string }> = [];
         for (const p of pdfItems) {
           const title = p?.title ? String(p.title) : '';
-          if (title && !seenTitles.has(title)) {
-            seenTitles.add(title);
-            mergedDocs.push({ title, subjectId: selectedSubject });
+          const url = p?.url ? String(p.url) : '';
+          if (title && /^https?:\/\//i.test(url) && !seenUrls.has(url)) {
+            seenUrls.add(url);
+            mergedDocs.push({ title, url, subjectId: selectedSubject });
           }
         }
         for (const c of chunks) {
           const title = c?.web?.title ? String(c.web.title) : '';
-          if (title && !seenTitles.has(title)) {
-            seenTitles.add(title);
-            mergedDocs.push({ title, subjectId: selectedSubject });
+          const url = c?.web?.uri ? String(c.web.uri) : '';
+          if (title && /^https?:\/\//i.test(url) && !seenUrls.has(url)) {
+            seenUrls.add(url);
+            mergedDocs.push({ title, url, subjectId: selectedSubject });
           }
         }
         setGoogleSyncResult({
-          summary: data.resultText || 'CBSE Class 10 curated study materials loaded inside Goalbeam.',
+          summary: data.resultText || 'Direct official CBSE, NCERT, and DIKSHA links loaded.',
           groundedLinks: mergedDocs,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         });
       }
     } catch {
       setGoogleSyncResult({
-        summary: `CBSE Class 10 study packs, PYQs, and marking schemes are ready inside Goalbeam for ${selectedAcademicYear === 'all' ? '2026-27' : selectedAcademicYear}.`,
+        summary: `Direct official CBSE, NCERT, and DIKSHA portals for ${selectedAcademicYear === 'all' ? '2026-27' : selectedAcademicYear}.`,
         groundedLinks: [
-          { title: 'CBSE Class 10 Official Sample Papers & Marking Schemes 2026-27', subjectId: selectedSubject },
-          { title: 'CBSE Competency & Case-Study Question Bank Digest', subjectId: selectedSubject },
-          { title: 'NCERT Rationalized Textbooks & Exemplar Walkthrough', subjectId: selectedSubject },
-          { title: '10-Year CBSE Board Previous Year Questions Archive', subjectId: selectedSubject },
+          {
+            title: 'CBSE Official Sample Papers & Marking Schemes (2026-27)',
+            url: 'https://cbseacademic.nic.in/SQP_CLASSX_2026-27.html',
+            subjectId: selectedSubject,
+          },
+          {
+            title: 'CBSE Official Question Bank (Class 10)',
+            url: 'https://cbseacademic.nic.in/qbclass10.html',
+            subjectId: selectedSubject,
+          },
+          {
+            title: 'NCERT Official Textbooks (All Mediums)',
+            url: 'https://ncert.nic.in/textbook.php',
+            subjectId: selectedSubject,
+          },
+          {
+            title: 'DIKSHA Portal (Gov. of India)',
+            url: 'https://diksha.gov.in/',
+            subjectId: selectedSubject,
+          },
         ],
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
@@ -747,12 +765,12 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               Resource Finder &amp; Study Vault
             </h1>
             <InfoTooltip
-              text="Find official CBSE SQPs, PYQs, NCERT PDFs, Digraj Sir SST practice & Visual India Map Atlas, and official CBSE/NCERT/DIKSHA portals—all integrated directly inside Resource Finder with zero redirects."
+              text="Direct verified links to official CBSE, NCERT, ePathshala & DIKSHA portals, SQPs, PYQs, and Digraj Sir SST practice. Visual India Map Atlas lives inside the Social Science (SST) subject."
               label="Resource vault overview"
             />
           </div>
           <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
-            {filteredResources.length} Verified Docs · Atlas · 9 Portals
+            {filteredResources.length} Verified Links · {IN_APP_OFFICIAL_PORTALS.length} Official Portals
           </span>
         </div>
       </div>
@@ -1582,37 +1600,17 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               {googleSyncResult?.groundedLinks && googleSyncResult.groundedLinks.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {googleSyncResult.groundedLinks.map((link, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        onRecordStudyActivity?.();
-                        const subLabel = getSubjectLabel(link.subjectId || selectedSubject);
-                        setActiveInAppDoc({
-                          id: `empty-sync-${idx}`,
-                          title: link.title,
-                          subtitle: `${subLabel} · In-App CBSE Resource Pack`,
-                          badge: 'In-App Pack',
-                          sourceLabel: 'Goalbeam In-App Resource Reader',
-                          subjectId: link.subjectId || selectedSubject,
-                          year: selectedAcademicYear === 'all' ? '2026-27' : selectedAcademicYear,
-                          summary: googleSyncResult.summary,
-                          sections: [
-                            {
-                              heading: `${subLabel} Revision Checklist`,
-                              bullets: [
-                                `Selected Pack: ${link.title}`,
-                                'Complete NCERT exercises, key definitions, and high-yield past board questions.',
-                              ],
-                            },
-                          ],
-                        });
-                      }}
-                      className="p-2.5 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400 border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs font-bold text-cyan-300 min-w-0 text-left cursor-pointer"
+                    <a
+                      key={`${link.url}-${idx}`}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onRecordStudyActivity?.()}
+                      className="p-2.5 rounded-xl bg-[var(--bg-elevated)] hover:border-cyan-400 border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs font-bold text-cyan-300 min-w-0 text-left cursor-pointer no-underline"
                     >
                       <span className="break-words [overflow-wrap:anywhere] min-w-0">{link.title}</span>
-                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                    </button>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </a>
                   ))}
                 </div>
               )}
@@ -2065,6 +2063,17 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                               >
                                 <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                                 <span>Official Portal</span>
+                              </a>
+                            ) : hasRealPrimaryUrl ? (
+                              <a
+                                href={res.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => onRecordStudyActivity?.()}
+                                className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400/50 text-[var(--text-secondary)] hover:text-cyan-300 font-bold text-xs items-center gap-1 transition-all cursor-pointer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span>Open Source</span>
                               </a>
                             ) : (
                               <button

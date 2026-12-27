@@ -25,10 +25,10 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     path: '/',
     pageName: 'Home Dashboard',
     shortName: 'Home',
-    title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Notes, PYQs & SST Tests',
+    title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Official Links, PYQs & SST Tests',
     description:
-      'Goalbeam: Free CBSE Class 10 course & syllabus tracker, in-app NCERT notes, PYQs, sample papers, SST map atlas & Digraj Sir SST tests. Instant access with cross-device sync.',
-    keywords: 'goalbeam, cbse class 10 course, syllabus tracker, notes, pyq, sample papers, sst maps, ncert',
+      'Goalbeam: Free CBSE Class 10 course & syllabus tracker with direct official CBSE, NCERT & DIKSHA links, PYQs, sample papers, SST map atlas inside Social Science & Digraj Sir SST tests.',
+    keywords: 'goalbeam, cbse class 10 course, syllabus tracker, official cbse links, pyq, sample papers, sst maps, ncert, diksha',
   },
   chapters: {
     path: '/chapters',
@@ -59,12 +59,12 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
   },
   resources: {
     path: '/resources',
-    pageName: 'In-App Notes, PYQs, Sample Papers & SST Maps',
+    pageName: 'Official CBSE, NCERT & DIKSHA Links, PYQs & Sample Papers',
     shortName: 'Resources',
-    title: 'Class 10 In-App Notes, PYQs, Sample Papers & SST Maps (Free) — Goalbeam',
+    title: 'Class 10 Official CBSE, NCERT & DIKSHA Links, PYQs & SQPs — Goalbeam',
     description:
-      'Read complete CBSE Class 10 revision notes, interactive SST map atlas images, PYQs, official Sample Question Papers, Marking Schemes & NCERT guides directly inside Goalbeam.',
-    keywords: 'class 10 notes, cbse pyq, sample papers sqp, ncert reader, sst map atlas, goalbeam',
+      'Access real official CBSE, NCERT, and DIKSHA portal links, sample question papers, marking schemes, PYQs, and quick reference sheets. Visual India SST Map Atlas lives inside Social Science.',
+    keywords: 'cbse official links, ncert textbooks, diksha portal, class 10 pyq, sample papers sqp, sst map atlas, goalbeam',
   },
   insights: {
     path: '/insights',

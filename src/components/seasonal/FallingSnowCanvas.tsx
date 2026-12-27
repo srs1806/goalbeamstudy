@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 export const SNOWFALL_START_MS = Date.parse('2026-12-24T00:00:00Z');
-export const SNOWFALL_END_MS = Date.parse('2027-01-13T00:00:00Z');
+export const SNOWFALL_END_MS = Date.parse('2026-12-31T00:00:00Z');
 
 export function isFallingSnowActive(now: number = Date.now()): boolean {
   return now >= SNOWFALL_START_MS && now < SNOWFALL_END_MS;

@@ -71,6 +71,8 @@ import {
   sendMorningStudyReminder,
   setDeviceDailyNotifConfirmed,
   syncDailyNotificationScheduleToSW,
+  ensurePushSubscription,
+  unsubscribePushNotifications,
 } from '../utils/notifications';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
 import { InfoTooltip } from './InfoTooltip';
@@ -375,6 +377,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       // Request permission synchronously first so browser keeps the user-gesture token
       const perm = await requestNotificationPermission();
       if (perm === 'granted') {
+        void ensurePushSubscription(updatedProfile, { forceSync: true });
         const result = await sendMorningStudyReminder(
           updatedProfile,
           currentLanguage,
@@ -383,7 +386,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           { bypassInactivityPause: true }
         );
         if (result.sentToDevice) {
-          showToast('Notification sent to your device (default sound) 🔔');
+          showToast('Daily alerts active for 5 AM, 12 PM, 4 PM & 8 PM 🔔');
         } else {
           showToast('Notifications allowed — open in your main browser tab if preview blocks alerts.');
         }
@@ -393,6 +396,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         showToast('Tap "Allow" on your browser popup to send notifications to your device.');
       }
     } else {
+      void unsubscribePushNotifications();
       void syncDailyNotificationScheduleToSW(updatedProfile, currentLanguage);
       showToast('Exam countdown notifications turned off.');
     }
@@ -410,6 +414,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSendLiveCountdownNotification = async () => {
     // Request permission FIRST before any other await so browser shows the prompt
     const perm = await requestNotificationPermission();
+    if (perm === 'granted') {
+      void ensurePushSubscription(profile, { forceSync: true });
+    }
     const result = await sendMorningStudyReminder(profile, currentLanguage, false, 'targets', {
       bypassInactivityPause: true,
     });
@@ -1721,6 +1728,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {(() => {
                 const alertsPanel = (
                   <div className="space-y-2.5 pt-1">
+                    <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs flex-wrap">
+                      <span className="font-bold text-[var(--text-secondary)]">
+                        Daily Schedule
+                      </span>
+                      <span className="font-bold text-emerald-400">
+                        5:00 AM · 12:00 PM · 4:00 PM · 8:00 PM
+                      </span>
+                    </div>
+
                     <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-[var(--text-secondary)]">
                         Notification Sound
@@ -1732,7 +1748,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                     <div className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)] flex-wrap">
                       <span className="text-[11px] text-[var(--text-secondary)]">
-                        On/Off syncs via Google. Allow permission once on each device.
+                        Sends automatically even when the app is closed (allow once per device).
                       </span>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button

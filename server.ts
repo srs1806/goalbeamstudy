@@ -9,6 +9,7 @@ import {
   type LiveServerMessage,
 } from '@google/genai';
 import { WebSocketServer } from 'ws';
+import * as webpush from 'web-push';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -1174,7 +1175,7 @@ app.post('/api/search-grounding', async (req: Request, res: Response) => {
         {
           web: {
             title: 'CBSE Competency Based Questions & Sample Papers (Class 10)',
-            uri: 'https://cbseacademic.nic.in/SQP_CLASSX_2025-26.html',
+            uri: 'https://cbseacademic.nic.in/SQP_CLASSX_2026-27.html',
           },
         },
       ];
@@ -1393,7 +1394,7 @@ TASK:
 
 // ============================================================================
 // 6.6 Gemini AI Voice TTS for Interactive On-Page Website Guide
-// Primary Model: gemini-3.8-flash-lite-tts (Interactions API, v1beta, audio/wav, Puck Only)
+// Primary Model: gemini-3.8-flash-lite-tts (Interactions API, v1beta, audio/wav, Kore Only)
 // Consistent single voice + explicit Indian English / Hindi language tags & calm mentor tone
 // Layers: Memory LRU + .tts-cache Disk Persistence + Serialized Queue + Smart RPM Retry
 // ============================================================================
@@ -3442,6 +3443,666 @@ app.put('/api/account/profile', (req: Request, res: Response) => {
   });
 });
 
+// ============================================================================
+// Web Push Background Daily Notifications (5:00 AM, 12:00 PM, 4:00 PM, 8:00 PM)
+// ============================================================================
+const PUSH_DATA_DIR = path.resolve(__dirname, '.data');
+const VAPID_KEYS_FILE = path.resolve(PUSH_DATA_DIR, 'vapid-keys.json');
+const PUSH_SUBS_FILE = path.resolve(PUSH_DATA_DIR, 'push-subscriptions.json');
+const MAX_PUSH_SUBSCRIPTIONS = 5000;
+
+const PUSH_DAILY_SLOTS = [
+  { id: '0500', hour: 5, minute: 0 },
+  { id: '1200', hour: 12, minute: 0 },
+  { id: '1600', hour: 16, minute: 0 },
+  { id: '2000', hour: 20, minute: 0 },
+] as const;
+
+const PUSH_LEGACY_SLOT_MAP: Record<string, { hour: number; minute: number }> = {
+  '05am': { hour: 5, minute: 0 },
+  '12pm': { hour: 12, minute: 0 },
+  '04pm': { hour: 16, minute: 0 },
+  '08pm': { hour: 20, minute: 0 },
+  '09pm': { hour: 21, minute: 0 },
+};
+
+interface StoredPushSubscription {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  enabled: boolean;
+  paused: boolean;
+  firstPaperDate: string;
+  morningReminderTime: string;
+  timezone: string;
+  lastFiredSlotKey: string;
+  appUrl: string;
+  subscribedAt: number;
+  updatedAt: number;
+  lastTestAt?: number;
+}
+
+function ensurePushDataDir(): void {
+  if (!fs.existsSync(PUSH_DATA_DIR)) {
+    fs.mkdirSync(PUSH_DATA_DIR, { recursive: true, mode: 0o700 });
+  }
+}
+
+function writeJsonAtomic(filePath: string, data: unknown, mode = 0o600): void {
+  ensurePushDataDir();
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: 'utf8', mode });
+  fs.renameSync(tmpPath, filePath);
+}
+
+let cachedVapidPublicKey = '';
+let vapidInitialized = false;
+
+function initWebPushVapid(): string {
+  if (vapidInitialized && cachedVapidPublicKey) {
+    return cachedVapidPublicKey;
+  }
+
+  let publicKey = String(process.env.VAPID_PUBLIC_KEY || '').trim();
+  let privateKey = String(process.env.VAPID_PRIVATE_KEY || '').trim();
+  const rawSubject = String(process.env.VAPID_SUBJECT || '').trim();
+  const subject =
+    rawSubject.startsWith('mailto:') || rawSubject.startsWith('https://')
+      ? rawSubject
+      : 'mailto:support@goalbeam.app';
+
+  if (!publicKey || !privateKey) {
+    try {
+      if (fs.existsSync(VAPID_KEYS_FILE)) {
+        const stored = JSON.parse(fs.readFileSync(VAPID_KEYS_FILE, 'utf8'));
+        if (
+          stored &&
+          typeof stored.publicKey === 'string' &&
+          typeof stored.privateKey === 'string' &&
+          stored.publicKey.length >= 20 &&
+          stored.privateKey.length >= 20
+        ) {
+          publicKey = stored.publicKey;
+          privateKey = stored.privateKey;
+        }
+      }
+    } catch {
+      // Regenerate cleanly below if unreadable
+    }
+  }
+
+  if (!publicKey || !privateKey) {
+    const generated = webpush.generateVAPIDKeys();
+    publicKey = generated.publicKey;
+    privateKey = generated.privateKey;
+    try {
+      writeJsonAtomic(VAPID_KEYS_FILE, { publicKey, privateKey }, 0o600);
+    } catch (err) {
+      console.warn('[push] Could not persist VAPID keys to .data/:', err);
+    }
+  }
+
+  webpush.setVapidDetails(subject, publicKey, privateKey);
+  cachedVapidPublicKey = publicKey;
+  vapidInitialized = true;
+  return publicKey;
+}
+
+function hashPushEndpoint(endpoint: string): string {
+  return crypto.createHash('sha256').update(endpoint).digest('hex');
+}
+
+function isDisallowedPushHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (
+    host.includes(':') &&
+    (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80'))
+  ) {
+    return true;
+  }
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+  return false;
+}
+
+function isValidPushEndpoint(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (isDisallowedPushHost(parsed.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isValidBase64UrlKey(val: unknown, minLen: number, maxLen: number): val is string {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (trimmed.length < minLen || trimmed.length > maxLen) return false;
+  return /^[A-Za-z0-9_-]+=*$/.test(trimmed);
+}
+
+function normalizePushTimezone(raw: unknown): string {
+  if (typeof raw === 'string' && raw.trim()) {
+    const tz = raw.trim();
+    try {
+      new Intl.DateTimeFormat(undefined, { timeZone: tz });
+      return tz;
+    } catch {
+      // Fallback below
+    }
+  }
+  return 'Asia/Kolkata';
+}
+
+function sanitizePushPaperDate(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (/^(\d{4}[/.-]\d{1,2}[/.-]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})$/.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+function sanitizePushReminderTime(raw: unknown): string {
+  if (typeof raw !== 'string') return '05:00';
+  const match = raw.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return '05:00';
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return '05:00';
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function parsePushSlotKey(key: string): { dateStr: string; hour: number; minute: number; total: number } | null {
+  if (!key || typeof key !== 'string') return null;
+  const trimmed = key.trim();
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})-(?:custom-)?(.+)$/);
+  if (!match) return null;
+  const dateStr = match[1];
+  const suffix = match[2];
+
+  if (/^\d{4}$/.test(suffix)) {
+    const hour = parseInt(suffix.slice(0, 2), 10);
+    const minute = parseInt(suffix.slice(2, 4), 10);
+    if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+      return { dateStr, hour, minute, total: hour * 60 + minute };
+    }
+    return null;
+  }
+  const legacy = PUSH_LEGACY_SLOT_MAP[suffix.toLowerCase()];
+  if (legacy) {
+    return { dateStr, hour: legacy.hour, minute: legacy.minute, total: legacy.hour * 60 + legacy.minute };
+  }
+  return null;
+}
+
+function comparePushSlotKeys(a: string, b: string): number {
+  const pa = parsePushSlotKey(a);
+  const pb = parsePushSlotKey(b);
+  if (!pa && !pb) return 0;
+  if (!pa) return -1;
+  if (!pb) return 1;
+  if (pa.dateStr !== pb.dateStr) return pa.dateStr < pb.dateStr ? -1 : 1;
+  if (pa.total !== pb.total) return pa.total < pb.total ? -1 : 1;
+  return 0;
+}
+
+function pickLatestPushSlotKey(a: string, b: string): string {
+  if (!a) return b || '';
+  if (!b) return a || '';
+  return comparePushSlotKeys(a, b) >= 0 ? a : b;
+}
+
+function sanitizePushAppUrl(raw: unknown, req: Request): string {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    if (reqHost && parsed.host === reqHost) {
+      return `${parsed.origin}${parsed.pathname}?action=open-targets`;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+let pushSubscriptionsCache: Record<string, StoredPushSubscription> | null = null;
+
+function loadPushSubscriptions(): Record<string, StoredPushSubscription> {
+  if (pushSubscriptionsCache) return pushSubscriptionsCache;
+  try {
+    if (fs.existsSync(PUSH_SUBS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        pushSubscriptionsCache = parsed as Record<string, StoredPushSubscription>;
+        return pushSubscriptionsCache;
+      }
+    }
+  } catch {
+    // Start fresh if unreadable
+  }
+  pushSubscriptionsCache = {};
+  return pushSubscriptionsCache;
+}
+
+function savePushSubscriptions(map: Record<string, StoredPushSubscription>): void {
+  const keys = Object.keys(map);
+  if (keys.length > MAX_PUSH_SUBSCRIPTIONS) {
+    const sorted = keys.sort((a, b) => (map[a].updatedAt || 0) - (map[b].updatedAt || 0));
+    const toDrop = keys.length - MAX_PUSH_SUBSCRIPTIONS;
+    for (let i = 0; i < toDrop; i++) {
+      delete map[sorted[i]];
+    }
+  }
+  pushSubscriptionsCache = map;
+  try {
+    writeJsonAtomic(PUSH_SUBS_FILE, map, 0o600);
+  } catch (err) {
+    console.warn('[push] Could not persist push subscriptions:', err);
+  }
+}
+
+function getLocalClockInTimezone(date: Date, timeZone: string): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  dateStr: string;
+  totalMinutes: number;
+} {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const parts = formatter.formatToParts(date);
+  const pick = (type: string) => Number(parts.find((p) => p.type === type)?.value || '0');
+  const year = pick('year');
+  const month = pick('month');
+  const day = pick('day');
+  let hour = pick('hour');
+  if (hour === 24) hour = 0;
+  const minute = pick('minute');
+  const dateStr = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { year, month, day, hour, minute, dateStr, totalMinutes: hour * 60 + minute };
+}
+
+function getActivePushSlotForClock(
+  clock: { dateStr: string; totalMinutes: number },
+  customReminderTime?: string
+): { slotKey: string; slotTotalMinutes: number } | null {
+  const map = new Map<number, { id: string; total: number }>();
+  for (const s of PUSH_DAILY_SLOTS) {
+    map.set(s.hour * 60 + s.minute, { id: s.id, total: s.hour * 60 + s.minute });
+  }
+  if (customReminderTime) {
+    const match = customReminderTime.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (match) {
+      const hour = Number(match[1]);
+      const minute = Number(match[2]);
+      if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+        const total = hour * 60 + minute;
+        if (!map.has(total)) {
+          map.set(total, {
+            id: `custom-${String(hour).padStart(2, '0')}${String(minute).padStart(2, '0')}`,
+            total,
+          });
+        }
+      }
+    }
+  }
+  const slots = Array.from(map.values()).sort((a, b) => a.total - b.total);
+  let active: { id: string; total: number } | null = null;
+  for (const slot of slots) {
+    if (clock.totalMinutes >= slot.total) {
+      active = slot;
+    }
+  }
+  if (!active) return null;
+  return { slotKey: `${clock.dateStr}-${active.id}`, slotTotalMinutes: active.total };
+}
+
+function computePushDaysRemaining(
+  firstPaperDateStr: string,
+  clock: { year: number; month: number; day: number; hour: number }
+): number | null {
+  if (!firstPaperDateStr) return null;
+  const parts = firstPaperDateStr.trim().split(/[/.-]/);
+  if (parts.length !== 3) return null;
+  const isIsoOrder = parts[0].length === 4;
+  const targetDay = parseInt(isIsoOrder ? parts[2] : parts[0], 10);
+  const targetMonth = parseInt(parts[1], 10) - 1;
+  const targetYear = parseInt(isIsoOrder ? parts[0] : parts[2], 10);
+  if (Number.isNaN(targetDay) || Number.isNaN(targetMonth) || Number.isNaN(targetYear)) return null;
+
+  const activeDay = new Date(Date.UTC(clock.year, clock.month - 1, clock.day));
+  if (clock.hour < 5) {
+    activeDay.setUTCDate(activeDay.getUTCDate() - 1);
+  }
+  const targetUTC = Date.UTC(targetYear, targetMonth, targetDay);
+  if (targetUTC < activeDay.getTime()) return 0;
+  return Math.round((targetUTC - activeDay.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+}
+
+function buildPushCountdownCopy(daysLeftRaw: number | null, firstPaperDate: string): { title: string; body: string } {
+  const daysLeft = Math.max(0, Math.round(daysLeftRaw !== null && Number.isFinite(daysLeftRaw) ? daysLeftRaw : 0));
+  const dateSuffix = firstPaperDate ? ` (${firstPaperDate})` : '';
+  if (daysLeftRaw === null) {
+    return {
+      title: '🎯 Goalbeam Study Reminder',
+      body: 'Time for your daily CBSE Class 10 target check-in. Tap "View Your Target" to open Goalbeam.',
+    };
+  }
+  if (daysLeft === 0) {
+    return {
+      title: '🔥 Board Exam Starts Today!',
+      body: `Today is your 1st Board Exam${dateSuffix}. Tap "View Your Target" to open Goalbeam.`,
+    };
+  }
+  if (daysLeft === 1) {
+    return {
+      title: '🚨 1 Day Remaining for Exam!',
+      body: `Final 24 hours before your 1st Board Paper${dateSuffix}. Tap "View Your Target" to open Goalbeam.`,
+    };
+  }
+  if (daysLeft <= 14) {
+    return {
+      title: `🚨 ${daysLeft} Days Remaining for Exam!`,
+      body: `Board exam alert: ${daysLeft} days left until your 1st Board Paper${dateSuffix}. Tap "View Your Target" to open Goalbeam.`,
+    };
+  }
+  if (daysLeft < 30) {
+    return {
+      title: `⏳ ${daysLeft} Days Remaining for Exam`,
+      body: `${daysLeft} days left for your CBSE Class 10 Board Exam${dateSuffix}. Tap "View Your Target" to open Goalbeam.`,
+    };
+  }
+  return {
+    title: `🌿 ${daysLeft} Days Remaining for Exam`,
+    body: `${daysLeft} days left for your CBSE Class 10 Board Exam${dateSuffix}. Tap "View Your Target" to open Goalbeam.`,
+  };
+}
+
+const inFlightPushDispatches = new Set<string>();
+let pushSchedulerTimer: ReturnType<typeof setInterval> | null = null;
+
+async function runDailyPushSchedulerTick(): Promise<void> {
+  const subs = loadPushSubscriptions();
+  const entries = Object.entries(subs);
+  if (entries.length === 0) return;
+
+  initWebPushVapid();
+  const now = new Date();
+  const nowMs = now.getTime();
+  let dirty = false;
+
+  for (const [subId, sub] of entries) {
+    if (!sub || !sub.enabled || sub.paused) continue;
+    const clock = getLocalClockInTimezone(now, sub.timezone || 'Asia/Kolkata');
+    const activeSlot = getActivePushSlotForClock(clock, sub.morningReminderTime);
+    if (!activeSlot) continue;
+
+    if (sub.lastFiredSlotKey && comparePushSlotKeys(activeSlot.slotKey, sub.lastFiredSlotKey) <= 0) {
+      continue;
+    }
+
+    // Do not retroactively push a slot that passed BEFORE this device subscribed today
+    const subClock = getLocalClockInTimezone(new Date(sub.subscribedAt || nowMs), sub.timezone || 'Asia/Kolkata');
+    if (
+      subClock.dateStr === clock.dateStr &&
+      activeSlot.slotTotalMinutes < subClock.totalMinutes - 1
+    ) {
+      sub.lastFiredSlotKey = pickLatestPushSlotKey(sub.lastFiredSlotKey || '', activeSlot.slotKey);
+      sub.updatedAt = nowMs;
+      dirty = true;
+      continue;
+    }
+
+    const lockKey = `${subId}:${activeSlot.slotKey}`;
+    if (inFlightPushDispatches.has(lockKey)) continue;
+    inFlightPushDispatches.add(lockKey);
+
+    try {
+      const daysLeft = computePushDaysRemaining(sub.firstPaperDate, clock);
+      const copy = buildPushCountdownCopy(daysLeft, sub.firstPaperDate);
+      const targetUrl = sub.appUrl
+        ? `${sub.appUrl}${sub.appUrl.includes('?') ? '&' : '?'}slot=${encodeURIComponent(activeSlot.slotKey)}`
+        : `/?action=open-targets&slot=${encodeURIComponent(activeSlot.slotKey)}`;
+
+      await webpush.sendNotification(
+        {
+          endpoint: sub.endpoint,
+          keys: sub.keys,
+        },
+        JSON.stringify({
+          title: copy.title,
+          body: copy.body,
+          slotKey: activeSlot.slotKey,
+          daysLeft,
+          firstPaperDate: sub.firstPaperDate,
+          url: targetUrl,
+          tag: `goalbeam-daily-${activeSlot.slotKey}`,
+          isTest: false,
+        }),
+        {
+          TTL: 60 * 60 * 6,
+          urgency: 'high',
+        }
+      );
+
+      sub.lastFiredSlotKey = pickLatestPushSlotKey(sub.lastFiredSlotKey || '', activeSlot.slotKey);
+      sub.updatedAt = Date.now();
+      dirty = true;
+    } catch (err: any) {
+      const statusCode = Number(err?.statusCode || 0);
+      if (statusCode === 404 || statusCode === 410) {
+        delete subs[subId];
+        dirty = true;
+      }
+    } finally {
+      inFlightPushDispatches.delete(lockKey);
+    }
+  }
+
+  if (dirty) {
+    savePushSubscriptions(subs);
+  }
+}
+
+function startDailyPushScheduler(): void {
+  if (pushSchedulerTimer) return;
+  try {
+    initWebPushVapid();
+  } catch (err) {
+    console.warn('[push] VAPID initialization warning:', err);
+  }
+  pushSchedulerTimer = setInterval(() => {
+    void runDailyPushSchedulerTick().catch((err) => {
+      console.warn('[push] Scheduler tick error:', err?.message || err);
+    });
+  }, 30_000);
+  if (typeof pushSchedulerTimer.unref === 'function') {
+    pushSchedulerTimer.unref();
+  }
+}
+
+app.get('/api/push/public-key', (_req: Request, res: Response) => {
+  try {
+    const publicKey = initWebPushVapid();
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      publicKey,
+      slots: ['05:00', '12:00', '16:00', '20:00'],
+    });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Push notifications unavailable.' });
+  }
+});
+
+app.post('/api/push/subscribe', (req: Request, res: Response) => {
+  const body = req.body || {};
+  const subscription = body.subscription || {};
+  const endpoint = subscription.endpoint;
+  const p256dh = subscription?.keys?.p256dh;
+  const auth = subscription?.keys?.auth;
+
+  if (!isValidPushEndpoint(endpoint)) {
+    return res.status(400).json({ ok: false, error: 'Invalid push subscription endpoint.' });
+  }
+  if (!isValidBase64UrlKey(p256dh, 40, 200) || !isValidBase64UrlKey(auth, 12, 100)) {
+    return res.status(400).json({ ok: false, error: 'Invalid push subscription keys.' });
+  }
+
+  const subs = loadPushSubscriptions();
+  const subId = hashPushEndpoint(endpoint);
+  const existing = subs[subId];
+  const nowMs = Date.now();
+  const timezone = normalizePushTimezone(body.timezone);
+  const incomingSlot =
+    typeof body.lastFiredSlotKey === 'string' && parsePushSlotKey(body.lastFiredSlotKey)
+      ? body.lastFiredSlotKey.trim()
+      : '';
+
+  const mergedSlot = pickLatestPushSlotKey(existing?.lastFiredSlotKey || '', incomingSlot);
+
+  subs[subId] = {
+    endpoint,
+    keys: { p256dh: p256dh.trim(), auth: auth.trim() },
+    enabled: body.enabled !== false,
+    paused: Boolean(body.paused),
+    firstPaperDate: sanitizePushPaperDate(body.firstPaperDate) || existing?.firstPaperDate || '',
+    morningReminderTime: sanitizePushReminderTime(body.morningReminderTime),
+    timezone,
+    lastFiredSlotKey: mergedSlot,
+    appUrl: sanitizePushAppUrl(body.appUrl, req) || existing?.appUrl || '',
+    subscribedAt: existing?.subscribedAt || nowMs,
+    updatedAt: nowMs,
+    lastTestAt: existing?.lastTestAt,
+  };
+
+  savePushSubscriptions(subs);
+  return res.status(200).json({
+    ok: true,
+    slots: ['05:00', '12:00', '16:00', '20:00'],
+    lastFiredSlotKey: subs[subId].lastFiredSlotKey,
+  });
+});
+
+app.post('/api/push/unsubscribe', (req: Request, res: Response) => {
+  const endpoint = req.body?.endpoint;
+  if (!isValidPushEndpoint(endpoint)) {
+    return res.status(400).json({ ok: false, error: 'Invalid push endpoint.' });
+  }
+  const subs = loadPushSubscriptions();
+  const subId = hashPushEndpoint(endpoint);
+  if (subs[subId]) {
+    delete subs[subId];
+    savePushSubscriptions(subs);
+  }
+  return res.status(200).json({ ok: true });
+});
+
+app.post('/api/push/ack-slot', (req: Request, res: Response) => {
+  const endpoint = req.body?.endpoint;
+  const slotKey = req.body?.slotKey;
+  if (!isValidPushEndpoint(endpoint)) {
+    return res.status(400).json({ ok: false, error: 'Invalid push endpoint.' });
+  }
+  if (typeof slotKey !== 'string' || !parsePushSlotKey(slotKey)) {
+    return res.status(400).json({ ok: false, error: 'Invalid notification slot key.' });
+  }
+  const subs = loadPushSubscriptions();
+  const subId = hashPushEndpoint(endpoint);
+  const existing = subs[subId];
+  if (existing) {
+    existing.lastFiredSlotKey = pickLatestPushSlotKey(existing.lastFiredSlotKey || '', slotKey.trim());
+    existing.updatedAt = Date.now();
+    savePushSubscriptions(subs);
+  }
+  return res.status(200).json({ ok: true, lastFiredSlotKey: existing?.lastFiredSlotKey || '' });
+});
+
+app.post('/api/push/test', async (req: Request, res: Response) => {
+  const endpoint = req.body?.endpoint;
+  if (!isValidPushEndpoint(endpoint)) {
+    return res.status(400).json({ ok: false, error: 'Invalid push endpoint.' });
+  }
+  const subs = loadPushSubscriptions();
+  const subId = hashPushEndpoint(endpoint);
+  const sub = subs[subId];
+  if (!sub) {
+    return res.status(404).json({ ok: false, error: 'Subscription not registered.' });
+  }
+  const nowMs = Date.now();
+  if (sub.lastTestAt && nowMs - sub.lastTestAt < 15_000) {
+    return res.status(429).json({ ok: false, error: 'Please wait a few seconds before sending another test.' });
+  }
+  sub.lastTestAt = nowMs;
+  savePushSubscriptions(subs);
+
+  try {
+    initWebPushVapid();
+    const clock = getLocalClockInTimezone(new Date(), sub.timezone || 'Asia/Kolkata');
+    const daysLeft = computePushDaysRemaining(sub.firstPaperDate, clock);
+    const copy = buildPushCountdownCopy(daysLeft, sub.firstPaperDate);
+    await webpush.sendNotification(
+      { endpoint: sub.endpoint, keys: sub.keys },
+      JSON.stringify({
+        title: copy.title,
+        body: copy.body,
+        daysLeft,
+        firstPaperDate: sub.firstPaperDate,
+        url: sub.appUrl || '/?action=open-targets',
+        tag: `goalbeam-test-${nowMs}`,
+        isTest: true,
+      }),
+      { TTL: 60 * 10, urgency: 'high' }
+    );
+    return res.status(200).json({ ok: true });
+  } catch (err: any) {
+    const statusCode = Number(err?.statusCode || 0);
+    if (statusCode === 404 || statusCode === 410) {
+      delete subs[subId];
+      savePushSubscriptions(subs);
+      return res.status(410).json({ ok: false, error: 'Push subscription expired.' });
+    }
+    return res.status(502).json({ ok: false, error: 'Could not reach push service.' });
+  }
+});
+
 // Ensure any unknown /api/* route or JSON body/middleware error always returns JSON (never HTML)
 app.use('/api', (_req: Request, res: Response) => {
   res.status(404).json({ ok: false, error: 'API endpoint not found.' });
@@ -3977,6 +4638,7 @@ export class ErrorOverlay extends (globalThis.HTMLElement || class {}) {}
     console.log(
       `GOALBEAM ⚡ Class 10 Course Matrix server running on port ${port} (mode: ${isProduction ? 'production' : 'development'})`
     );
+    startDailyPushScheduler();
   });
 }
 

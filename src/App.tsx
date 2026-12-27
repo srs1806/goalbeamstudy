@@ -73,7 +73,7 @@ const Onboarding = lazy(() => loadOnboarding().then((m) => ({ default: m.Onboard
 
 const ENABLE_FALLING_SNOW = import.meta.env.VITE_ENABLE_FALLING_SNOW === 'true';
 const FALLING_SNOW_START_MS = Date.parse('2026-12-24T00:00:00Z');
-const FALLING_SNOW_END_MS = Date.parse('2027-01-13T00:00:00Z');
+const FALLING_SNOW_END_MS = Date.parse('2026-12-31T00:00:00Z');
 const isFallingSnowWindowActive = (): boolean => {
   const now = Date.now();
   return now >= FALLING_SNOW_START_MS && now < FALLING_SNOW_END_MS;
@@ -120,6 +120,9 @@ import {
   setDeviceDailyNotifConfirmed,
   syncDailyNotificationScheduleToSW,
   warmUpNotificationServiceWorker,
+  markNotificationSlotFired,
+  ensurePushSubscription,
+  getActiveDailySlotKey,
 } from './utils/notifications';
 import {
   APP_RELEASES,
@@ -834,14 +837,20 @@ export default function App() {
     }
   }, []);
 
-  // Handle quick notification action (?action=open-targets) so clicking a notification opens the Home Screen & Today's Targets
+  // Handle quick notification action (?action=open-targets&slot=...) so clicking a notification opens the Home Screen & Today's Targets WITHOUT re-firing the notification
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const checkActionParam = () => {
-      const liveAction = new URLSearchParams(window.location.search).get('action');
+      const params = new URLSearchParams(window.location.search);
+      const liveAction = params.get('action');
+      const slotParam = params.get('slot');
       const action = liveAction || initialNotificationActionRef.current;
       if (action === 'open-targets' || action === 'mark_done') {
         initialNotificationActionRef.current = null;
+        const slotToMark = slotParam || getActiveDailySlotKey(activeProfile?.notificationSettings?.morningReminderTime);
+        if (slotToMark) {
+          void markNotificationSlotFired(slotToMark);
+        }
         navigateToTodaysTargets();
       }
     };
@@ -854,7 +863,7 @@ export default function App() {
       window.removeEventListener('popstate', checkActionParam);
       document.removeEventListener('visibilitychange', checkActionParam);
     };
-  }, [navigateToTodaysTargets]);
+  }, [navigateToTodaysTargets, activeProfile?.notificationSettings?.morningReminderTime]);
 
   // Listen for global Morning Notification events & Service Worker / BroadcastChannel notification clicks across Mobile, Tablet & Laptop
   useEffect(() => {
@@ -865,7 +874,11 @@ export default function App() {
       }
     };
 
-    const handleOpenTargetsEvent = () => {
+    const handleOpenTargetsEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ slotKey?: string }>).detail;
+      if (detail?.slotKey) {
+        void markNotificationSlotFired(detail.slotKey);
+      }
       try {
         window.focus();
       } catch {}
@@ -873,11 +886,18 @@ export default function App() {
     };
 
     const handleSwMessage = (event: MessageEvent) => {
+      if (!event.data) return;
+      if (event.data.type === 'GOALBEAM_SLOT_DELIVERED' && typeof event.data.slotKey === 'string') {
+        void markNotificationSlotFired(event.data.slotKey);
+        return;
+      }
       if (
-        event.data &&
-        (event.data.type === 'AURA_NOTIFICATION_CLICKED' ||
-          event.data.type === 'ZENITH_NOTIFICATION_CLICKED')
+        event.data.type === 'AURA_NOTIFICATION_CLICKED' ||
+        event.data.type === 'ZENITH_NOTIFICATION_CLICKED'
       ) {
+        if (typeof event.data.slotKey === 'string' && event.data.slotKey) {
+          void markNotificationSlotFired(event.data.slotKey);
+        }
         try {
           window.focus();
         } catch {}
@@ -941,15 +961,34 @@ export default function App() {
     window.addEventListener(DAILY_COUNTDOWN_TOAST_EVENT, handleDailyCountdownToast);
 
     const triggerReminder = async () => {
+      // If opened straight from a notification tap, mark that slot first so it NEVER re-fires in a loop
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const liveAction = params.get('action');
+        if (liveAction === 'open-targets' || liveAction === 'mark_done') {
+          const clickedSlot =
+            params.get('slot') ||
+            getActiveDailySlotKey(activeProfile.notificationSettings?.morningReminderTime);
+          if (clickedSlot) {
+            await markNotificationSlotFired(clickedSlot);
+          }
+          void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
+          return;
+        }
+      } catch {}
+
       // Check & fire daily reminder first so the updated lastFiredSlotKey is synced right after
       await checkAndTriggerMorningReminder(
         activeProfile,
         () => {
-          // Per-device slot tracking stays in localStorage so syncing Google does not silence other devices
+          // Per-device slot tracking stays in localStorage/SW/server push ledger
         },
         trackerState.language || 'en'
       );
       void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
+      if (getNotificationPermission() === 'granted' && activeProfile.notificationSettings?.enabled !== false) {
+        void ensurePushSubscription(activeProfile);
+      }
     };
 
     void triggerReminder();
@@ -1793,7 +1832,7 @@ export default function App() {
         <div className="ambient-glow-layer ambient-glow-light" />
       </div>
 
-      {/* Fixed Full-Viewport Falling Snowflakes Overlay (lazy-loaded & auto-expires 2027-01-13T00:00:00Z) */}
+      {/* Fixed Full-Viewport Falling Snowflakes Overlay (lazy-loaded & auto-expires 2026-12-31T00:00:00Z) */}
       {LazyFallingSnowCanvas && isFallingSnowActive && (
         <Suspense fallback={null}>
           <LazyFallingSnowCanvas />

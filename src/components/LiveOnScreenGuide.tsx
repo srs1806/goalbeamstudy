@@ -674,6 +674,28 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     []
   );
 
+  const scheduleUpcomingPrefetch = useCallback(
+    (expectedRunId: number, currentIdx: number, activeLang: GuideVoiceLanguage | null) => {
+      if (!activeLang || runGenerationIdRef.current !== expectedRunId) return;
+      if (prefetchTimerRef.current) window.clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = window.setTimeout(() => {
+        if (runGenerationIdRef.current !== expectedRunId || isPausedRef.current || isMutedRef.current) return;
+        const nameForNarration = viewerNameRef.current;
+        for (let offset = 1; offset <= 2; offset++) {
+          const upcoming = WEBSITE_GUIDE_STEPS[currentIdx + offset];
+          if (!upcoming) break;
+          enqueueGuideAudioPrefetch(
+            activeLang,
+            upcoming.id,
+            upcoming.getNarration(activeLang, nameForNarration),
+            offset
+          );
+        }
+      }, 300);
+    },
+    []
+  );
+
   // Core Synchronized Step Runner:
   //   1. Prepare voice (fetch + decode) & target screen chunk in parallel
   //   2. Navigate & confirm target DOM element exists
@@ -700,21 +722,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     }
 
     const scheduleNextStepPrefetch = () => {
-      if (runGenerationIdRef.current !== myRunId) return;
-      if (prefetchTimerRef.current) window.clearTimeout(prefetchTimerRef.current);
-      prefetchTimerRef.current = window.setTimeout(() => {
-        if (runGenerationIdRef.current !== myRunId || isPausedRef.current || isMutedRef.current) return;
-        for (let offset = 1; offset <= 2; offset++) {
-          const upcoming = WEBSITE_GUIDE_STEPS[stepIndex + offset];
-          if (!upcoming) break;
-          enqueueGuideAudioPrefetch(
-            language,
-            upcoming.id,
-            upcoming.getNarration(language, nameForNarration),
-            offset
-          );
-        }
-      }, 300);
+      scheduleUpcomingPrefetch(myRunId, stepIndex, language);
     };
 
     if (isPausedRef.current) {
@@ -951,12 +959,18 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
 
   const handleTapAutoplayUnlock = () => {
     warmUpGuideAudioElement(audioRef.current);
+    const currentRunId = runGenerationIdRef.current;
+    if (webAudioHandleRef.current && webAudioHandleRef.current.resume()) {
+      setVoiceStatus('speaking');
+      igniteStepActionInSync(activeStep.minStayMs, currentRunId);
+      scheduleUpcomingPrefetch(currentRunId, stepIndex, language);
+      return;
+    }
     const audioEl = audioRef.current;
     if (!audioEl || !audioEl.src) {
       setReplayNonce((n) => n + 1);
       return;
     }
-    const currentRunId = runGenerationIdRef.current;
     audioEl
       .play()
       .then(() => {
@@ -967,6 +981,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
             : activeStep.minStayMs;
         setVoiceStatus('speaking');
         igniteStepActionInSync(durMs, currentRunId);
+        scheduleUpcomingPrefetch(currentRunId, stepIndex, language);
         if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
         safetyTimerRef.current = window.setTimeout(() => {
           if (runGenerationIdRef.current !== currentRunId) return;

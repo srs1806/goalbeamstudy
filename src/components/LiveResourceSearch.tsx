@@ -9,7 +9,7 @@ import {
   Globe,
   X,
   FileText,
-  BookOpen,
+  ExternalLink,
 } from 'lucide-react';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import {
@@ -18,12 +18,7 @@ import {
   searchAcrossAllDivisions,
   ResourceItem,
 } from '../data/resourcesData';
-import {
-  InAppReaderDocument,
-  buildInAppDocumentFromResource,
-  IN_APP_OFFICIAL_PORTALS,
-} from '../data/inAppResourceReader';
-import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
+import { IN_APP_OFFICIAL_PORTALS } from '../data/inAppResourceReader';
 import { LanguageMode } from '../types/tracker';
 import { getLocalizedSubjectName } from '../utils/chapterTranslations';
 import { InfoTooltip } from './InfoTooltip';
@@ -102,6 +97,18 @@ const QUICK_SEARCH_PRESETS: Array<{ label: string; query: string; type: Resource
   },
 ];
 
+function isSafeHttpUrl(url?: string): url is string {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+function getDomainLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '');
+  } catch {
+    return 'Official Link';
+  }
+}
+
 export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
   onClose,
   defaultSubjectId,
@@ -110,22 +117,21 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
 }) => {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(defaultSubjectId || 'all');
   const [selectedResourceType, setSelectedResourceType] = useState<ResourceTypeFilter>('all');
-  const [activeDoc, setActiveDoc] = useState<InAppReaderDocument | null>(null);
   const [query, setQuery] = useState<string>(() => {
     if (defaultSubjectId && defaultSubjectId !== 'all') {
       const sub = CLASS_10_SUBJECTS.find((s) => s.id === defaultSubjectId);
       return sub
-        ? `${sub.name} Notes, PYQs, Sample Papers & Solutions`
-        : 'CBSE Class 10 2026-27 Study Resources';
+        ? `${sub.name} Official Papers, NCERT & Study Links`
+        : 'CBSE Class 10 2026-27 Official Study Resources';
     }
-    return 'CBSE Class 10 2026-27 Notes, PYQs, Sample Papers & NCERT Guides';
+    return 'CBSE Class 10 2026-27 Official SQP, PYQs, NCERT & DIKSHA Links';
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchResult, setSearchResult] = useState<{
     query: string;
     summary: string;
-    items: Array<{ title: string; badge: string; portalDoc?: InAppReaderDocument }>;
+    items: Array<{ title: string; url: string; badge: string }>;
     timestamp: string;
   } | null>(null);
 
@@ -134,16 +140,16 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
       setSelectedSubjectId(defaultSubjectId);
       const sub = CLASS_10_SUBJECTS.find((s) => s.id === defaultSubjectId);
       if (sub) {
-        const nextQuery = `${sub.name} Notes, PYQs, Sample Paper & Solutions`;
+        const nextQuery = `${sub.name} Official Papers, NCERT & Study Links`;
         setQuery(nextQuery);
         handleSearch(nextQuery, defaultSubjectId, selectedResourceType);
       }
     }
   }, [defaultSubjectId]);
 
-  // Instant live matching across all curated local CBSE/NCERT study repository items
+  // Instant live matching across curated official CBSE/NCERT/DIKSHA resources
   const matchedOfficialDocs = useMemo<ResourceItem[]>(() => {
-    let pool = OFFICIAL_RESOURCES;
+    let pool = OFFICIAL_RESOURCES.filter((r) => isSafeHttpUrl(r.url));
     if (selectedSubjectId !== 'all') {
       pool = pool.filter((r) => r.subjectId === selectedSubjectId || r.subjectId === 'all');
     }
@@ -161,17 +167,17 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
     return pool.slice(0, 8);
   }, [query, selectedSubjectId, selectedResourceType]);
 
-  const buildSmartResult = (q: string, subId: string) => {
+  const buildFallbackOfficialResult = (q: string, subId: string) => {
     const subObj = CLASS_10_SUBJECTS.find((s) => s.id === subId);
     const subLabel = subObj ? `${subObj.name} (Code ${subObj.code})` : 'All CBSE Class 10 Subjects';
 
     return {
       query: q,
-      summary: `In-App CBSE Class 10 Resource Digest ready for ${subLabel}. Tap any verified card below to read complete notes, blueprints, PYQ value points, or NCERT guidelines right inside Goalbeam.`,
-      items: IN_APP_OFFICIAL_PORTALS.slice(0, 6).map((portal) => ({
+      summary: `Direct official CBSE, NCERT, ePathshala, and DIKSHA portal links for ${subLabel}. Click any card below to open the real official page in a new tab.`,
+      items: IN_APP_OFFICIAL_PORTALS.map((portal) => ({
         title: portal.title,
-        badge: portal.tag,
-        portalDoc: portal.document,
+        url: portal.url,
+        badge: portal.domain,
       })),
       timestamp: new Date().toISOString(),
     };
@@ -209,26 +215,49 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
       const rawText = typeof data?.resultText === 'string' ? data.resultText : '';
       const cleanedSummary = rawText
         .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
-        .replace(/https?:\/\/\S+/g, '')
         .replace(/^#{1,6}\s+/gm, '')
         .trim();
 
-      if (cleanedSummary) {
+      const seen = new Set<string>();
+      const realItems: Array<{ title: string; url: string; badge: string }> = [];
+      const addRealLink = (title: string, url: string, badge?: string) => {
+        if (!isSafeHttpUrl(url)) return;
+        const cleanUrl = url.trim();
+        if (seen.has(cleanUrl)) return;
+        seen.add(cleanUrl);
+        realItems.push({
+          title: (title || getDomainLabel(cleanUrl)).trim(),
+          url: cleanUrl,
+          badge: badge || getDomainLabel(cleanUrl),
+        });
+      };
+
+      if (Array.isArray(data?.pdfLinks)) {
+        for (const p of data.pdfLinks) {
+          addRealLink(String(p?.title || ''), String(p?.url || ''), p?.isPdf ? 'Direct PDF' : undefined);
+        }
+      }
+      const chunks = data?.groundingMetadata?.groundingChunks || [];
+      for (const c of chunks) {
+        if (c?.web?.uri) {
+          addRealLink(String(c.web.title || ''), String(c.web.uri));
+        }
+      }
+
+      if (realItems.length > 0) {
         setSearchResult({
           query: q,
-          summary: cleanedSummary,
-          items: IN_APP_OFFICIAL_PORTALS.slice(0, 6).map((portal) => ({
-            title: portal.title,
-            badge: portal.tag,
-            portalDoc: portal.document,
-          })),
+          summary:
+            cleanedSummary ||
+            `Verified real links found for "${q}". Tap any link below to open the source directly.`,
+          items: realItems.slice(0, 10),
           timestamp: data.timestamp || new Date().toISOString(),
         });
       } else {
-        setSearchResult(buildSmartResult(q, activeSubId));
+        setSearchResult(buildFallbackOfficialResult(q, activeSubId));
       }
     } catch {
-      setSearchResult(buildSmartResult(q, activeSubId));
+      setSearchResult(buildFallbackOfficialResult(q, activeSubId));
       setError(null);
     } finally {
       setIsLoading(false);
@@ -252,13 +281,13 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm sm:text-base font-black text-[var(--text-primary)] break-words">
-                In-App CBSE &amp; NCERT Resource Finder
+                CBSE, NCERT &amp; DIKSHA Official Resource Finder
               </h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider border border-emerald-500/40 flex items-center gap-1 max-w-full">
                 <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
-                <span className="break-words">100% In-App Readers</span>
+                <span className="break-words">Direct Real Links</span>
               </span>
-              <InfoTooltip text="Instant search across curated CBSE SQPs, NCERT guides, Competency Banks, and study digests — every pack opens right inside Goalbeam." />
+              <InfoTooltip text="Search real official CBSE, NCERT, ePathshala, and DIKSHA URLs and direct PDFs — every card opens the real source website." />
             </div>
           </div>
         </div>
@@ -296,7 +325,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
               const sub = CLASS_10_SUBJECTS.find((s) => s.id === val);
               const newQ = sub
                 ? `${sub.name} (Code ${sub.code}) Official Sample Paper Marking Scheme & Syllabus`
-                : 'CBSE Class 10 2026-27 Study Resources';
+                : 'CBSE Class 10 2026-27 Official Study Resources';
               setQuery(newQ);
               handleSearch(newQ, val);
             }
@@ -352,7 +381,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>Find In-App Packs</span>
+                <span>Search Official Links</span>
               </>
             )}
           </button>
@@ -399,7 +428,7 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             }}
             className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-cyan-400 text-[10px] sm:text-[11px] font-semibold text-[var(--text-secondary)] hover:text-cyan-300 transition-all cursor-pointer text-left break-words max-w-full"
           >
-            🔍 {preset.label}
+            {preset.label}
           </button>
         ))}
       </div>
@@ -412,15 +441,15 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
         </div>
       )}
 
-      {/* Instant Matched In-App Documents Grid */}
+      {/* Curated Official Real Links Grid */}
       <div className="space-y-2.5 pt-1 min-w-0">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-xs font-extrabold text-cyan-400 flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Verified In-App Documents ({matchedOfficialDocs.length} Ready to Read)</span>
+            <span>Verified Official Links ({matchedOfficialDocs.length} Matched)</span>
           </span>
           <span className="text-[10px] text-[var(--text-secondary)]">
-            Click any card to read right inside Goalbeam
+            Opens the real official website in a new tab
           </span>
         </div>
 
@@ -428,14 +457,13 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
           {matchedOfficialDocs.map((doc) => {
             const catMeta = RESOURCE_CATEGORIES.find((c) => c.key === doc.category);
             return (
-              <button
+              <a
                 key={doc.id}
-                type="button"
-                onClick={() => {
-                  onRecordStudyActivity?.();
-                  setActiveDoc(buildInAppDocumentFromResource(doc, 'primary'));
-                }}
-                className="p-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-main)] border border-[var(--border-color)] hover:border-cyan-400 transition-all flex flex-col justify-between gap-2 group min-w-0 overflow-hidden text-left cursor-pointer"
+                href={doc.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onRecordStudyActivity?.()}
+                className="p-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-main)] border border-[var(--border-color)] hover:border-cyan-400 transition-all flex flex-col justify-between gap-2 group min-w-0 overflow-hidden text-left cursor-pointer no-underline"
               >
                 <div className="min-w-0 space-y-1 w-full">
                   <div className="flex items-center justify-between gap-1.5 flex-wrap min-w-0">
@@ -451,13 +479,15 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-color)]/60 text-[10px] text-[var(--text-secondary)] min-w-0 flex-wrap w-full">
-                  <span className="break-words [overflow-wrap:anywhere]">{doc.source}</span>
+                  <span className="break-words [overflow-wrap:anywhere] font-mono">
+                    {getDomainLabel(doc.url)}
+                  </span>
                   <span className="font-bold text-cyan-400 flex items-center gap-1 shrink-0 ml-auto">
-                    <span>Read In-App</span>
-                    <BookOpen className="w-3 h-3 shrink-0" />
+                    <span>Open Link</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
                   </span>
                 </div>
-              </button>
+              </a>
             );
           })}
         </div>
@@ -470,19 +500,19 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
             <Globe className="w-5 h-5 animate-spin" />
           </div>
           <div className="text-xs font-bold text-[var(--text-primary)]">
-            Preparing In-App CBSE &amp; NCERT Digests...
+            Searching Official CBSE, NCERT &amp; DIKSHA Links...
           </div>
         </div>
       )}
 
-      {/* Curated In-App Study Digest & Portal Readers */}
+      {/* Live Web Search Real Links */}
       {searchResult && !isLoading && (
         <div className="space-y-3 p-3 sm:p-4 rounded-xl bg-[var(--bg-elevated)] border border-emerald-500/30 animate-in fade-in overflow-hidden min-w-0">
           <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-[var(--border-color)] min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="text-xs font-bold text-emerald-400 break-words">
-                In-App Curated CBSE Digests &amp; Official Portal Readers
+                Direct Official Web Results &amp; Portals
               </span>
             </div>
             <span className="text-[10px] text-[var(--text-secondary)] font-mono shrink-0">
@@ -496,36 +526,35 @@ export const LiveResourceSearch: React.FC<LiveResourceSearchProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
             {searchResult.items.map((item, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  onRecordStudyActivity?.();
-                  if (item.portalDoc) {
-                    setActiveDoc(item.portalDoc);
-                  }
-                }}
-                className="px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-[var(--bg-card)] hover:bg-cyan-500/15 text-cyan-300 border border-blue-500/60 hover:border-blue-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden text-left cursor-pointer"
+              <a
+                key={`${item.url}-${i}`}
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onRecordStudyActivity?.()}
+                className="px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-[var(--bg-card)] hover:bg-cyan-500/15 text-cyan-300 border border-blue-500/60 hover:border-blue-400 flex items-center justify-between gap-1.5 transition-colors min-w-0 overflow-hidden text-left cursor-pointer no-underline"
               >
-                <span className="break-words [overflow-wrap:anywhere] min-w-0 flex-1">
-                  {item.title}
+                <div className="min-w-0 flex-1">
+                  <div className="break-words [overflow-wrap:anywhere]">{item.title}</div>
+                  <div className="text-[10px] font-mono text-[var(--text-muted)] truncate">
+                    {item.badge}
+                  </div>
+                </div>
+                <span className="text-[10px] text-emerald-400 font-bold shrink-0 inline-flex items-center gap-1">
+                  <span>Open</span>
+                  <ExternalLink className="w-3 h-3" />
                 </span>
-                <span className="text-[10px] text-emerald-400 font-bold shrink-0">Open</span>
-              </button>
+              </a>
             ))}
           </div>
 
-          <div className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] space-y-2 bg-[var(--bg-card)]/60 p-3 rounded-xl border border-[var(--border-color)] max-h-60 overflow-y-auto overflow-x-hidden min-w-0">
-            {searchResult.summary}
-          </div>
+          {searchResult.summary && (
+            <div className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] space-y-2 bg-[var(--bg-card)]/60 p-3 rounded-xl border border-[var(--border-color)] max-h-48 overflow-y-auto overflow-x-hidden min-w-0">
+              {searchResult.summary}
+            </div>
+          )}
         </div>
       )}
-
-      <InAppDocumentReaderModal
-        document={activeDoc}
-        onClose={() => setActiveDoc(null)}
-        onRecordStudyActivity={onRecordStudyActivity}
-      />
     </div>
   );
 };

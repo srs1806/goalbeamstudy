@@ -138,7 +138,7 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     title: 'SQP Table 2026-27',
     tag: 'CBSE Academic',
     domain: 'cbseacademic.nic.in',
-    url: 'https://cbseacademic.nic.in/SQP_CLASSX_2025-26.html',
+    url: 'https://cbseacademic.nic.in/SQP_CLASSX_2026-27.html',
     desc: 'Official Class X Sample Papers & Marking Schemes',
     document: {
       id: 'portal-sqp-2026-27',
@@ -224,7 +224,7 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     title: 'Additional Practice Papers',
     tag: 'CBSE Academic',
     domain: 'cbseacademic.nic.in',
-    url: 'https://cbseacademic.nic.in/AdditionalPracticeQuestions.html',
+    url: 'https://cbseacademic.nic.in/additionalPQ.html',
     desc: 'CBSE Official Additional Practice Question Sets',
     document: {
       id: 'portal-apq',
@@ -287,7 +287,7 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
     title: 'NCERT Exemplar',
     tag: 'HOTS Problems',
     domain: 'ncert.nic.in',
-    url: 'https://ncert.nic.in/exemplar-problem.php',
+    url: 'https://ncert.nic.in/exemplar-problems.php?ln=en',
     desc: 'Official NCERT Exemplar Problem & Solution Guides',
     document: {
       id: 'portal-exemplar',
@@ -444,6 +444,35 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
           ],
         },
       ],
+    },
+  },
+  {
+    id: 'portal-epathshala',
+    title: 'ePathshala Portal',
+    tag: 'NCERT Digital',
+    domain: 'epathshala.ncert.gov.in',
+    url: 'https://epathshala.ncert.gov.in/',
+    desc: 'Official NCERT e-Textbooks, Flipbooks & Audio-Visual Resources',
+    document: {
+      id: 'portal-epathshala',
+      title: 'ePathshala Official NCERT Digital Books & Flipbooks (Class 10)',
+      subtitle: 'Ministry of Education & NCERT Free Digital Textbook Archive',
+      badge: 'NCERT Official',
+      sourceLabel: 'Goalbeam Official Portal Guide',
+      year: '2026-27',
+      summary:
+        'Access official NCERT e-textbooks, interactive flipbooks, and QR-linked audio-visual learning resources directly on ePathshala.',
+      sections: [
+        {
+          heading: 'What You Can Access on ePathshala',
+          bullets: [
+            'Complete Class 10 NCERT textbooks in English, Hindi, and Urdu mediums.',
+            'Chapter-wise downloadable PDFs and interactive flipbooks for Maths, Science, SST, English, Hindi & Urdu.',
+            'Audio-visual explainers and e-resources curated by NCERT.',
+          ],
+        },
+      ],
+      officialUrl: 'https://epathshala.ncert.gov.in/',
     },
   },
 ];

@@ -43,7 +43,7 @@ export default defineConfig(() => {
   const assetPrefix = normalizedBase === './' ? './' : normalizedBase;
   const swPrefix = normalizedBase === './' ? '' : normalizedBase;
 
-  const isFallingSnowBuildActive = Date.now() < Date.parse('2027-01-13T00:00:00Z');
+  const isFallingSnowBuildActive = Date.now() < Date.parse('2026-12-31T00:00:00Z');
 
   return {
     base: normalizedBase,

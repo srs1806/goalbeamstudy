@@ -76,7 +76,7 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
       'Banner Share & Website Guide Row',
     ],
     spokenScriptHinglish:
-      'GOALBEAM bina kisi login wall ke smooth logo entrance ke saath seedha Home screen par open hota hai. Yahan aapko First Board Paper countdown, 5:00 AM automatic streak aur ek-tap Share modal sab milta hai.',
+      'Goalbeam opens straight to your Home workspace with a smooth logo entrance and zero login wall. Track your First Board Paper countdown, 5 AM automatic streak, and one-tap Share modal right here.',
     spokenScriptEnglish:
       'GOALBEAM opens straight to your Home workspace with a smooth logo entrance and zero login wall. Track your first-paper countdown, 5:00 AM streak rollover, and unified Banner + Message Share instantly.',
     interactionIndex: 0,
@@ -95,7 +95,7 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
       '54 CBSE Subjects + Always-Visible Fast Catch-Up',
     ],
     spokenScriptHinglish:
-      'Chapters Mastery me Red, Yellow aur Green Priority Zones ke saath 54 CBSE subjects aur clean stage names milte hain. Fast Catch-Up button ab har screen par hamesha visible rehta hai.',
+      'In Chapters Mastery, get Red, Yellow, and Green Priority Zones across 54 CBSE subjects with clean study stage names. The Fast Catch-Up button stays visible whenever you need it.',
     spokenScriptEnglish:
       'Chapters Mastery highlights Maths, Science, and SST in Red, Yellow, and Green Priority Zones alongside 54 official CBSE subjects, clean study reference stages, personal notes, and an always-visible Fast Catch-Up wizard.',
     interactionIndex: 1,
@@ -109,12 +109,12 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
     icon: '📑',
     headline: 'Direct Official CBSE, NCERT & DIKSHA Links · SST Map Atlas Inside SST',
     stepCallouts: [
-      'Real Links to All 9 Official Portals',
+      'Real Links to 10 Official Portals',
       'Direct Official SQPs, PYQs & NCERT PDFs',
       'Visual India Map Atlas Inside SST',
     ],
     spokenScriptHinglish:
-      'Resources Vault me ab sabhi 9 official CBSE, NCERT aur DIKSHA portals ke real direct links milte hain. Visual India Map Atlas seedha Social Science subject ke andar available hai!',
+      'In Resources Vault, every official CBSE, NCERT, ePathshala, and Diksha portal opens directly via real links. The Visual India Map Atlas is available right inside the Social Science subject.',
     spokenScriptEnglish:
       'Every CBSE, NCERT, and DIKSHA portal, sample paper, and past paper opens directly via real official links. The Visual India Map Atlas now lives right inside the Social Science subject.',
     interactionIndex: 2,
@@ -133,7 +133,7 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
       'Untimed Mastery + Instant Explanations',
     ],
     spokenScriptHinglish:
-      'Practice Arena ab poori tarah Digraj Singh Rajput SST Tests ke liye dedicated hai. Kisi bhi SST chapter ya book ko chunein aur bina timer ke pressure ke aram se board practice karein.',
+      'Practice Arena is dedicated to Digraj Singh Rajput Social Science Tests. Pick any chapter or book across History, Geography, Civics, and Economics, and practice calmly without timer stress.',
     spokenScriptEnglish:
       'Practice Arena is cleanly dedicated to Digraj Singh Rajput Social Science Tests across History, Geography, Civics, and Economics — chapter-wise or book-wise, untimed with instant explanations.',
     interactionIndex: 3,
@@ -152,7 +152,7 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
       'Syllabus Readiness Connected Live',
     ],
     spokenScriptHinglish:
-      'Smart Date-Sheet Planner me aap apni sabhi CBSE Board exam dates aur har subject ke bache hue din aur syllabus readiness ko ek clean table me track kar sakte hain.',
+      'In the Smart Date-Sheet Planner, keep all your CBSE Board exam dates, days remaining per subject, and syllabus readiness organized in one clean view.',
     spokenScriptEnglish:
       'Keep your CBSE Class 10 board exam dates organized in one crisp Exam Date-Sheet workspace with live days-left badges and syllabus readiness per paper.',
     interactionIndex: 4,
@@ -171,7 +171,7 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
       'Google Account Live Cross-Device Sync',
     ],
     spokenScriptHinglish:
-      'Insights har subject ke focus topics, trajectory graph aur mastery pace dikhata hai, aur Google cloud sync se aap kisi bhi device par apna syllabus safe rakh sakte hain!',
+      'Insights shows your focus topics, trajectory graph, and mastery pace for every subject. With Google cloud sync, your entire syllabus stays safe across all your devices.',
     spokenScriptEnglish:
       'Inspect trajectory charts, priority zone breakdowns, and focus topics inside Insights, backed by one-tap Google cross-device sync and offline JSON backup.',
     interactionIndex: 4,
@@ -190,7 +190,7 @@ export const TOUR_CHAPTERS: VideoTourChapter[] = [
       '100% Free · Zero Ads · Offline PWA',
     ],
     spokenScriptHinglish:
-      'Settings me ab sirf official CBSE board mediums — English, Hindi aur Urdu — ke saath in-app syllabus reader aur Dusk wa Pearl modes milte hain. Bina kisi fees aur bina bahari redirects ke GOALBEAM Class 10 ke liye sabse behtareen companion hai!',
+      'In Settings, choose official CBSE mediums — English, Hindi, or Urdu — switch between Dusk and Pearl themes, install Goalbeam directly, or send feedback using the Contact Us form.',
     spokenScriptEnglish:
       'Choose directly between CBSE official English, Hindi, and Urdu study mediums, read syllabus guides inside the app, switch cleanly between Dusk and Pearl modes, and study 100% offline-ready and free forever.',
     interactionIndex: 5,
@@ -255,7 +255,7 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
     options: [
       {
         label: 'Real Official Portal Links',
-        replyHinglish: 'Sahi kaha! Official CBSE, NCERT aur DIKSHA links seedhe yahan se khulte hain.',
+        replyHinglish: 'Spot on! All official CBSE, NCERT, ePathshala, and Diksha links open directly.',
         replyEnglish: 'Spot on! Every official CBSE, NCERT, and DIKSHA portal opens directly via real links.',
       },
       {
@@ -326,9 +326,9 @@ export const GUIDE_INTERACTIONS: GuideInteractionPrompt[] = [
     questionEnglish: 'Q6: Why does GOALBEAM stand above every other Class 10 study app?',
     options: [
       {
-        label: 'In-App Vault & Visual SST Maps',
-        replyHinglish: 'Bilkul! Bina external redirects ke sabhi notes, portals aur SST map images ek hi jagah!',
-        replyEnglish: 'Zero distractions! All official portals, notes, and SST map images live right inside.',
+        label: 'Official Links & Visual SST Maps',
+        replyHinglish: 'Direct official CBSE, NCERT, ePathshala, and Diksha links plus the Visual India Map Atlas inside Social Science!',
+        replyEnglish: 'Verified sources! Direct official CBSE, NCERT, and DIKSHA links plus the SST Map Atlas inside Social Science.',
       },
       {
         label: 'Zero Login & Zero Paywall',
@@ -379,6 +379,9 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
   const speechAbortRef = useRef<AbortController | null>(null);
   const fallbackCancelRef = useRef<(() => void) | null>(null);
   const speechGenIdRef = useRef<number>(0);
+  const speechActiveRef = useRef<boolean>(false);
+  const speechStartedAtRef = useRef<number>(0);
+  const waitingForSpeechEndRef = useRef<boolean>(false);
 
   const currentChapter = TOUR_CHAPTERS[currentChapterIndex] || TOUR_CHAPTERS[0];
   const activeInteractionIdx = currentChapter.interactionIndex;
@@ -399,8 +402,22 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
     return 2;
   }, [chapterElapsed, currentChapter.durationSeconds]);
 
+  const advanceToNextScene = () => {
+    waitingForSpeechEndRef.current = false;
+    if (currentChapterIndex < TOUR_CHAPTERS.length - 1) {
+      setCurrentChapterIndex((idx) => Math.min(TOUR_CHAPTERS.length - 1, idx + 1));
+      setChapterElapsed(0);
+      setLastOptionReply(null);
+    } else {
+      setIsPlaying(false);
+      setChapterElapsed(currentChapter.durationSeconds);
+    }
+  };
+
   const cancelSpeech = () => {
     speechGenIdRef.current += 1;
+    speechActiveRef.current = false;
+    waitingForSpeechEndRef.current = false;
     if (speechAbortRef.current) {
       speechAbortRef.current.abort();
       speechAbortRef.current = null;
@@ -455,10 +472,25 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
 
     cancelSpeech();
     const myGenId = speechGenIdRef.current;
+    speechActiveRef.current = true;
+    speechStartedAtRef.current = Date.now();
     const lang = scriptLanguage === 'hinglish' ? 'hinglish' : 'en';
     const stepKey = `video-${TOUR_CHAPTERS[currentChapterIndex]?.id || 'scene'}`;
     const abortCtrl = new AbortController();
     speechAbortRef.current = abortCtrl;
+
+    const markSpeechFinished = () => {
+      if (speechGenIdRef.current !== myGenId) return;
+      speechActiveRef.current = false;
+      if (waitingForSpeechEndRef.current) {
+        waitingForSpeechEndRef.current = false;
+        window.setTimeout(() => {
+          if (speechGenIdRef.current === myGenId) {
+            advanceToNextScene();
+          }
+        }, 450);
+      }
+    };
 
     warmUpGuideAudioElement(audioRef.current);
 
@@ -467,7 +499,10 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
         const blob = await fetchGuideSpeechBlob(lang, stepKey, text, abortCtrl.signal);
         if (speechGenIdRef.current !== myGenId || abortCtrl.signal.aborted) return;
         const el = audioRef.current;
-        if (!el) return;
+        if (!el) {
+          markSpeechFinished();
+          return;
+        }
 
         const blobUrl = URL.createObjectURL(blob);
         activeBlobUrlRef.current = blobUrl;
@@ -475,14 +510,21 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
         el.volume = 0.96;
         el.muted = false;
         el.playbackRate = Math.max(0.85, Math.min(1.35, playbackRateRef.current));
+        el.onended = () => markSpeechFinished();
         el.onerror = () => {
           if (speechGenIdRef.current !== myGenId) return;
-          fallbackCancelRef.current = speakFallbackMaleBrowserVoice(text, lang, {});
+          fallbackCancelRef.current = speakFallbackMaleBrowserVoice(text, lang, {
+            onEnd: () => markSpeechFinished(),
+            onUnavailable: () => markSpeechFinished(),
+          });
         };
         await el.play();
       } catch (err: any) {
         if (err?.name === 'AbortError' || speechGenIdRef.current !== myGenId) return;
-        fallbackCancelRef.current = speakFallbackMaleBrowserVoice(text, lang, {});
+        fallbackCancelRef.current = speakFallbackMaleBrowserVoice(text, lang, {
+          onEnd: () => markSpeechFinished(),
+          onUnavailable: () => markSpeechFinished(),
+        });
       }
     })();
   };
@@ -506,6 +548,13 @@ export const ManualVideoTour: React.FC<ManualVideoTourProps> = ({
       setChapterElapsed((prev) => {
         const next = prev + 0.1 * playbackRateRef.current;
         if (next >= currentChapter.durationSeconds) {
+          const speechElapsedMs = Date.now() - speechStartedAtRef.current;
+          // Hold scene cleanly until active narration finishes (capped at 45s safety)
+          if (!isMutedRef.current && speechActiveRef.current && speechElapsedMs < 45000) {
+            waitingForSpeechEndRef.current = true;
+            return Math.max(0, currentChapter.durationSeconds - 0.1);
+          }
+          waitingForSpeechEndRef.current = false;
           if (currentChapterIndex < TOUR_CHAPTERS.length - 1) {
             setCurrentChapterIndex((idx) => Math.min(TOUR_CHAPTERS.length - 1, idx + 1));
             setLastOptionReply(null);

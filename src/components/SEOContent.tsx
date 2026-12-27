@@ -23,8 +23,8 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
   return (
     <nav className="sr-only" aria-label="Goalbeam Primary Sections">
       <p>
-        Goalbeam — Free CBSE Class 10 Course &amp; Syllabus Tracker, In-App Notes, PYQs, Sample Papers,
-        Digraj Singh Rajput SST Tests, and Exam Date-Sheet Planner for {academicYear}.
+        Goalbeam — Free CBSE Class 10 Course &amp; Syllabus Tracker with direct official CBSE, NCERT &amp; DIKSHA links,
+        PYQs, Sample Papers, SST Map Atlas inside Social Science, Digraj Singh Rajput SST Tests, and Exam Date-Sheet Planner for {academicYear}.
       </p>
       <ul>
         {(
@@ -33,7 +33,7 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
             ['chapters', 'Class 10 Chapters & Syllabus'],
             ['practice', 'Digraj Singh Rajput SST Tests'],
             ['planner', 'Exam Date-Sheet & Countdown'],
-            ['resources', 'In-App Notes, PYQs, Sample Papers & Maps'],
+            ['resources', 'Official CBSE, NCERT & DIKSHA Links, PYQs & Sample Papers'],
             ['insights', 'Study Progress Analytics'],
             ['settings', 'Edit Profile & Settings'],
             ['onboarding', 'CBSE Class 10 Setup'],
@@ -48,6 +48,11 @@ export const SEOContent: React.FC<SEOContentProps> = ({ onNavigate }) => {
             </a>
           </li>
         ))}
+        <li>
+          <a href="https://forms.gle/eewfQ26Tv169FLrQ9" target="_blank" rel="noopener noreferrer">
+            Feedback &amp; Contact Us
+          </a>
+        </li>
       </ul>
     </nav>
   );

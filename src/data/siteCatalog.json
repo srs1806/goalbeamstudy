@@ -3,9 +3,9 @@
   "displayName": "GOALBEAM — CBSE Class 10 Board Study Companion",
   "shortName": "Goalbeam",
   "emojiBadge": "CLASS 10 CBSE",
-  "statusBadge": "FREE · IN-APP VAULT",
+  "statusBadge": "FREE · OFFICIAL LINKS",
   "tagline": "CBSE Class 10 Board Study Companion · 100% Free & Offline-Ready",
-  "description": "Goalbeam: Free CBSE Class 10 course & syllabus tracker, in-app NCERT notes, PYQs, sample papers, interactive SST map atlas & Digraj Sir SST tests. Instant access — no signup wall.",
+  "description": "Goalbeam: Free CBSE Class 10 course & syllabus tracker with direct official CBSE, NCERT & DIKSHA links, PYQs, sample papers, SST map atlas inside Social Science & Digraj Sir SST tests.",
   "creator": "by Shahid Shaikh",
   "fallbackUrl": "https://ais-pre-6w7glvhulcqoh47lsmotwo-231466351973.asia-east1.run.app",
   "srsHubUrl": "https://srshub.ai.studio/",
@@ -36,9 +36,9 @@
     },
     {
       "id": "resources-maps",
-      "title": "In-App Resource Vault & SST Maps",
-      "line1": "Official Portals, SQPs, 10-Yr PYQs & Notes",
-      "line2": "plus high-res India Map Atlas inside app",
+      "title": "Official Portals, PYQs & SST Maps",
+      "line1": "Direct CBSE, NCERT & DIKSHA Links, SQPs",
+      "line2": "plus India Map Atlas inside Social Science",
       "accent": "#f59e0b",
       "border": "rgba(245, 158, 11, 0.38)"
     },
@@ -62,7 +62,7 @@
   "showcasePhrases": [
     "54 CBSE Subjects",
     "100% Free Forever",
-    "In-App Resource Reader",
+    "Direct Official Links",
     "Zero Login Friction",
     "Verified PYQ & SQPs",
     "Real Study Streaks",
@@ -71,7 +71,7 @@
     "Official CBSE Portals",
     "Local-First Privacy",
     "Exam Date-Sheet Countdown",
-    "5:00 AM Study Alerts",
+    "4× Daily Alerts (5 AM–8 PM)",
     "Auto Exam Pace Sync",
     "Cross-Device Sync",
     "Fast Catch-Up Wizard",
@@ -104,7 +104,7 @@
       "narrations": {
         "en": "Here is your Command Center with your live syllabus ring, study streak, and instant section navigation.",
         "hi": "यह आपका होम कमांड सेंटर है—यहाँ लाइव प्रोग्रेस रिंग, डेली स्ट्रीक और तेज़ नेविगेशन तैयार हैं।",
-        "hinglish": "Yeh aapka Command Center hai—jahan live progress ring, daily streak aur fast section links milte hain."
+        "hinglish": "Welcome to your Command Center! Track your live progress ring, daily streak, and jump to any section in one tap."
       }
     },
     {
@@ -154,7 +154,7 @@
       "narrations": {
         "en": "Open your Extras Vault anytime to view your widescreen academic certificate and live student study pulse.",
         "hi": "एक्स्ट्रा वॉल्ट खोलकर कभी भी अपना अकादमिक सर्टिफिकेट और लाइव स्टूडेंट रफ्तार देखें।",
-        "hinglish": "Extras Vault kholkar apna academic certificate aur live student pulse kabhi bhi dekhein."
+        "hinglish": "Open Extras Vault anytime to view your scholar certificate and live student study activity."
       }
     },
     {
@@ -179,7 +179,7 @@
       "narrations": {
         "en": "This strip tracks your inclusive exam countdown and smart Daily Target. Every enrolled subject gets one target daily, moving independently from NCERT to Reference Books and your next selected stages.",
         "hi": "यह पैनल आपका सटीक बोर्ड काउंटडाउन और स्मार्ट डेली टारगेट दिखाता है। हर चुने हुए विषय का रोज़ एक टारगेट मिलता है, जो एनसीईआरटी के बाद खुद रेफरेंस बुक और अगले स्टेज पर आगे बढ़ता है।",
-        "hinglish": "Is strip par inclusive exam countdown aur smart Daily Target rehta hai. Har enrolled subject ka daily ek target milta hai, jo NCERT complete hone par khud Reference Book aur next stages par move karta hai."
+        "hinglish": "This strip shows your exam countdown and smart Daily Target. Each subject gets one daily goal, moving automatically from NCERT to Reference Books and your next stages."
       }
     },
     {
@@ -204,7 +204,7 @@
       "narrations": {
         "en": "Welcome to Chapters! Filter chapters and Red, Yellow, or Green priority zones from one unified dropdown, follow your clean study stages, and launch Fast Catch-Up anytime.",
         "hi": "चैप्टर्स में एक ही फिल्टर ड्रॉपडाउन से स्टेटस और लाल, पीले व हरे प्रायोरिटी ज़ोन चुनें, साफ स्टेज देखें और कभी भी फास्ट कैच-अप शुरू करें।",
-        "hinglish": "Chapters mein ek hi unified filter dropdown se status aur Red, Yellow, Green zones chunein, clean stages follow karein aur Fast Catch-Up use karein."
+        "hinglish": "In Chapters, filter status and Red, Yellow, or Green zones from one dropdown, track your study stages, and launch Fast Catch-Up whenever you need."
       }
     },
     {
@@ -229,7 +229,7 @@
       "narrations": {
         "en": "Test Social Science chapter-wise or across History, Geography, Civics, and Economics in the dedicated Digraj Singh Rajput SST Test.",
         "hi": "यहाँ दिगराज सिंह राजपूत एसएसटी टेस्ट में चैप्टर या बुक चुनकर इतिहास, भूगोल, नागरिक शास्त्र और अर्थशास्त्र का अभ्यास करें।",
-        "hinglish": "Yahan Digraj Singh Rajput SST Test mein chapter ya book chunkar History, Geography, Civics aur Economics practice karein."
+        "hinglish": "Practice Social Science chapter-wise or book-wise across History, Geography, Civics, and Economics in the Digraj Singh Rajput SST Test."
       }
     },
     {
@@ -242,9 +242,9 @@
       "demoType": null,
       "isFinale": false,
       "title": {
-        "en": "In-App Resource Vault & Visual SST Map Atlas",
-        "hi": "इन-ऐप रिसोर्स वॉल्ट और एसएसटी मैप एटलस",
-        "hinglish": "In-App Resources & SST Maps"
+        "en": "Official Portals & Visual SST Map Atlas",
+        "hi": "आधिकारिक पोर्टल और एसएसटी मैप एटलस",
+        "hinglish": "Official Portals & SST Maps"
       },
       "spotlightLabel": {
         "en": "Resources & Map Atlas",
@@ -279,7 +279,7 @@
       "narrations": {
         "en": "Inside Exam Date-Sheet, keep every board exam date organized with live countdown badges and readiness tracking.",
         "hi": "एग्जाम डेट-शीट में अपनी सभी बोर्ड परीक्षाओं की तारीखें और लाइव काउंटडाउन साफ-साफ व्यवस्थित रखें।",
-        "hinglish": "Exam Date-Sheet mein apni sabhi board exam dates aur live countdown badges ek jagah track karein."
+        "hinglish": "Keep every board exam date organized in Exam Date-Sheet with live countdown badges and readiness tracking."
       }
     },
     {
@@ -304,7 +304,7 @@
       "narrations": {
         "en": "Overview and Graph combines your subject dropdown chart, stage pipeline tailored to your selection, and Priority Zones, while Focus Topics highlights lagging and high-yield chapters.",
         "hi": "ओवरव्यू और ग्राफ में सब्जेक्ट ड्रॉपडाउन चार्ट, आपके चुने स्टेज की पाइपलाइन और ज़ोन एक साथ दिखते हैं, और फोकस टॉपिक्स पिछड़े व महत्वपूर्ण अध्याय बताता है।",
-        "hinglish": "Overview aur Graph mein subject dropdown chart, selected stages pipeline aur Priority Zones ek saath milte hain, aur Focus Topics lagging va high-yield chapters dikhata hai."
+        "hinglish": "Overview and Graph brings together your subject chart, stage pipeline, and Priority Zones, while Focus Topics highlights lagging and high-yield chapters."
       }
     },
     {
@@ -317,9 +317,9 @@
       "demoType": null,
       "isFinale": false,
       "title": {
-        "en": "CBSE Mediums, In-App Syllabus & Cloud Sync",
-        "hi": "सीबीएसई माध्यम, सिलेबस और क्लाउड सिंक",
-        "hinglish": "CBSE Mediums & Cloud Sync"
+        "en": "CBSE Mediums, Feedback Form & Cloud Sync",
+        "hi": "सीबीएसई माध्यम, फीडबैक फॉर्म और क्लाउड सिंक",
+        "hinglish": "CBSE Mediums, Feedback & Sync"
       },
       "spotlightLabel": {
         "en": "Profile & Cloud Sync",
@@ -354,7 +354,7 @@
       "narrations": {
         "en": "And you are all set! Close this card anytime and start mastering your Class 10 boards.",
         "hi": "बस अब आप पूरी तरह तैयार हैं! पूरे आत्मविश्वास के साथ कक्षा 10 बोर्ड की पढ़ाई शुरू करें।",
-        "hinglish": "Bas ab aap bilkul ready hain! Poore confidence ke saath apni Class 10 board prep shuru kijiye!"
+        "hinglish": "You are all set! Close this card and start your Class 10 board preparation with full confidence."
       }
     }
   ]

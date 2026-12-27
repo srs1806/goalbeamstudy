@@ -263,13 +263,22 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
               <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3.5 text-xs sm:text-[13px] text-[var(--text-primary)] leading-relaxed space-y-1 break-words">
                 {messageLines.map((line, idx) => {
                   const srsHubUrl = SITE_CATALOG.srsHubUrl || 'https://srshub.ai.studio/';
+                  const feedbackUrl = SITE_CATALOG.feedbackUrl || 'https://forms.gle/eewfQ26Tv169FLrQ9';
                   const matchedUrl = line.includes(liveUrl)
                     ? liveUrl
-                    : line.includes(srsHubUrl)
-                      ? srsHubUrl
-                      : null;
+                    : line.includes(feedbackUrl)
+                      ? feedbackUrl
+                      : line.includes(srsHubUrl)
+                        ? srsHubUrl
+                        : null;
                   if (matchedUrl) {
                     const [prefix, suffix] = line.split(matchedUrl);
+                    const linkClass =
+                      matchedUrl === liveUrl
+                        ? 'text-[var(--accent-primary)] underline break-all hover:opacity-85'
+                        : matchedUrl === feedbackUrl
+                          ? 'text-sky-400 underline break-all hover:opacity-85'
+                          : 'text-emerald-400 underline break-all hover:opacity-85';
                     return (
                       <p key={idx} className={matchedUrl === liveUrl ? 'pt-1 font-semibold' : 'font-semibold'}>
                         <span>{prefix}</span>
@@ -277,11 +286,7 @@ export const ShareWebsiteModal: React.FC<ShareWebsiteModalProps> = ({ isOpen, on
                           href={matchedUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={
-                            matchedUrl === liveUrl
-                              ? 'text-[var(--accent-primary)] underline break-all hover:opacity-85'
-                              : 'text-emerald-400 underline break-all hover:opacity-85'
-                          }
+                          className={linkClass}
                         >
                           {matchedUrl}
                         </a>

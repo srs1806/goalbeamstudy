@@ -291,6 +291,298 @@ export function warmUpNotificationServiceWorker(): void {
   void ensureActiveNotificationSW(4500);
 }
 
+function getDeviceTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && typeof tz === 'string') {
+      new Intl.DateTimeFormat(undefined, { timeZone: tz });
+      return tz;
+    }
+  } catch {
+    // Fallback below
+  }
+  return 'Asia/Kolkata';
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+const PUSH_ENDPOINT_STORAGE_KEY = 'goalbeam_push_endpoint';
+let lastSyncedPushSignature = '';
+
+function savePushEndpointLocal(endpoint: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (endpoint) {
+      localStorage.setItem(PUSH_ENDPOINT_STORAGE_KEY, endpoint);
+    } else {
+      localStorage.removeItem(PUSH_ENDPOINT_STORAGE_KEY);
+    }
+  } catch {}
+}
+
+function getPushEndpointLocal(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem(PUSH_ENDPOINT_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export async function isWebPushSubscribed(): Promise<boolean> {
+  if (
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+    if (!reg || !reg.pushManager) return false;
+    const sub = await reg.pushManager.getSubscription();
+    return Boolean(sub);
+  } catch {
+    return false;
+  }
+}
+
+export async function ensurePushSubscription(
+  profile: Profile,
+  options?: { forceSync?: boolean }
+): Promise<{ subscribed: boolean; reason?: string }> {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { subscribed: false, reason: 'unavailable' };
+  }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return { subscribed: false, reason: 'unsupported' };
+  }
+
+  const isEnabled = profile.notificationSettings?.enabled !== false;
+  const isPaused = isNotificationsPausedForInactivity();
+  const perm = getNotificationPermission();
+
+  if (perm !== 'granted') {
+    return { subscribed: false, reason: perm };
+  }
+
+  try {
+    const reg = await ensureActiveNotificationSW(5000);
+    if (!reg || !reg.pushManager) {
+      return { subscribed: false, reason: 'sw-unavailable' };
+    }
+
+    let sub = await reg.pushManager.getSubscription().catch(() => null);
+
+    if (!isEnabled) {
+      if (sub) {
+        const endpoint = sub.endpoint;
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint }),
+        }).catch(() => {});
+        savePushEndpointLocal('');
+        lastSyncedPushSignature = '';
+      }
+      return { subscribed: false, reason: 'disabled' };
+    }
+
+    if (!sub) {
+      const keyRes = await fetch('/api/push/public-key', { cache: 'no-store' });
+      if (!keyRes.ok) {
+        return { subscribed: false, reason: 'server-unavailable' };
+      }
+      const keyData = await keyRes.json();
+      if (!keyData?.publicKey || typeof keyData.publicKey !== 'string') {
+        return { subscribed: false, reason: 'missing-key' };
+      }
+
+      const appServerKey = urlBase64ToUint8Array(keyData.publicKey);
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey as BufferSource,
+      });
+    }
+
+    const subJson = sub.toJSON();
+    if (!subJson?.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
+      return { subscribed: false, reason: 'invalid-subscription' };
+    }
+
+    savePushEndpointLocal(subJson.endpoint);
+
+    const timezone = getDeviceTimezone();
+    const lastFiredSlotKey = getLocalFiredNotificationSlot();
+    const morningReminderTime = profile.notificationSettings?.morningReminderTime || '05:00';
+    const firstPaperDate = profile.firstPaperDate || '';
+    const appUrl =
+      typeof window !== 'undefined' && window.location?.origin
+        ? new URL(getAppAssetUrl('?action=open-targets'), window.location.origin).href
+        : '';
+
+    const sig = JSON.stringify([
+      subJson.endpoint,
+      isEnabled,
+      isPaused,
+      firstPaperDate,
+      morningReminderTime,
+      timezone,
+      lastFiredSlotKey,
+    ]);
+    if (!options?.forceSync && sig === lastSyncedPushSignature) {
+      return { subscribed: true };
+    }
+
+    const res = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: {
+          endpoint: subJson.endpoint,
+          keys: {
+            p256dh: subJson.keys.p256dh,
+            auth: subJson.keys.auth,
+          },
+        },
+        enabled: isEnabled,
+        paused: isPaused,
+        firstPaperDate,
+        morningReminderTime,
+        timezone,
+        lastFiredSlotKey,
+        appUrl,
+      }),
+    });
+
+    if (res.ok) {
+      lastSyncedPushSignature = sig;
+      return { subscribed: true };
+    }
+    return { subscribed: false, reason: 'sync-failed' };
+  } catch {
+    return { subscribed: false, reason: 'error' };
+  }
+}
+
+export async function unsubscribePushNotifications(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+    const sub = reg?.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    const endpoint = sub?.endpoint || getPushEndpointLocal();
+    if (endpoint) {
+      await fetch('/api/push/unsubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint }),
+      }).catch(() => {});
+    }
+    if (sub) {
+      await sub.unsubscribe().catch(() => {});
+    }
+    savePushEndpointLocal('');
+    lastSyncedPushSignature = '';
+  } catch {}
+}
+
+export async function ackSlotWithServer(slotKey: string): Promise<void> {
+  if (!slotKey || typeof slotKey !== 'string') return;
+  const endpoint = getPushEndpointLocal();
+  if (!endpoint) return;
+  try {
+    await fetch('/api/push/ack-slot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint, slotKey }),
+    });
+  } catch {
+    // Offline or server unavailable; local + SW deduplication still protects this device
+  }
+}
+
+export async function sendServerPushTest(profile: Profile): Promise<boolean> {
+  try {
+    const ensured = await ensurePushSubscription(profile, { forceSync: true });
+    if (!ensured.subscribed) return false;
+    const endpoint = getPushEndpointLocal();
+    if (!endpoint) return false;
+    const res = await fetch('/api/push/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function getSwLastFiredSlot(timeoutMs: number = 350): Promise<string> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return '';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+    const worker = reg?.active || navigator.serviceWorker.controller;
+    if (!worker || typeof MessageChannel === 'undefined') return '';
+
+    return await new Promise<string>((resolve) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => {
+        try {
+          channel.port1.close();
+        } catch {}
+        resolve('');
+      }, timeoutMs);
+      channel.port1.onmessage = (evt) => {
+        clearTimeout(timer);
+        try {
+          channel.port1.close();
+        } catch {}
+        const key = evt?.data?.lastFiredSlotKey;
+        resolve(typeof key === 'string' ? key : '');
+      };
+      try {
+        worker.postMessage({ type: 'GET_NOTIF_STATE' }, [channel.port2]);
+      } catch {
+        clearTimeout(timer);
+        resolve('');
+      }
+    });
+  } catch {
+    return '';
+  }
+}
+
+export async function markNotificationSlotFired(slotKey: string): Promise<void> {
+  if (!slotKey || typeof slotKey !== 'string') return;
+  const current = getLocalFiredNotificationSlot();
+  const merged = pickLatestSlotKey(current, slotKey);
+  if (merged && typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(FIRED_SLOTS_STORAGE_KEY, merged);
+    } catch {}
+  }
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+      const worker = reg?.active || reg?.waiting || navigator.serviceWorker.controller;
+      worker?.postMessage({ type: 'MARK_SLOT_FIRED', slotKey: merged });
+    } catch {}
+  }
+
+  void ackSlotWithServer(merged);
+}
+
 /**
  * Request real notification permission from the student's operating system/browser.
  * CRITICAL: Call Notification.requestPermission() FIRST synchronously before any awaits
@@ -356,6 +648,7 @@ export async function syncDailyNotificationScheduleToSW(
         lastFiredSlotKey: getLocalFiredNotificationSlot(),
         firstPaperDate: payload.firstPaperDate,
         morningReminderTime: payload.reminderTime || '05:00',
+        timezone: getDeviceTimezone(),
         imageDaysLeft: payload.daysLeft,
         title,
         body,
@@ -365,6 +658,11 @@ export async function syncDailyNotificationScheduleToSW(
         targetUrl,
       },
     });
+
+    // Keep background Web Push subscription synced whenever permission is granted
+    if (getNotificationPermission() === 'granted') {
+      void ensurePushSubscription(profile);
+    }
   } catch {
     // Ignore SW sync failures
   }
@@ -659,17 +957,24 @@ export async function showStudyNotification(
     return false;
   }
 
+  const slotKey =
+    typeof options?.data?.slotKey === 'string' && options.data.slotKey
+      ? options.data.slotKey
+      : '';
+  const targetQuery = slotKey
+    ? `?action=open-targets&slot=${encodeURIComponent(slotKey)}`
+    : '?action=open-targets';
   const homeTargetUrl =
     typeof window !== 'undefined' && window.location?.origin
-      ? new URL(getAppAssetUrl('?action=open-targets'), window.location.origin).href
-      : getAppAssetUrl('?action=open-targets');
+      ? new URL(getAppAssetUrl(targetQuery), window.location.origin).href
+      : getAppAssetUrl(targetQuery);
 
   const absIconUrl = getAbsoluteAssetUrl('logo.png');
   const baseOptions: any = {
     icon: absIconUrl,
     badge: absIconUrl,
     tag: options?.tag || `goalbeam-alert-${Date.now()}`,
-    renotify: true,
+    renotify: typeof options?.renotify === 'boolean' ? options.renotify : !slotKey,
     requireInteraction: false,
     silent: false,
     vibrate: [180, 80, 180],
@@ -678,6 +983,7 @@ export async function showStudyNotification(
       ...(options?.data || {}),
       url: homeTargetUrl,
       action: 'open-targets',
+      slotKey,
     },
     actions: [{ action: 'open-targets', title: '🎯 View Your Target' }],
   };
@@ -741,14 +1047,20 @@ export async function showStudyNotification(
     const notification = new Notification(title, windowOptions);
     notification.onclick = () => {
       try {
+        if (slotKey) {
+          void markNotificationSlotFired(slotKey);
+        }
         window.focus();
-        window.dispatchEvent(new CustomEvent('goalbeam:open-targets'));
+        window.dispatchEvent(
+          new CustomEvent('goalbeam:open-targets', { detail: { slotKey } })
+        );
         if (typeof BroadcastChannel !== 'undefined') {
           const bc = new BroadcastChannel('goalbeam-notif-channel');
           bc.postMessage({
             type: 'AURA_NOTIFICATION_CLICKED',
             action: 'open-targets',
             url: homeTargetUrl,
+            slotKey,
             timestamp: Date.now(),
           });
           bc.close();
@@ -775,7 +1087,7 @@ export async function sendMorningStudyReminder(
   language: LanguageMode = 'en',
   showInAppModal: boolean = false,
   previewMode: 'screens' | 'targets' = 'targets',
-  options?: { bypassInactivityPause?: boolean; slotTag?: string }
+  options?: { bypassInactivityPause?: boolean; slotTag?: string; slotKey?: string }
 ): Promise<MorningNotificationPayload> {
   if (!showInAppModal && !options?.bypassInactivityPause && isNotificationsPausedForInactivity()) {
     return buildSectionWiseMorningPayload(profile, language);
@@ -818,13 +1130,20 @@ export async function sendMorningStudyReminder(
     payload.firstPaperDate
   );
 
-  const uniqueTag = options?.slotTag || `goalbeam-manual-${payload.cycleDateKey}-${Date.now()}`;
+  const scheduledSlotKey = options?.slotKey || '';
+  const uniqueTag =
+    options?.slotTag ||
+    (scheduledSlotKey
+      ? `goalbeam-daily-${scheduledSlotKey}`
+      : `goalbeam-manual-${payload.cycleDateKey}-${Date.now()}`);
   const sent = await showStudyNotification(notifTitle, {
     body: notifBody,
     icon: getAbsoluteAssetUrl('logo.png'),
     image: bannerImage,
     tag: uniqueTag,
+    renotify: !scheduledSlotKey,
     silent: false,
+    data: scheduledSlotKey ? { slotKey: scheduledSlotKey } : undefined,
   });
 
   payload.sentToDevice = sent;
@@ -835,16 +1154,71 @@ export async function sendMorningStudyReminder(
   return payload;
 }
 
-const DAILY_NOTIFICATION_SLOTS = [
-  { id: '05am', hour: 5, minute: 0 },
-  { id: '12pm', hour: 12, minute: 0 },
-  { id: '04pm', hour: 16, minute: 0 },
-  { id: '09pm', hour: 21, minute: 0 },
+// Compulsory daily notification schedule: 5:00 AM, 12:00 PM, 4:00 PM, 8:00 PM
+export const DAILY_NOTIFICATION_SLOTS = [
+  { id: '0500', hour: 5, minute: 0, label: '5:00 AM' },
+  { id: '1200', hour: 12, minute: 0, label: '12:00 PM' },
+  { id: '1600', hour: 16, minute: 0, label: '4:00 PM' },
+  { id: '2000', hour: 20, minute: 0, label: '8:00 PM' },
 ] as const;
+
+const LEGACY_SLOT_TIME_MAP: Record<string, { hour: number; minute: number }> = {
+  '05am': { hour: 5, minute: 0 },
+  '12pm': { hour: 12, minute: 0 },
+  '04pm': { hour: 16, minute: 0 },
+  '08pm': { hour: 20, minute: 0 },
+  '09pm': { hour: 21, minute: 0 },
+};
+
+export function parseSlotKey(key: string): { dateStr: string; hour: number; minute: number; total: number } | null {
+  if (!key || typeof key !== 'string') return null;
+  const trimmed = key.trim();
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})-(?:custom-)?(.+)$/);
+  if (!match) return null;
+  const dateStr = match[1];
+  const suffix = match[2];
+
+  if (/^\d{4}$/.test(suffix)) {
+    const hour = parseInt(suffix.slice(0, 2), 10);
+    const minute = parseInt(suffix.slice(2, 4), 10);
+    if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+      return { dateStr, hour, minute, total: hour * 60 + minute };
+    }
+    return null;
+  }
+
+  const legacy = LEGACY_SLOT_TIME_MAP[suffix.toLowerCase()];
+  if (legacy) {
+    return { dateStr, hour: legacy.hour, minute: legacy.minute, total: legacy.hour * 60 + legacy.minute };
+  }
+  return null;
+}
+
+export function compareSlotKeys(a: string, b: string): number {
+  const pa = parseSlotKey(a);
+  const pb = parseSlotKey(b);
+  if (!pa && !pb) return 0;
+  if (!pa) return -1;
+  if (!pb) return 1;
+  if (pa.dateStr !== pb.dateStr) {
+    return pa.dateStr < pb.dateStr ? -1 : 1;
+  }
+  if (pa.total !== pb.total) {
+    return pa.total < pb.total ? -1 : 1;
+  }
+  return 0;
+}
+
+export function pickLatestSlotKey(a: string, b: string): string {
+  if (!a) return b || '';
+  if (!b) return a || '';
+  return compareSlotKeys(a, b) >= 0 ? a : b;
+}
 
 export const FIRED_SLOTS_STORAGE_KEY = 'zenith_fired_notification_slot';
 export const DAILY_COUNTDOWN_TOAST_EVENT = 'goalbeam:daily-countdown-toast';
 const DAILY_COUNTDOWN_SHOWN_KEY = 'goalbeam_daily_countdown_toast_slot';
+let isCheckingMorningReminder = false;
 
 function getEffectiveDailySlots(customReminderTime?: string): Array<{ id: string; hour: number; minute: number; total: number }> {
   const map = new Map<number, { id: string; hour: number; minute: number; total: number }>();
@@ -897,75 +1271,107 @@ export function getActiveDailySlotKey(customReminderTime?: string, now: Date = n
 }
 
 /**
- * Periodic & Wake-Up check: sends daily exam countdown notifications at:
- * 1) User's chosen morningReminderTime (e.g. 05:00), plus 12:00 PM, 4:00 PM, 9:00 PM.
- * Uses a unique per-slot tag so the OS always delivers a fresh daily alert instead of
- * collapsing it silently into an older notification. Tracks fired slots strictly per device
- * in localStorage so Google Account Sync never silences another device.
+ * Periodic & Wake-Up check: sends daily exam countdown notifications compulsorily at:
+ * 5:00 AM, 12:00 PM, 4:00 PM, and 8:00 PM (plus any custom reminder time if distinct).
+ * Uses an in-flight mutex, chronological slot comparison, and bidirectional Service Worker
+ * sync so clicking "View Your Target" or reloading NEVER re-fires the same slot in a loop.
  */
 export async function checkAndTriggerMorningReminder(
   profile: Profile,
   onReminderSent: (dateKey: string, payload: MorningNotificationPayload) => void,
   language: LanguageMode = 'en'
 ): Promise<boolean> {
-  const settings = profile.notificationSettings;
-  const isEnabled = settings ? settings.enabled !== false : true;
-  if (!isEnabled) return false;
-  if (isNotificationsPausedForInactivity()) return false;
-
-  const slotKey = getActiveDailySlotKey(settings?.morningReminderTime);
-  if (!slotKey) {
-    return false;
-  }
-
-  // Emit a lightweight in-app countdown reminder once per daily slot when the app is open,
-  // even if the browser restricts background OS notifications.
-  if (typeof window !== 'undefined') {
-    try {
-      const lastToastSlot = localStorage.getItem(DAILY_COUNTDOWN_SHOWN_KEY) || '';
-      if (lastToastSlot !== slotKey) {
-        const previewDays = getDaysUntilFirstPaper(profile.firstPaperDate);
-        const copy = buildExamDaysNotificationCopy(previewDays, profile.firstPaperDate);
-        localStorage.setItem(DAILY_COUNTDOWN_SHOWN_KEY, slotKey);
-        window.dispatchEvent(
-          new CustomEvent(DAILY_COUNTDOWN_TOAST_EVENT, {
-            detail: {
-              slotKey,
-              daysLeft: previewDays,
-              title: copy.title,
-              body: copy.body,
-            },
-          })
-        );
-      }
-    } catch {
-      // Ignore storage/event issues
-    }
-  }
-
-  // Never consume the OS notification slot before permission is actually granted on THIS device
-  if (getNotificationPermission() !== 'granted') {
-    return false;
-  }
-
-  // Per-device check only: do NOT block based on cloud-synced settings.lastNotifiedDate from another device
-  if (getLocalFiredNotificationSlot() === slotKey) {
-    return false;
-  }
-
-  const payload = await sendMorningStudyReminder(profile, language, false, 'targets', {
-    slotTag: `goalbeam-daily-${slotKey}`,
-  });
-  if (!payload.sentToDevice) {
-    return false;
-  }
+  if (isCheckingMorningReminder) return false;
+  isCheckingMorningReminder = true;
 
   try {
-    localStorage.setItem(FIRED_SLOTS_STORAGE_KEY, slotKey);
-  } catch {
-    // Ignore storage unavailability
+    const settings = profile.notificationSettings;
+    const isEnabled = settings ? settings.enabled !== false : true;
+    if (!isEnabled) return false;
+    if (isNotificationsPausedForInactivity()) return false;
+
+    const slotKey = getActiveDailySlotKey(settings?.morningReminderTime);
+    if (!slotKey) {
+      return false;
+    }
+
+    // Pull the latest fired slot from the Service Worker first so background push/periodicsync
+    // deliveries are immediately reflected in localStorage and NEVER re-fired when opening the app
+    const swSlotKey = await getSwLastFiredSlot(350);
+    const localSlotKey = getLocalFiredNotificationSlot();
+    const knownLatestSlot = pickLatestSlotKey(localSlotKey, swSlotKey);
+    if (knownLatestSlot && knownLatestSlot !== localSlotKey && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(FIRED_SLOTS_STORAGE_KEY, knownLatestSlot);
+      } catch {}
+    }
+
+    // Emit a lightweight in-app countdown reminder once per daily slot when the app is open
+    if (typeof window !== 'undefined') {
+      try {
+        const lastToastSlot = localStorage.getItem(DAILY_COUNTDOWN_SHOWN_KEY) || '';
+        const shouldShowToast =
+          compareSlotKeys(slotKey, lastToastSlot) > 0 &&
+          (!knownLatestSlot || compareSlotKeys(slotKey, knownLatestSlot) > 0);
+        if (shouldShowToast) {
+          const previewDays = getDaysUntilFirstPaper(profile.firstPaperDate);
+          const copy = buildExamDaysNotificationCopy(previewDays, profile.firstPaperDate);
+          localStorage.setItem(DAILY_COUNTDOWN_SHOWN_KEY, slotKey);
+          window.dispatchEvent(
+            new CustomEvent(DAILY_COUNTDOWN_TOAST_EVENT, {
+              detail: {
+                slotKey,
+                daysLeft: previewDays,
+                title: copy.title,
+                body: copy.body,
+              },
+            })
+          );
+        }
+      } catch {
+        // Ignore storage/event issues
+      }
+    }
+
+    // Never consume the OS notification slot before permission is actually granted on THIS device
+    if (getNotificationPermission() !== 'granted') {
+      return false;
+    }
+
+    // Chronological check across BOTH localStorage and Service Worker state
+    if (knownLatestSlot && compareSlotKeys(slotKey, knownLatestSlot) <= 0) {
+      return false;
+    }
+
+    // Atomically reserve the slot BEFORE dispatching so overlapping focus/visibility/timer events
+    // cannot trigger a duplicate alert
+    const previousSlot = localSlotKey;
+    try {
+      localStorage.setItem(FIRED_SLOTS_STORAGE_KEY, slotKey);
+      localStorage.setItem(DAILY_COUNTDOWN_SHOWN_KEY, slotKey);
+    } catch {}
+
+    const payload = await sendMorningStudyReminder(profile, language, false, 'targets', {
+      slotTag: `goalbeam-daily-${slotKey}`,
+      slotKey,
+    });
+    if (!payload.sentToDevice) {
+      // Restore previous slot only if dispatch genuinely failed
+      try {
+        if (previousSlot) {
+          localStorage.setItem(FIRED_SLOTS_STORAGE_KEY, previousSlot);
+        } else {
+          localStorage.removeItem(FIRED_SLOTS_STORAGE_KEY);
+        }
+      } catch {}
+      return false;
+    }
+
+    await markNotificationSlotFired(slotKey);
+    await syncDailyNotificationScheduleToSW(profile, language);
+    onReminderSent(slotKey, payload);
+    return true;
+  } finally {
+    isCheckingMorningReminder = false;
   }
-  await syncDailyNotificationScheduleToSW(profile, language);
-  onReminderSent(slotKey, payload);
-  return true;
 }

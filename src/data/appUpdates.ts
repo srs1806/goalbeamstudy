@@ -175,7 +175,7 @@ export const APP_RELEASES: AppReleaseEntry[] = [
     version: '2026.12.24.1',
     releasedAt: '2026-12-24T02:25:00.000Z',
     headline: 'Winter Lights, Card Snow & Auto Daily Streak!',
-    summary: '20-day seasonal snow and blinking pinned-bar lights plus automatic daily-visit streaks.',
+    summary: '7-day seasonal snow and blinking pinned-bar lights plus automatic daily-visit streaks.',
     changes: [
       {
         id: 'winter-snow-blinking-lights',

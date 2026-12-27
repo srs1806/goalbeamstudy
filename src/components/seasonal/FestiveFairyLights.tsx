@@ -91,7 +91,7 @@ interface FestiveFairyLightsProps {
 
 /**
  * Classic warm Christmas tree glowing string lights with curved pine cord and gently twinkling bulbs.
- * Automatically disappears when the 20-day winter season window ends.
+ * Automatically disappears when the 7-day winter season window ends.
  */
 export const FestiveFairyLights: React.FC<FestiveFairyLightsProps> = ({
   variant = 'header',
