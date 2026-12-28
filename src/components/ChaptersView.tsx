@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { PriorityZone, Profile, StageKey, StageStatus, LanguageMode, BoardPracticeTab } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import {
@@ -12,7 +13,9 @@ import {
 } from '../data/inAppResourceReader';
 import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { SstMapAtlasWidget } from './SstMapAtlasWidget';
-import { getProfileStages } from '../data/stagesCatalog';
+import { SubjectStageBuilder } from './SubjectStageBuilder';
+import { SubjectPapersPanel } from './SubjectPapersPanel';
+import { getStagesForSubject } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
 import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
@@ -249,7 +252,7 @@ const SubjectDropdownPicker: React.FC<SubjectDropdownPickerProps> = ({
 };
 
 interface ChapterStageGridProps {
-  stages: ReturnType<typeof getProfileStages>;
+  stages: ReturnType<typeof getStagesForSubject>;
   chapterStages: Record<string, StageStatus> | undefined;
   targetStageKey?: string;
   singleRow?: boolean;
@@ -273,7 +276,7 @@ const ChapterStageGrid: React.FC<ChapterStageGridProps> = ({
 }) => {
   const showOverflowToggle = singleRow && overflowCount > 0 && Boolean(onToggleOverflow);
 
-  const renderStageButton = (st: ReturnType<typeof getProfileStages>[number]) => {
+  const renderStageButton = (st: ReturnType<typeof getStagesForSubject>[number]) => {
     const status: StageStatus = chapterStages[st.key] || 'none';
     const isDone = status === 'done';
     const isInProgress = status === 'in_progress';
@@ -509,7 +512,6 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
     return () => clearTimeout(timer);
   }, [targetChapterFocus?.timestamp, targetChapterFocus?.chapterId, targetChapterFocus?.subjectId]);
 
-  const activeStages = getProfileStages(profile);
   const isWideContainer = containerWidth >= 640;
   const cardInnerWidth = Math.max(220, containerWidth - (isWideContainer ? 32 : 24));
   const stageGap = isWideContainer ? 8 : 6;
@@ -517,39 +519,42 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   const minCompactStageWidth = isWideContainer ? 84 : 72;
   const overflowToggleWidth = isWideContainer ? 54 : 46;
 
-  // Priority 1: Fit ALL stages in one single row on both mobile and desktop.
-  // First try full horizontal pills, then compact two-line tiles.
-  const allFitHorizontal =
-    activeStages.length * minHorizontalStageWidth +
-      Math.max(0, activeStages.length - 1) * stageGap <=
-    cardInnerWidth;
-  const allFitCompact =
-    activeStages.length * minCompactStageWidth +
-      Math.max(0, activeStages.length - 1) * stageGap <=
-    cardInnerWidth;
+  // Priority 1: Fit ALL stages for a given subject in one single row on both mobile and desktop.
+  const getStageRowLayout = (stageCount: number) => {
+    const allFitHorizontal =
+      stageCount * minHorizontalStageWidth +
+        Math.max(0, stageCount - 1) * stageGap <=
+      cardInnerWidth;
+    const allFitCompact =
+      stageCount * minCompactStageWidth +
+        Math.max(0, stageCount - 1) * stageGap <=
+      cardInnerWidth;
 
-  const stagesFitInOneRow = allFitHorizontal || allFitCompact;
-  const availableWithToggle = Math.max(
-    minCompactStageWidth,
-    cardInnerWidth - overflowToggleWidth - stageGap
-  );
-  const maxVisibleStagesInRow = stagesFitInOneRow
-    ? activeStages.length
-    : Math.max(
-        1,
-        Math.min(
-          activeStages.length - 1,
-          Math.floor((availableWithToggle + stageGap) / (minCompactStageWidth + stageGap))
-        )
-      );
-  const estimatedVisibleStageWidth =
-    maxVisibleStagesInRow > 0
-      ? ((stagesFitInOneRow ? cardInnerWidth : availableWithToggle) -
-          Math.max(0, maxVisibleStagesInRow - 1) * stageGap) /
-        maxVisibleStagesInRow
-      : minHorizontalStageWidth;
-  const useCompactSingleRowTiles = !allFitHorizontal && estimatedVisibleStageWidth < minHorizontalStageWidth;
-  const hasStageOverflow = activeStages.length > maxVisibleStagesInRow;
+    const stagesFitInOneRow = allFitHorizontal || allFitCompact;
+    const availableWithToggle = Math.max(
+      minCompactStageWidth,
+      cardInnerWidth - overflowToggleWidth - stageGap
+    );
+    const maxVisibleStagesInRow = stagesFitInOneRow
+      ? stageCount
+      : Math.max(
+          1,
+          Math.min(
+            stageCount - 1,
+            Math.floor((availableWithToggle + stageGap) / (minCompactStageWidth + stageGap))
+          )
+        );
+    const estimatedVisibleStageWidth =
+      maxVisibleStagesInRow > 0
+        ? ((stagesFitInOneRow ? cardInnerWidth : availableWithToggle) -
+            Math.max(0, maxVisibleStagesInRow - 1) * stageGap) /
+          maxVisibleStagesInRow
+        : minHorizontalStageWidth;
+    const useCompactSingleRowTiles =
+      !allFitHorizontal && estimatedVisibleStageWidth < minHorizontalStageWidth;
+    const hasStageOverflow = stageCount > maxVisibleStagesInRow;
+    return { maxVisibleStagesInRow, useCompactSingleRowTiles, hasStageOverflow };
+  };
   const showInlineCardActions = containerWidth >= 740;
 
   const enrolledIds =
@@ -593,11 +598,12 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
     else nextStatus = 'none';
 
     if (nextStatus === 'done') {
+      const subjectStages = getStagesForSubject(profile, subjectId);
       const chProg = profile.progress[subjectId]?.[chapterId]?.stages || {};
-      const doneOthers = activeStages.filter(
+      const doneOthers = subjectStages.filter(
         (s) => s.key !== stageKey && chProg[s.key] === 'done'
       ).length;
-      if (doneOthers === activeStages.length - 1) {
+      if (subjectStages.length > 0 && doneOthers === subjectStages.length - 1) {
         triggerCelebration();
       }
     }
@@ -611,8 +617,23 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
   };
 
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [customizeStagesSubjectId, setCustomizeStagesSubjectId] = useState<string | null>(null);
   const [quietToast, setQuietToast] = useState<string | null>(null);
   const [zoneBlueprintDoc, setZoneBlueprintDoc] = useState<InAppReaderDocument | null>(null);
+
+  useEffect(() => {
+    if (!customizeStagesSubjectId) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCustomizeStagesSubjectId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [customizeStagesSubjectId]);
 
   useEffect(() => {
     if (!quietToast) return;
@@ -653,11 +674,15 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
       distinctSubjectChapters.forEach((scKey) => {
         const [sId, cId] = scKey.split('___');
+        const subjectStages = getStagesForSubject(profile, sId);
         const stagesState = newProgress[sId]?.[cId]?.stages || {};
-        const allDone = activeStages.every((st) => stagesState[st.key] === 'done');
-        const wasAllDoneBefore = activeStages.every(
-          (st) => profile.progress[sId]?.[cId]?.stages?.[st.key] === 'done'
-        );
+        const allDone =
+          subjectStages.length > 0 && subjectStages.every((st) => stagesState[st.key] === 'done');
+        const wasAllDoneBefore =
+          subjectStages.length > 0 &&
+          subjectStages.every(
+            (st) => profile.progress[sId]?.[cId]?.stages?.[st.key] === 'done'
+          );
         if (allDone && !wasAllDoneBefore) {
           if (newProgress[sId][cId]) {
             newProgress[sId][cId].completed = true;
@@ -1019,6 +1044,12 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
             const allowedIds = profile.examSyllabus[subject.id] || [];
             const subProg = profile.progress[subject.id] || {};
             const displaySubjectName = getLocalizedSubjectName(subject.id, subject.name, language);
+            const activeStages = getStagesForSubject(profile, subject.id);
+            const {
+              maxVisibleStagesInRow,
+              useCompactSingleRowTiles,
+              hasStageOverflow,
+            } = getStageRowLayout(activeStages.length);
 
             let totalStagesSubject = 0;
             let doneStagesSubject = 0;
@@ -1548,7 +1579,19 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="w-16 sm:w-24 h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden border border-[var(--border-color)]">
+                    {!isGuestLocked && onUpdateProfile && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomizeStagesSubjectId(subject.id)}
+                        title={`Customize study stages for ${displaySubjectName}`}
+                        className="h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                        <span className="hidden sm:inline">Customize Stages</span>
+                        <span className="sm:hidden">Stages</span>
+                      </button>
+                    )}
+                    <div className="hidden sm:block w-20 sm:w-24 h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden border border-[var(--border-color)]">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
@@ -1570,6 +1613,17 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                     collapsible
                   />
                 )}
+
+                <SubjectPapersPanel
+                  profile={profile}
+                  subjectId={subject.id}
+                  subjectName={subject.name}
+                  subjectColor={subject.color}
+                  language={language}
+                  isGuestLocked={isGuestLocked}
+                  onCompleteProfile={triggerCompleteProfile}
+                  onUpdateProfile={onUpdateProfile}
+                />
 
                 {subjectGroupCards}
               </div>
@@ -1613,6 +1667,52 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
         document={zoneBlueprintDoc}
         onClose={() => setZoneBlueprintDoc(null)}
       />
+
+      {/* Per-Subject Custom Stage Builder Modal */}
+      {customizeStagesSubjectId &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Customize subject study stages"
+            className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={() => setCustomizeStagesSubjectId(null)}
+          >
+            <div
+              className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 sm:px-5 border-b border-[var(--border-color)] flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <SlidersHorizontal className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-black text-[var(--text-primary)] truncate">
+                    Customize Study Stages
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCustomizeStagesSubjectId(null)}
+                  aria-label="Close customize stages dialog"
+                  className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0">
+                <SubjectStageBuilder
+                  profile={profile}
+                  onUpdateProfile={onUpdateProfile}
+                  initialSubjectId={customizeStagesSubjectId}
+                  onNotify={(msg) => setQuietToast(msg)}
+                  language={language}
+                  compact
+                />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -16,3 +16,6 @@ Whenever any new feature, section, or link is added or modified in any future pr
    - Data-driven directly from `SITE_CATALOG.sections` so any added, edited, or removed feature/section automatically updates narrations and `[data-guide-target="..."]` spotlights while keeping a consistent single voice across English, Hindi, and Hinglish.
 5. **SEO / OpenGraph / Sitemap (`src/utils/seoMetadata.ts`, `index.html`, `public/sitemap.xml`, `server.ts`)**:
    - Keep `og:image`, `twitter:image`, Schema.org metadata, `<noscript>` links, and `sitemap.xml` routes aligned with active sections and `/share-banner.png`.
+6. **Feature Updates Registry (`src/data/featureUpdates.ts`)**:
+   - Whenever a new feature is added in the future, prepend a new entry to the top of `FEATURE_UPDATES` so both the bottom-sliding `WhatsNewToaster` and the header `UpdateHistoryDrawer` update automatically.
+

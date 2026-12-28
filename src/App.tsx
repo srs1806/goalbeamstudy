@@ -43,11 +43,14 @@ import {
   BrandLogoTargetKind,
 } from './components/LaunchPortalTransition';
 import { MorningNotificationModal } from './components/MorningNotificationModal';
-import { AppUpdateModal } from './components/AppUpdateModal';
+import { UpdateHistoryDrawer } from './components/UpdateHistoryDrawer';
+import { WhatsNewToaster } from './components/WhatsNewToaster';
 import { AccountSyncFeatureBanner } from './components/AccountSyncFeatureBanner';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
 import { LiveOnScreenGuide, hasActiveGuideSession } from './components/LiveOnScreenGuide';
 import { attachScrollChoreography } from './utils/scrollChoreography';
+import { useFeatureUpdates } from './hooks/useFeatureUpdates';
+import type { FeatureUpdateEntry } from './data/featureUpdates';
 
 import {
   loadOnboarding,
@@ -88,7 +91,7 @@ const InsightsView = lazy(() => loadInsightsView().then((m) => ({ default: m.Ins
 const ResourcesView = lazy(() => loadResourcesView().then((m) => ({ default: m.ResourcesView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
 import { CLASS_10_SUBJECTS, STAGES_CONFIG } from './data/chaptersData';
-import { getProfileStages } from './data/stagesCatalog';
+import { getStagesForSubject } from './data/stagesCatalog';
 import type { ResourceCategory } from './data/resourcesData';
 import { checkExamOverAndAutoReset } from './utils/academicYear';
 import {
@@ -417,6 +420,16 @@ export default function App() {
   } | null>(null);
   const [updateSnoozedThisSession, setUpdateSnoozedThisSession] = useState<boolean>(false);
   const [updateToastStepping, setUpdateToastStepping] = useState<boolean>(false);
+  const [isUpdateHistoryOpen, setIsUpdateHistoryOpen] = useState<boolean>(false);
+  const {
+    activeUpdates: featureUpdates,
+    dismissedSet: dismissedFeatureUpdateIds,
+    unreadCount: unreadFeatureUpdatesCount,
+    nextToastUpdate,
+    markAsRead: markFeatureUpdateRead,
+    markAllAsRead: markAllFeatureUpdatesRead,
+    snoozeUpdate: snoozeFeatureUpdate,
+  } = useFeatureUpdates();
   const updateToastNextTimerRef = useRef<number | null>(null);
   const [updateBannerDelayPassed, setUpdateBannerDelayPassed] = useState<boolean>(false);
   const [syncBannerDelayPassed, setSyncBannerDelayPassed] = useState<boolean>(false);
@@ -503,6 +516,28 @@ export default function App() {
       document.body.scrollTop = 0;
     }
   };
+
+  // Disable browser scroll restoration so every refresh/reopen starts cleanly at the top of Home
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+    } catch {}
+    if (!initialNotificationActionRef.current) {
+      resetScrollToTop();
+    }
+  }, []);
+
+  // Ensure landing on Home after launch transition finishes is always at top unless deep-linked from a notification
+  useEffect(() => {
+    if (entrancePhase === 'ready' && !initialNotificationActionRef.current && currentScreen === 'dashboard') {
+      resetScrollToTop();
+      const rafId = window.requestAnimationFrame(() => resetScrollToTop());
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [entrancePhase]);
 
   // Always open every new section/screen from the very top (never preserve prior screen's bottom scroll)
   useLayoutEffect(() => {
@@ -1155,7 +1190,9 @@ export default function App() {
       return { kind: 'header', dx: 0, dy: -cy + 36, scale: 36 / base, baseSize: base };
     }
 
-    const heroEl = document.querySelector<HTMLElement>('[data-brand-logo-target="hero"]');
+    const heroEl =
+      document.querySelector<HTMLElement>('#hero-brand-logo-slot') ||
+      document.querySelector<HTMLElement>('[data-brand-logo-target="hero"]');
     if (heroEl) {
       const rect = heroEl.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -1175,7 +1212,9 @@ export default function App() {
       }
     }
 
-    const headerEl = document.querySelector<HTMLElement>('[data-brand-logo-target="header"]');
+    const headerEl =
+      document.querySelector<HTMLElement>('#header-brand-logo-slot') ||
+      document.querySelector<HTMLElement>('[data-brand-logo-target="header"]');
     if (headerEl) {
       const rect = headerEl.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -1229,8 +1268,17 @@ export default function App() {
       }
     };
 
-    if (typeof document === 'undefined') {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+    if (typeof document === 'undefined' || prefersReducedMotion) {
       setModeTransition(null);
+      if (typeof document !== 'undefined') {
+        const r = document.documentElement;
+        r.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
+        r.removeAttribute('data-theme-logo-anchor');
+      }
       applyStateUpdate();
       return;
     }
@@ -1333,6 +1381,87 @@ export default function App() {
   const handleThemeChange = (newTheme: ThemeMode, origin?: { x: number; y: number }) => {
     runOpticalThemeTransition(newTheme, { origin, persist: true, silent: false });
   };
+
+  // Unified handler for FEATURE_UPDATES drawer & toaster actions
+  const executeFeatureUpdateAction = useCallback((entry: FeatureUpdateEntry) => {
+    const action = entry.action;
+    const pulseTarget = (selector: string) => {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const attempt = (triesLeft: number) => {
+        const el = document.querySelector<HTMLElement>(selector);
+        if (!el) {
+          if (triesLeft > 0) {
+            window.setTimeout(() => attempt(triesLeft - 1), 160);
+          }
+          return;
+        }
+        el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        el.classList.remove('feature-update-highlight-pulse');
+        void el.offsetWidth;
+        el.classList.add('feature-update-highlight-pulse');
+        window.setTimeout(() => {
+          el.classList.remove('feature-update-highlight-pulse');
+        }, 2600);
+      };
+      window.setTimeout(() => attempt(5), 140);
+    };
+
+    switch (action.type) {
+      case 'scroll': {
+        if (action.screen) setCurrentScreen(action.screen);
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        window.setTimeout(() => {
+          const el = document.querySelector<HTMLElement>(action.selector);
+          el?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        }, 160);
+        break;
+      }
+      case 'highlight': {
+        if (action.screen) setCurrentScreen(action.screen);
+        pulseTarget(action.selector);
+        break;
+      }
+      case 'toggle-theme': {
+        const effective = guidePreviewTheme ?? trackerState.theme;
+        const next: ThemeMode = effective === 'light' ? 'dark' : 'light';
+        runOpticalThemeTransition(next, { persist: true, silent: false });
+        break;
+      }
+      case 'open-modal': {
+        if (action.modal === 'guide') {
+          setCurrentScreen('dashboard');
+          resetScrollToTop();
+          setIsLiveGuideOpen(true);
+        } else if (action.modal === 'share') {
+          window.dispatchEvent(new CustomEvent('goalbeam:open-share-modal'));
+        } else if (action.modal === 'cloud-sync') {
+          setSettingsInitialSection('cloud');
+          setCurrentScreen('settings');
+        } else if (action.modal === 'notifications') {
+          setSettingsInitialSection('alerts');
+          setCurrentScreen('settings');
+        } else if (action.modal === 'certificate') {
+          setCurrentScreen('dashboard');
+        }
+        break;
+      }
+      case 'navigate': {
+        if (action.settingsSection) setSettingsInitialSection(action.settingsSection);
+        setCurrentScreen(action.screen);
+        break;
+      }
+      case 'open-url': {
+        const anchor = document.createElement('a');
+        anchor.href = action.url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        break;
+      }
+    }
+  }, [guidePreviewTheme, trackerState.theme]);
 
   // Font change handler
   const handleFontChange = (newFont: FontMode) => {
@@ -1591,9 +1720,9 @@ export default function App() {
         [stageKey]: status,
       };
 
-      const activeStages = getProfileStages(currentActive);
+      const activeStages = getStagesForSubject(currentActive, subjectId);
       const doneCount = activeStages.filter((s) => updatedStages[s.key] === 'done').length;
-      const isCompleted = doneCount === activeStages.length;
+      const isCompleted = activeStages.length > 0 && doneCount === activeStages.length;
 
       let pointsGained = 0;
       let treesGained = 0;
@@ -1647,7 +1776,6 @@ export default function App() {
 
       // Deep clone current progress
       const newProgress = JSON.parse(JSON.stringify(currentActive.progress || {}));
-      const activeStages = getProfileStages(currentActive);
       let pointsGained = 0;
       let newlyCompletedChapters = 0;
 
@@ -1677,15 +1805,16 @@ export default function App() {
         distinctChapters.add(`${subjectId}:::${chapterId}`);
       });
 
-      // Check each affected chapter for 100% completion
+      // Check each affected chapter for 100% completion against its own subject's stages
       distinctChapters.forEach((key) => {
         const [subId, chId] = key.split(':::');
         const chProg = newProgress[subId]?.[chId];
         if (chProg) {
+          const subjectStages = getStagesForSubject(currentActive, subId);
           const wasCompleted = !!chProg.completed;
-          const isNowCompleted = activeStages.every(
-            (st) => chProg.stages?.[st.key] === 'done'
-          );
+          const isNowCompleted =
+            subjectStages.length > 0 &&
+            subjectStages.every((st) => chProg.stages?.[st.key] === 'done');
           chProg.completed = isNowCompleted;
           if (isNowCompleted && !wasCompleted) {
             newlyCompletedChapters += 1;
@@ -1720,8 +1849,8 @@ export default function App() {
       const currentChProg = currentSubProg[chapterId] || { stages: {}, completed: false };
       const wasCompleted = Boolean(currentChProg.completed);
 
-      const activeStages = getProfileStages(currentActive);
-      const doneStages: any = {};
+      const activeStages = getStagesForSubject(currentActive, subjectId);
+      const doneStages: any = { ...(currentChProg.stages || {}) };
       activeStages.forEach((s) => {
         doneStages[s.key] = 'done';
       });
@@ -1859,6 +1988,8 @@ export default function App() {
           resetScrollToTop();
           setIsLiveGuideOpen(true);
         }}
+        onOpenUpdateHistory={() => setIsUpdateHistoryOpen(true)}
+        unreadUpdatesCount={unreadFeatureUpdatesCount}
         currentLanguage={trackerState.language || 'en'}
         onLanguageChange={handleLanguageChange}
       />
@@ -1975,6 +2106,7 @@ export default function App() {
                   resetScrollToTop();
                   setIsLiveGuideOpen(true);
                 }}
+                onOpenUpdateHistory={() => setIsUpdateHistoryOpen(true)}
                 forceExpandExtras={guideExpandExtras}
                 forceTargetsTabNonce={forceTargetsTabNonce}
                 language={trackerState.language || 'en'}
@@ -2564,7 +2696,7 @@ export default function App() {
             !transitionState?.isOpen &&
             currentScreen !== 'onboarding' &&
             syncBannerDelayPassed &&
-            (!pendingAppUpdate || updateSnoozedThisSession) &&
+            !nextToastUpdate &&
             !syncPromptDismissedSession &&
             !syncPromptDismissedForever &&
             !activeProfile.username &&
@@ -2624,93 +2756,46 @@ export default function App() {
           </aside>
         )}
 
-      {/* Sequential One-Feature-at-a-Time Bottom-Corner Toaster */}
-      <AppUpdateModal
-        update={
-          entrancePhase === 'ready' &&
-          !transitionState?.isOpen &&
-          updateBannerDelayPassed &&
-          !updateSnoozedThisSession &&
-          !updateToastStepping &&
-          currentScreen !== 'onboarding'
-            ? pendingAppUpdate
-            : null
+      {/* Bottom-Sliding "What's New" Feature Toaster (synced with FEATURE_UPDATES) */}
+      <WhatsNewToaster
+        update={nextToastUpdate}
+        isPageReady={entrancePhase === 'ready' && !transitionState?.isOpen}
+        isSuppressed={
+          isUpdateHistoryOpen ||
+          isLiveGuideOpen ||
+          showInactivityModal ||
+          showSecondVisitPromptModal ||
+          Boolean(activeLegalModal) ||
+          Boolean(morningNotificationPayload) ||
+          Boolean(modeTransition) ||
+          currentScreen === 'onboarding'
         }
-        onCrossDismiss={(item: AppUpdateChangeItem) => {
-          markUpdateFeatureResolved(item.id);
-          const currentPending = pendingAppUpdate;
-          if (!currentPending) return;
-          const remaining = currentPending.changes.filter((c) => c.id !== item.id);
-          if (remaining.length === 0) {
-            if (currentPending.latestVersion) {
-              try {
-                localStorage.setItem(SEEN_APP_VERSION_KEY, currentPending.latestVersion);
-              } catch {}
-            }
-            setPendingAppUpdate(null);
-            return;
-          }
-          if (updateToastNextTimerRef.current) {
-            window.clearTimeout(updateToastNextTimerRef.current);
-          }
-          setUpdateToastStepping(true);
-          setPendingAppUpdate({ ...currentPending, changes: remaining });
-          updateToastNextTimerRef.current = window.setTimeout(() => {
-            setUpdateToastStepping(false);
-          }, 180);
+        onDismiss={(entry) => {
+          markFeatureUpdateRead(entry.id);
         }}
-        onLater={() => {
-          setUpdateSnoozedThisSession(true);
+        onRemindLater={(entry) => {
+          snoozeFeatureUpdate(entry.id);
         }}
-        onOpenChangeTarget={(item: AppUpdateChangeItem) => {
-          markUpdateFeatureResolved(item.id);
-          const currentPending = pendingAppUpdate;
-          if (currentPending) {
-            const remaining = currentPending.changes.filter((c) => c.id !== item.id);
-            if (remaining.length === 0) {
-              if (currentPending.latestVersion) {
-                try {
-                  localStorage.setItem(SEEN_APP_VERSION_KEY, currentPending.latestVersion);
-                } catch {}
-              }
-              setPendingAppUpdate(null);
-            } else {
-              if (updateToastNextTimerRef.current) {
-                window.clearTimeout(updateToastNextTimerRef.current);
-              }
-              setUpdateToastStepping(true);
-              setPendingAppUpdate({ ...currentPending, changes: remaining });
-              updateToastNextTimerRef.current = window.setTimeout(() => {
-                setUpdateToastStepping(false);
-              }, 420);
-            }
-          }
+        onTryIt={(entry) => {
+          markFeatureUpdateRead(entry.id);
+          executeFeatureUpdateAction(entry);
+        }}
+      />
 
-          if (item.customAction === 'open-guide') {
-            setCurrentScreen('dashboard');
-            resetScrollToTop();
-            setIsLiveGuideOpen(true);
-            return;
-          }
-          if (item.customAction === 'open-cloud-sync') {
-            setSettingsInitialSection('cloud');
-            setCurrentScreen('settings');
-            return;
-          }
-          if (item.customAction === 'open-notifications') {
-            setSettingsInitialSection('alerts');
-            setCurrentScreen('settings');
-            return;
-          }
-          if (item.scope === 'form-change') {
-            setIsUpdatingFormInPlace(true);
-            setCurrentScreen(item.actionScreen || 'onboarding');
-          } else if (item.actionScreen) {
-            setCurrentScreen(item.actionScreen);
-          }
+      {/* Right Slide-Over Update History Drawer (synced with FEATURE_UPDATES) */}
+      <UpdateHistoryDrawer
+        isOpen={isUpdateHistoryOpen}
+        updates={featureUpdates}
+        dismissedSet={dismissedFeatureUpdateIds}
+        unreadCount={unreadFeatureUpdatesCount}
+        onClose={() => setIsUpdateHistoryOpen(false)}
+        onTryUpdate={(entry) => {
+          markFeatureUpdateRead(entry.id);
+          setIsUpdateHistoryOpen(false);
+          executeFeatureUpdateAction(entry);
         }}
-        onReloadToLatest={() => {
-          window.location.reload();
+        onMarkAllRead={() => {
+          markAllFeatureUpdatesRead();
         }}
       />
     </div>

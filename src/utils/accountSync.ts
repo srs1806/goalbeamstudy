@@ -97,6 +97,8 @@ const ALLOWED_PROFILE_KEYS = new Set([
   'dailyHourGoal',
   'selectedSubjectIds',
   'selectedStages',
+  'subjectStages',
+  'subjectPapers',
   'examSyllabus',
   'progress',
   'streak',
@@ -228,6 +230,24 @@ function sanitizeProfileForFirestore(
   }
   if (Array.isArray(rawProfile.selectedStages)) {
     sanitizedBase.selectedStages = stripUndefinedDeep(rawProfile.selectedStages).slice(0, 30);
+  }
+  if (rawProfile.subjectStages && typeof rawProfile.subjectStages === 'object' && !Array.isArray(rawProfile.subjectStages)) {
+    const cleanedSubjectStages: Record<string, any[]> = {};
+    for (const [subId, list] of Object.entries(rawProfile.subjectStages).slice(0, 30)) {
+      if (Array.isArray(list)) {
+        cleanedSubjectStages[String(subId).slice(0, 48)] = stripUndefinedDeep(list).slice(0, 20);
+      }
+    }
+    sanitizedBase.subjectStages = cleanedSubjectStages;
+  }
+  if (rawProfile.subjectPapers && typeof rawProfile.subjectPapers === 'object' && !Array.isArray(rawProfile.subjectPapers)) {
+    const cleanedSubjectPapers: Record<string, any[]> = {};
+    for (const [subId, list] of Object.entries(rawProfile.subjectPapers).slice(0, 30)) {
+      if (Array.isArray(list)) {
+        cleanedSubjectPapers[String(subId).slice(0, 48)] = stripUndefinedDeep(list).slice(0, 50);
+      }
+    }
+    sanitizedBase.subjectPapers = cleanedSubjectPapers;
   }
   if (typeof rawProfile.xp === 'number' && Number.isFinite(rawProfile.xp)) {
     sanitizedBase.xp = rawProfile.xp;

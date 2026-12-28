@@ -72,7 +72,7 @@ export const AccountSyncFeatureBanner: React.FC<AccountSyncFeatureBannerProps> =
       role="dialog"
       aria-modal="false"
       aria-labelledby="account-sync-banner-title"
-      className={`fixed bottom-[78px] sm:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-[95] sm:w-[400px] rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)] ${
+      className={`fixed bottom-[calc(82px+env(safe-area-inset-bottom))] sm:bottom-[86px] right-3 left-3 sm:left-auto sm:right-5 z-[95] sm:w-[400px] rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)] ${
         isClosing ? 'toaster-grade-exit' : 'toaster-grade-enter'
       }`}
     >

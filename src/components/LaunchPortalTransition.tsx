@@ -44,7 +44,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   const [useLogoFallback, setUseLogoFallback] = useState<boolean>(false);
   const [glideTransform, setGlideTransform] = useState<string>('translate3d(0px, 0px, 0) scale(1)');
   const [loadingProgress, setLoadingProgress] = useState<number>(2);
-  const [statusText, setStatusText] = useState<string>('Drafting micro-code & blueprint lines');
+  const [statusText, setStatusText] = useState<string>('Loading your CBSE Class 10 syllabus...');
 
   const emblemRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -207,7 +207,7 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       setStage('transforming');
       setActiveBeat(7);
       setLoadingProgress(96);
-      setStatusText(`Calibrated for your ${targetPercentage}% board goal`);
+      setStatusText(`Ready for your ${targetPercentage}% board goal`);
 
       transformTimerId = window.setTimeout(() => {
         startGlideToTarget();
@@ -269,22 +269,22 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
         if (cur < 1.8) {
           setActiveBeat(1);
-          setStatusText('Drafting micro-code & blueprint lines');
+          setStatusText('Loading your CBSE Class 10 syllabus...');
         } else if (cur < 3.4) {
           setActiveBeat(2);
-          setStatusText('Sketching knowledge book & growth leaf');
+          setStatusText('Syncing subjects, chapters & study stages...');
         } else if (cur < 5.0) {
           setActiveBeat(3);
-          setStatusText('Pulsing AI circuits & central S-bridge');
+          setStatusText('Fetching official CBSE, NCERT & DIKSHA links...');
         } else if (cur < 6.7) {
           setActiveBeat(4);
-          setStatusText('Activating holographic light-brush');
+          setStatusText('Preparing SST map atlas & practice tests...');
         } else if (cur < 8.4) {
           setActiveBeat(5);
-          setStatusText('Painting metallic gold & electric cyan');
+          setStatusText('Loading board papers, PYQs & daily targets...');
         } else {
           setActiveBeat(6);
-          setStatusText('Polishing final GOALBEAM emblem');
+          setStatusText('Restoring your streak & exam countdown...');
         }
 
         if (v.ended || cur >= dur - 0.14) {

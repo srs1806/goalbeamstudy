@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Logo } from './Logo';
 import { BlinkingHeart } from './BlinkingHeart';
 import { ThemeMode, LanguageMode } from '../types/tracker';
 import { getThemeIdentity } from '../data/themesCatalog';
-import { Sun, Moon, Globe, ExternalLink, Share2 } from 'lucide-react';
+import { Sun, Moon, Globe, ExternalLink, Share2, Sparkles } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ShareWebsiteModal } from './ShareWebsiteModal';
 import { FestiveFairyLights } from './seasonal/FestiveFairyLights';
@@ -14,6 +14,8 @@ interface HeaderProps {
   onResetTracker?: () => void;
   onBrandClick: () => void;
   onOpenVideoTour?: () => void;
+  onOpenUpdateHistory?: () => void;
+  unreadUpdatesCount?: number;
   currentLanguage?: LanguageMode;
   onLanguageChange?: (lang: LanguageMode) => void;
 }
@@ -22,8 +24,16 @@ export const Header: React.FC<HeaderProps> = ({
   currentTheme,
   onThemeChange,
   onBrandClick,
+  onOpenUpdateHistory,
+  unreadUpdatesCount = 0,
 }) => {
   const [isShareOpen, setIsShareOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpenShare = () => setIsShareOpen(true);
+    window.addEventListener('goalbeam:open-share-modal', handleOpenShare);
+    return () => window.removeEventListener('goalbeam:open-share-modal', handleOpenShare);
+  }, []);
 
   const isLightMode = currentTheme === 'light';
   const nextTheme: ThemeMode = isLightMode ? 'dark' : 'light';
@@ -48,6 +58,7 @@ export const Header: React.FC<HeaderProps> = ({
           title="GOALBEAM Study Tracker - Go to Dashboard"
         >
           <div
+            id="header-brand-logo-slot"
             data-brand-logo-target="header"
             className="shrink-0 rounded-full border border-[var(--border-color)] p-0.5 bg-[var(--bg-elevated)]"
           >
@@ -125,6 +136,34 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="hidden sm:inline">Share</span>
           </button>
 
+          {/* Compact What's New / Update History Icon Button */}
+          {onOpenUpdateHistory && (
+            <button
+              type="button"
+              data-guide-target="updates-button"
+              onClick={onOpenUpdateHistory}
+              className="relative min-w-[36px] min-h-[36px] sm:min-w-[38px] sm:min-h-[38px] inline-flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
+              title={
+                unreadUpdatesCount > 0
+                  ? `What's New (${unreadUpdatesCount} unread)`
+                  : "What's New & Update History"
+              }
+              aria-label={
+                unreadUpdatesCount > 0
+                  ? `What's New (${unreadUpdatesCount} unread updates)`
+                  : "Open What's New update history"
+              }
+            >
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent-primary)] shrink-0" strokeWidth={1.85} />
+              {unreadUpdatesCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent-primary)] ring-2 ring-[var(--bg-elevated)]"
+                />
+              )}
+            </button>
+          )}
+
           {/* Direct SRS Hub Button */}
           <a
             href="https://srshub.ai.studio/"
@@ -132,9 +171,10 @@ export const Header: React.FC<HeaderProps> = ({
             rel="noopener noreferrer"
             className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-amber-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0 no-underline"
             title="SRS Hub (Other Websites by Shahid Shaikh)"
+            aria-label="SRS Hub"
           >
             <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" strokeWidth={1.75} />
-            <span>SRS Hub</span>
+            <span className="max-[420px]:hidden">SRS Hub</span>
             <ExternalLink className="w-3 h-3 text-[var(--text-muted)] hidden sm:inline shrink-0" strokeWidth={1.65} />
           </a>
         </div>

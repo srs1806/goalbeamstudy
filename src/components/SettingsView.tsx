@@ -10,12 +10,7 @@ import {
   StageDefinition,
 } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
-import {
-  CATALOG_STAGES_OPTIONS,
-  STAGE_EMOJI_OPTIONS,
-  getProfileStages,
-  sortStagesByPriority,
-} from '../data/stagesCatalog';
+import { SubjectStageBuilder } from './SubjectStageBuilder';
 import { getDynamicAcademicYear } from '../utils/academicYear';
 import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import {
@@ -654,79 +649,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   // ========================================================
-  // 6. Study References & Completion Stages Management
+  // 6. Per-Subject Study Stages Summary (managed by SubjectStageBuilder)
   // ========================================================
-  const [selectedStages, setSelectedStages] = useState<StageDefinition[]>(() => {
-    return getProfileStages(profile);
-  });
-  const [stagesSearchQuery, setStagesSearchQuery] = useState('');
-  const [isAddCustomStageOpen, setIsAddCustomStageOpen] = useState(false);
-  const [customStageName, setCustomStageName] = useState('');
-  const [customStageShortLabel, setCustomStageShortLabel] = useState('');
-  const [customStageEmoji, setCustomStageEmoji] = useState('📌');
-  const [customStageDesc, setCustomStageDesc] = useState('');
-  const [customStagesList, setCustomStagesList] = useState<StageDefinition[]>(() => {
-    if (profile?.selectedStages) {
-      const defaultKeys = new Set(CATALOG_STAGES_OPTIONS.map((s) => s.key));
-      return profile.selectedStages.filter((s) => s.key !== 'oswaal_arihant' && !defaultKeys.has(s.key));
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    setSelectedStages(getProfileStages(profile));
-  }, [profile.id, profile.selectedStages]);
-
-  const handleToggleStage = (st: StageDefinition) => {
-    if (st.isCompulsory || st.key === 'ncert' || st.key === 'ref_book') {
-      showToast('NCERT (#1) & Reference Books (#2) are compulsory and cannot be removed.');
-      return;
-    }
-    const isSelected = selectedStages.some((s) => s.key === st.key);
-    if (isSelected) {
-      const updated = sortStagesByPriority(selectedStages.filter((s) => s.key !== st.key));
-      setSelectedStages(updated);
-      if (onUpdateProfile) {
-        onUpdateProfile({ ...profile, selectedStages: updated });
-      }
-      showToast(`Removed "${st.shortLabel}"`);
-    } else {
-      const updated = sortStagesByPriority([...selectedStages, st]);
-      setSelectedStages(updated);
-      if (onUpdateProfile) {
-        onUpdateProfile({ ...profile, selectedStages: updated });
-      }
-      showToast(`Added "${st.shortLabel}" ✓`);
-    }
-  };
-
-  const handleAddCustomStage = () => {
-    if (!customStageName.trim()) {
-      showToast('Please enter a name for your custom reference.');
-      return;
-    }
-    const newKey = `custom_${Date.now()}`;
-    const newStage: StageDefinition = {
-      key: newKey,
-      label: customStageName.trim(),
-      shortLabel: customStageShortLabel.trim() || customStageName.trim().slice(0, 10),
-      description: customStageDesc.trim() || customStageName.trim(),
-      emoji: customStageEmoji || '📌',
-      icon: 'Bookmark',
-    };
-    const updatedCustom = [...customStagesList, newStage];
-    const updatedSelected = sortStagesByPriority([...selectedStages, newStage]);
-    setCustomStagesList(updatedCustom);
-    setSelectedStages(updatedSelected);
-    if (onUpdateProfile) {
-      onUpdateProfile({ ...profile, selectedStages: updatedSelected });
-    }
-    setCustomStageName('');
-    setCustomStageShortLabel('');
-    setCustomStageDesc('');
-    setIsAddCustomStageOpen(false);
-    showToast(`Added "${newStage.shortLabel}" ✓`);
-  };
 
   // Derived concise summaries for compact triggers
   const enrolledSubjects = CLASS_10_SUBJECTS.filter((s) => enrolledSubjectIds.includes(s.id));
@@ -1498,7 +1422,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })()}
             </div>
 
-            {/* Study References & Completion Stages Card */}
+            {/* Per-Subject Study Stages Builder Card */}
             <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 space-y-3 shadow-sm">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
@@ -1506,174 +1430,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">
-                    Study References ({selectedStages.length} Selected)
+                    Study Stages per Subject
                   </h2>
                   <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                    {selectedStages.map((s) => s.shortLabel).join(' · ')}
+                    Separate custom list for every subject · NCERT stays compulsory #1
                   </p>
                 </div>
               </div>
 
               {(() => {
                 const referencesPanel = (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <div className="relative flex-1 min-w-0">
-                        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2 pointer-events-none" />
-                        <AutoGrowPromptInput
-                          value={stagesSearchQuery}
-                          onValueChange={setStagesSearchQuery}
-                          placeholder="Search NCERT, Reference Books, PYQ..."
-                          maxHeightPx={80}
-                          ariaLabel="Search study references"
-                          className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                        />
-                        {stagesSearchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setStagesSearchQuery('')}
-                            className="absolute right-2 top-1.5 text-[10px] text-[var(--text-secondary)] cursor-pointer"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setIsAddCustomStageOpen((v) => !v)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-blue-400 border border-blue-500/65 text-[var(--accent-primary)] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Custom</span>
-                      </button>
-                    </div>
-
-                    {isAddCustomStageOpen && (
-                      <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--accent-primary)]/50 space-y-2 animate-in fade-in">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-[var(--accent-primary)]">Add Custom Reference</span>
-                          <button
-                            type="button"
-                            onClick={() => setIsAddCustomStageOpen(false)}
-                            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                          <AutoGrowPromptInput
-                            value={customStageName}
-                            onValueChange={setCustomStageName}
-                            placeholder="Full name (e.g. Topper Notes)"
-                            maxHeightPx={72}
-                            ariaLabel="Custom reference name"
-                            className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                          />
-                          <AutoGrowPromptInput
-                            value={customStageShortLabel}
-                            onValueChange={setCustomStageShortLabel}
-                            placeholder="Short badge (e.g. Notes)"
-                            maxHeightPx={72}
-                            ariaLabel="Custom reference short badge"
-                            className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                          />
-                        </div>
-                        <div className="flex items-center gap-1 flex-wrap max-h-16 overflow-y-auto p-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)]">
-                          {STAGE_EMOJI_OPTIONS.map((emo) => (
-                            <button
-                              key={emo}
-                              type="button"
-                              onClick={() => setCustomStageEmoji(emo)}
-                              className={`w-6 h-6 rounded text-sm flex items-center justify-center cursor-pointer ${
-                                customStageEmoji === emo ? 'bg-[var(--bg-elevated)] border border-[var(--accent-primary)]' : 'hover:bg-[var(--bg-elevated)]'
-                              }`}
-                            >
-                              {emo}
-                            </button>
-                          ))}
-                        </div>
-                        <AutoGrowPromptInput
-                          value={customStageDesc}
-                          onValueChange={setCustomStageDesc}
-                          placeholder="Brief description (optional)..."
-                          maxHeightPx={72}
-                          ariaLabel="Brief description"
-                          className="w-full px-2 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                        />
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={handleAddCustomStage}
-                            className="px-3 py-1 rounded-md bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs cursor-pointer"
-                          >
-                            Add Reference
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
-                      {[...CATALOG_STAGES_OPTIONS, ...customStagesList]
-                        .filter((st, index, self) => {
-                          if (self.findIndex((s) => s.key === st.key) !== index) return false;
-                          if (!stagesSearchQuery.trim()) return true;
-                          const q = stagesSearchQuery.toLowerCase();
-                          return (
-                            st.label.toLowerCase().includes(q) ||
-                            st.shortLabel.toLowerCase().includes(q) ||
-                            (st.description && st.description.toLowerCase().includes(q))
-                          );
-                        })
-                        .map((st) => {
-                          const isSelected = selectedStages.some((s) => s.key === st.key);
-                          const isCompulsory = st.isCompulsory || st.key === 'ncert' || st.key === 'ref_book';
-
-                          return (
-                            <div
-                              key={st.key}
-                              onClick={() => handleToggleStage(st)}
-                              className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                isCompulsory
-                                  ? 'bg-[var(--bg-elevated)] border-emerald-500/50 text-[var(--text-primary)] cursor-default'
-                                  : isSelected
-                                  ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]/60 text-[var(--text-primary)]'
-                                  : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <span className="text-sm shrink-0">{st.emoji || '📖'}</span>
-                                <div className="min-w-0 flex-1">
-                                  <span className="font-bold text-xs text-[var(--text-primary)] block truncate">
-                                    {st.label}
-                                  </span>
-                                  {st.description && (
-                                    <div className="text-[10px] text-[var(--text-muted)]">
-                                      <ExpandableText text={st.description} maxChars={64} />
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="shrink-0 flex items-center">
-                                {isCompulsory ? (
-                                  <span className="text-[10px] font-bold text-emerald-500">Required</span>
-                                ) : isSelected ? (
-                                  <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                                ) : (
-                                  <Square className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  </div>
+                  <SubjectStageBuilder
+                    profile={profile}
+                    onUpdateProfile={onUpdateProfile}
+                    onNotify={showToast}
+                    language={currentLanguage}
+                  />
                 );
 
                 return isGuestLocked ? (
                   <LockedFeatureOverlay
                     variant="compact"
-                    featureLabel="Study References"
+                    featureLabel="Study Stages per Subject"
                     onCompleteProfile={triggerCompleteProfile}
                   >
                     {referencesPanel}

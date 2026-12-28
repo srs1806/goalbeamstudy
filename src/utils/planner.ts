@@ -1,6 +1,6 @@
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { getChapterPriorityZone, getPriorityZoneWeight } from '../data/priorityZones';
-import { getProfileStages, sortStagesByPriority } from '../data/stagesCatalog';
+import { getStagesForSubject } from '../data/stagesCatalog';
 import {
   PriorityZone,
   Profile,
@@ -96,8 +96,6 @@ export function getMsUntilNext5am(): number {
 
 export function getSubjectPaceCalculations(profile: Profile): SubjectPaceCalculation[] {
   const daysRemaining = getDaysUntilFirstPaper(profile.firstPaperDate);
-  const activeStages = getProfileStages(profile);
-  const totalStagesPerChapter = activeStages.length;
 
   const enrolledSubjectIds = Array.isArray(profile.selectedSubjectIds)
     ? profile.selectedSubjectIds
@@ -106,6 +104,8 @@ export function getSubjectPaceCalculations(profile: Profile): SubjectPaceCalcula
   return CLASS_10_SUBJECTS
     .filter((subject) => enrolledSubjectIds.includes(subject.id))
     .map((subject) => {
+    const activeStages = getStagesForSubject(profile, subject.id);
+    const totalStagesPerChapter = activeStages.length;
     const includedChapterIds = profile.examSyllabus[subject.id] || [];
     const subjectProgress = profile.progress[subject.id] || {};
 
@@ -233,39 +233,54 @@ export function getCurrentStagePriorityPhase(profile: Profile): StagePriorityPha
   const enrolledSubjectIds = Array.isArray(profile.selectedSubjectIds)
     ? profile.selectedSubjectIds
     : CLASS_10_SUBJECTS.map((s) => s.id);
-  const prioritizedStages = sortStagesByPriority(getProfileStages(profile));
 
-  let totalChapters = 0;
+  const orderedStagesMap = new Map<string, StageDefinition>();
+  const subjectStageKeySets = new Map<string, Set<string>>();
   const chaptersToCheck: Array<{ subjectId: string; chapterId: string }> = [];
 
   for (const subject of CLASS_10_SUBJECTS) {
     if (!enrolledSubjectIds.includes(subject.id)) continue;
+    const subStages = getStagesForSubject(profile, subject.id);
+    const keySet = new Set<string>();
+    for (const st of subStages) {
+      keySet.add(st.key);
+      if (!orderedStagesMap.has(st.key)) {
+        orderedStagesMap.set(st.key, st);
+      }
+    }
+    subjectStageKeySets.set(subject.id, keySet);
+
     const includedChapters = profile.examSyllabus[subject.id] || [];
     for (const group of subject.groups) {
       for (const chapter of group.chapters) {
         if (!includedChapters.includes(chapter.id)) continue;
-        totalChapters++;
         chaptersToCheck.push({ subjectId: subject.id, chapterId: chapter.id });
       }
     }
   }
 
+  const prioritizedStages = Array.from(orderedStagesMap.values());
+  const totalChaptersAll = chaptersToCheck.length;
+
   for (let i = 0; i < prioritizedStages.length; i++) {
     const stage = prioritizedStages[i];
+    let applicableTotal = 0;
     let doneCount = 0;
     for (const item of chaptersToCheck) {
+      if (!subjectStageKeySets.get(item.subjectId)?.has(stage.key)) continue;
+      applicableTotal++;
       const status = profile.progress?.[item.subjectId]?.[item.chapterId]?.stages?.[stage.key];
       if (status === 'done') {
         doneCount++;
       }
     }
-    if (doneCount < totalChapters) {
+    if (applicableTotal > 0 && doneCount < applicableTotal) {
       return {
         stage,
         phaseNumber: i + 1,
         totalPhases: prioritizedStages.length,
         completedChapters: doneCount,
-        totalChapters,
+        totalChapters: applicableTotal,
       };
     }
   }
@@ -274,8 +289,8 @@ export function getCurrentStagePriorityPhase(profile: Profile): StagePriorityPha
     stage: null,
     phaseNumber: prioritizedStages.length,
     totalPhases: prioritizedStages.length,
-    completedChapters: totalChapters,
-    totalChapters,
+    completedChapters: totalChaptersAll,
+    totalChapters: totalChaptersAll,
   };
 }
 
@@ -284,24 +299,22 @@ export function getTodaysFocus(profile: Profile, limit?: number): FocusTargetIte
     ? profile.selectedSubjectIds
     : CLASS_10_SUBJECTS.map((s) => s.id);
 
-  const prioritizedStages = sortStagesByPriority(getProfileStages(profile));
   const perSubjectTargets: FocusTargetItem[] = [];
 
   // Per-Subject Stage-Wise Priority:
-  // Every enrolled subject gets 1 compulsory daily target (e.g., 6 enrolled subjects => 6 targets).
+  // Every enrolled subject gets 1 compulsory daily target using THAT subject's own custom stage list.
   // Within each subject independently:
-  // 1. Pick the first priority stage (NCERT first, then Reference Books, then optional stages)
+  // 1. Pick the first priority stage (NCERT first, then that subject's ordered stages)
   //    that still has at least one incomplete chapter in THAT subject.
-  // 2. If a subject finishes NCERT, it immediately advances to Reference Books on its own
-  //    without waiting for other subjects or filling the target list with a single subject.
   for (const subject of CLASS_10_SUBJECTS) {
     if (!enrolledSubjectIds.includes(subject.id)) continue;
+    const subjectStages = getStagesForSubject(profile, subject.id);
     const includedChapters = profile.examSyllabus[subject.id] || [];
     const subProg = profile.progress[subject.id] || {};
 
     let chosenItem: FocusTargetItem | null = null;
 
-    for (const targetStage of prioritizedStages) {
+    for (const targetStage of subjectStages) {
       const subjectCandidates: Array<{ item: FocusTargetItem; inProgress: boolean }> = [];
 
       for (const group of subject.groups) {
@@ -312,7 +325,7 @@ export function getTodaysFocus(profile: Profile, limit?: number): FocusTargetIte
           if (targetStatus === 'done') continue;
 
           let completedStagesCount = 0;
-          for (const st of prioritizedStages) {
+          for (const st of subjectStages) {
             if (prog?.stages?.[st.key] === 'done') {
               completedStagesCount++;
             }
@@ -336,7 +349,7 @@ export function getTodaysFocus(profile: Profile, limit?: number): FocusTargetIte
               pyqCount: chapter.pyqCount,
               cbqCount: chapter.cbqCount,
               completedStagesCount,
-              totalStagesCount: prioritizedStages.length,
+              totalStagesCount: subjectStages.length,
             },
           });
         }

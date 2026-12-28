@@ -78,7 +78,7 @@ export function markUpdateFeatureResolved(featureId: string): string[] {
  *    - Mark home/main-screen tweaks as scope: 'main-screen-only' (automatically excluded from banner/notification)
  *    - Mark existing-section tweaks as scope: 'accessible-without-reset' (automatically excluded from banner/notification)
  */
-export const CURRENT_APP_VERSION = '2026.12.26.1';
+export const CURRENT_APP_VERSION = '2026.12.28.1';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
   {
@@ -240,6 +240,50 @@ export const APP_RELEASES: AppReleaseEntry[] = [
         actionScreen: 'dashboard',
         actionLabel: 'Open Guide',
         customAction: 'open-guide',
+      },
+    ],
+  },
+  {
+    version: '2026.12.28.1',
+    releasedAt: '2026-12-28T01:55:00.000Z',
+    headline: 'Custom Stages per Subject, Board Papers & Waving Streak!',
+    summary: 'Independent study stages for every subject, a Full Board Papers & PYQs tracker, lively waving streak fire, centered popups, cleaner mobile layout, and a built-in Update History.',
+    changes: [
+      {
+        id: 'per-subject-custom-stages',
+        scope: 'new-feature',
+        emoji: '🧩',
+        title: 'Custom Study Stages per Subject',
+        description: 'Build separate study stages for every subject—like Map Work for SST, Numericals for Science, or Grammar for Languages—right from Chapters or Settings.',
+        actionScreen: 'chapters',
+        actionLabel: 'Customize Stages',
+      },
+      {
+        id: 'full-board-papers-pyq-tracker',
+        scope: 'new-feature',
+        emoji: '📄',
+        title: 'Full Board Papers & PYQs Tracker',
+        description: 'Track full-syllabus CBSE sample papers, past 5-year board papers, pre-boards, and scores inside each subject without cluttering chapter lists.',
+        actionScreen: 'chapters',
+        actionLabel: 'Open Chapters',
+      },
+      {
+        id: 'lively-waving-streak-flame',
+        scope: 'new-feature',
+        emoji: '🔥',
+        title: 'Lively Waving Streak Flame',
+        description: 'Your streak fire now waves continuously and grows brighter with rising embers as your study streak increases.',
+        actionScreen: 'dashboard',
+        actionLabel: 'View Streak',
+      },
+      {
+        id: 'update-history-and-centered-popups',
+        scope: 'new-feature',
+        emoji: '🕘',
+        title: 'Update History & Centered Popups',
+        description: 'Refresh always opens at the top of Home, dialogs open centered on your screen, mobile elements never overlap, and every past release is viewable in Updates.',
+        actionScreen: 'dashboard',
+        actionLabel: 'Go Home',
       },
     ],
   },

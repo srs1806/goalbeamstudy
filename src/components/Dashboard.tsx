@@ -12,6 +12,7 @@ import {
 } from '../utils/storage';
 import { buildSectionWiseMorningPayload } from '../utils/notifications';
 import { Logo } from './Logo';
+import { FloatingHeroLogo } from './FloatingHeroLogo';
 import { InfoTooltip } from './InfoTooltip';
 import { FireFlame } from './FireFlame';
 import {
@@ -27,6 +28,7 @@ import {
   Film,
   Cloud,
   Wrench,
+  History,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
@@ -49,6 +51,7 @@ interface DashboardProps {
   onQuickMarkStageDone: (subjectId: string, chapterId: string, stageKey: any) => void;
   onUpdateProfile?: (profile: Profile) => void;
   onOpenGuide?: () => void;
+  onOpenUpdateHistory?: () => void;
   onOpenSignIn?: () => void;
   forceExpandExtras?: boolean;
   forceTargetsTabNonce?: number;
@@ -63,6 +66,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToChapterTarget,
   onNavigateToResources,
   onOpenGuide,
+  onOpenUpdateHistory,
   onOpenSignIn,
   forceExpandExtras = false,
   forceTargetsTabNonce = 0,
@@ -423,10 +427,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </svg>
 
               <div
+                id="hero-brand-logo-slot"
                 data-brand-logo-target="hero"
-                className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden flex items-center justify-center bg-slate-950"
+                className="relative z-10 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full flex items-center justify-center"
               >
-                <Logo size="hero" eager borderless={true} className="w-full h-full rounded-full" />
+                <FloatingHeroLogo className="w-full h-full">
+                  <Logo size="hero" eager borderless={true} className="w-full h-full rounded-full" />
+                </FloatingHeroLogo>
               </div>
             </button>
 
@@ -496,7 +503,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
               }
             >
               <span className="dash-streak-shimmer" aria-hidden="true" />
-              <FireFlame size="xs" showEmbers={streakCount > 0} className="shrink-0 -my-1" />
+              <FireFlame
+                size="sm"
+                showEmbers={true}
+                streakCount={streakCount}
+                className="shrink-0 -my-1"
+              />
               <span className="dash-streak-count font-black text-sm tabular-nums">
                 {streakCount}
               </span>
@@ -515,6 +527,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <Film className="w-4 h-4 shrink-0" />
                 <span>Website Guide</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            )}
+
+            {onOpenUpdateHistory && (
+              <button
+                type="button"
+                onClick={onOpenUpdateHistory}
+                className="w-full h-9 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
+                title="View new features and past website updates"
+              >
+                <History className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                <span>What&apos;s New &amp; Updates</span>
               </button>
             )}
           </div>

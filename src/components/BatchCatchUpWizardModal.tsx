@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Subject, Chapter, StageKey, Profile, LanguageMode } from '../types/tracker';
-import { getProfileStages } from '../data/stagesCatalog';
+import { getStagesForSubject } from '../data/stagesCatalog';
 import {
   X,
   Zap,
@@ -53,10 +54,10 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
     );
   }, [enrolledSubjects, workingSubjectId, activeSubject]);
 
-  // Active stages for current profile
+  // Active stages for the selected subject
   const availableStages = useMemo(() => {
-    return getProfileStages(profile);
-  }, [profile]);
+    return getStagesForSubject(profile, currentSubject?.id);
+  }, [profile, currentSubject?.id]);
 
   // Step 1: Selected Stages (default to 'ncert')
   const [selectedStageKeys, setSelectedStageKeys] = useState<string[]>(['ncert']);
@@ -95,6 +96,16 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
       setSelectedChapterIds([]);
     }
   }, [isOpen, activeSubject, enrolledSubjects]);
+
+  // Keep selectedStageKeys valid when switching to a subject with different custom stages
+  useEffect(() => {
+    const validKeys = new Set(availableStages.map((s) => s.key));
+    setSelectedStageKeys((prev) => {
+      const filtered = prev.filter((k) => validKeys.has(k));
+      if (filtered.length > 0) return filtered;
+      return availableStages[0] ? [availableStages[0].key] : ['ncert'];
+    });
+  }, [availableStages]);
 
   // Populate Matrix State when currentSubject or allowedChapters change
   useEffect(() => {
@@ -157,7 +168,21 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
     return count * 25;
   }, [activePlannedUpdates, currentSubject, profile.progress]);
 
-  if (!isOpen || !currentSubject) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !currentSubject || typeof document === 'undefined') return null;
 
   // Toggle stage selection in Wizard
   const handleToggleStage = (key: string) => {
@@ -260,12 +285,15 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="fast-catch-up-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[130] flex items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
     >
       <div className="relative w-full max-w-2xl rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
         {/* MODAL HEADER */}
@@ -858,6 +886,7 @@ export const BatchCatchUpWizardModal: React.FC<BatchCatchUpWizardModalProps> = (
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

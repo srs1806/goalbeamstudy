@@ -20,9 +20,9 @@
   "featureCards": [
     {
       "id": "chapters",
-      "title": "54 CBSE Subjects & Chapters",
-      "line1": "Unified filter for Red, Yellow & Green zones",
-      "line2": "compulsory NCERT + Ref Book & Fast Catch-Up",
+      "title": "54 CBSE Subjects & Custom Stages",
+      "line1": "Custom study stages & Red/Yellow/Green zones",
+      "line2": "per subject + Full Board Papers & PYQ tracker",
       "accent": "#38bdf8",
       "border": "rgba(56, 189, 248, 0.38)"
     },
@@ -52,7 +52,7 @@
     }
   ],
   "shareHighlights": [
-    "54 CBSE Subjects & Chapters with Red/Yellow/Green zones & Fast Catch-Up",
+    "54 CBSE Subjects & Chapters with separate custom study stages per subject & Full Board Papers/PYQ tracker",
     "DIGRAJ SINGH RAJPUT SST Tests (Chapter-wise & Book-wise History, Geography, Civics & Economics)",
     "Direct Official CBSE, NCERT & DIKSHA Portals, 2026-27 SQPs, Topper Copies, 10-Yr PYQs & SST Map Atlas inside Social Science",
     "Exam Date-Sheet Countdown, 3 Official CBSE Mediums (English, Hindi, Urdu), Direct App Install, Feedback Form & Cloud Sync",
@@ -79,6 +79,8 @@
     "3 CBSE Study Mediums",
     "Full Offline PWA App",
     "Priority Zone Blueprint",
+    "Per-Subject Custom Stages",
+    "Full Board Paper Tracker",
     "Chapter Study Notes"
   ],
   "sections": [
@@ -192,19 +194,19 @@
       "demoType": null,
       "isFinale": false,
       "title": {
-        "en": "Chapters, Priority Zones & Fast Catch-Up",
-        "hi": "अध्याय, प्रायोरिटी ज़ोन और फास्ट कैच-अप",
-        "hinglish": "Chapters & Fast Catch-Up"
+        "en": "Chapters, Custom Stages & Full Papers",
+        "hi": "अध्याय, कस्टम स्टेज और पूरे पेपर",
+        "hinglish": "Chapters, Custom Stages & Papers"
       },
       "spotlightLabel": {
-        "en": "Chapters Controls",
-        "hi": "अध्याय और फास्ट कैच-अप",
-        "hinglish": "Chapters Matrix"
+        "en": "Chapters & Papers",
+        "hi": "अध्याय और पूरे पेपर",
+        "hinglish": "Chapters & Papers"
       },
       "narrations": {
-        "en": "Welcome to Chapters! Filter chapters and Red, Yellow, or Green priority zones from one unified dropdown, follow your clean study stages, and launch Fast Catch-Up anytime.",
-        "hi": "चैप्टर्स में एक ही फिल्टर ड्रॉपडाउन से स्टेटस और लाल, पीले व हरे प्रायोरिटी ज़ोन चुनें, साफ स्टेज देखें और कभी भी फास्ट कैच-अप शुरू करें।",
-        "hinglish": "In Chapters, filter status and Red, Yellow, or Green zones from one dropdown, track your study stages, and launch Fast Catch-Up whenever you need."
+        "en": "Welcome to Chapters! Customize study stages separately for every subject—like Map Work for SST or Numericals for Science—track full Board Papers and PYQs in the subject drawer, and launch Fast Catch-Up anytime.",
+        "hi": "चैप्टर्स में हर विषय के लिए अलग स्टडी स्टेज सेट करें—जैसे एसएसटी में मैप वर्क या साइंस में न्यूमेरिकल्स—पूरे बोर्ड पेपर और पीवाईक्यू ट्रैक करें, और कभी भी फास्ट कैच-अप शुरू करें।",
+        "hinglish": "In Chapters, customize study stages separately for each subject—like Map Work for SST or Numericals for Science—track full Board Papers and PYQs in the subject drawer, and launch Fast Catch-Up anytime."
       }
     },
     {

@@ -17,6 +17,7 @@ interface AppUpdateModalProps {
   onLater: (item: AppUpdateChangeItem) => void;
   onOpenChangeTarget: (item: AppUpdateChangeItem) => void;
   onReloadToLatest?: () => void;
+  onOpenHistory?: () => void;
 }
 
 export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
@@ -25,6 +26,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   onLater,
   onOpenChangeTarget,
   onReloadToLatest,
+  onOpenHistory,
 }) => {
   const activeItem = update?.changes?.[0] ?? null;
   const [closingAction, setClosingAction] = useState<'cross' | 'later' | 'open' | null>(null);
@@ -66,7 +68,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
       role="status"
       aria-live="polite"
       aria-labelledby="app-update-toaster-title"
-      className="fixed bottom-[78px] sm:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-[126] sm:w-[392px] pointer-events-none"
+      className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] sm:bottom-[86px] right-3 left-3 sm:left-auto sm:right-5 z-[126] sm:w-[392px] pointer-events-none"
     >
       <div
         className={`pointer-events-auto relative w-full rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--accent-primary)]/45 shadow-[0_18px_45px_-10px_rgba(0,0,0,0.6)] overflow-hidden flex flex-col text-[var(--text-primary)] ${
@@ -143,16 +145,30 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
         {/* Action Footer: Later (show next refresh/open) vs Open/Got It */}
         <div className="px-3.5 py-2.5 bg-[var(--bg-elevated)]/85 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={Boolean(closingAction)}
-            onClick={() => runExitAndDispatch('later', () => onLater(activeItem))}
-            title="Show again next time you open or refresh"
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-          >
-            <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" strokeWidth={1.75} />
-            <span>Later</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={Boolean(closingAction)}
+              onClick={() => runExitAndDispatch('later', () => onLater(activeItem))}
+              title="Show again next time you open or refresh"
+              className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" strokeWidth={1.75} />
+              <span>Later</span>
+            </button>
+
+            {onOpenHistory && (
+              <button
+                type="button"
+                disabled={Boolean(closingAction)}
+                onClick={onOpenHistory}
+                title="View full update history"
+                className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <span>All Updates</span>
+              </button>
+            )}
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {update.isLiveServerUpdate && onReloadToLatest && (

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MapPin, ZoomIn, X, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   SST_VISUAL_MAP_ATLAS,
@@ -149,50 +150,53 @@ export const SstMapAtlasWidget: React.FC<SstMapAtlasWidgetProps> = ({
         )}
       </div>
 
-      {zoomedMapAtlas && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200"
-          role="dialog"
-          aria-modal="true"
-          aria-label={zoomedMapAtlas.title}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setZoomedMapAtlas(null);
-          }}
-        >
-          <div className="relative w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-[var(--border-color)] bg-[var(--bg-elevated)]">
-              <div className="min-w-0">
-                <div className="text-[10px] font-black uppercase text-[var(--accent-primary)]">
-                  {zoomedMapAtlas.subjectTag} · {zoomedMapAtlas.marksLabel}
+      {zoomedMapAtlas &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomedMapAtlas.title}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setZoomedMapAtlas(null);
+            }}
+          >
+            <div className="relative w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-[var(--border-color)] bg-[var(--bg-elevated)]">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-black uppercase text-[var(--accent-primary)]">
+                    {zoomedMapAtlas.subjectTag} · {zoomedMapAtlas.marksLabel}
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
+                    {zoomedMapAtlas.title}
+                  </h3>
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
-                  {zoomedMapAtlas.title}
-                </h3>
+                <button
+                  type="button"
+                  onClick={() => setZoomedMapAtlas(null)}
+                  className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 text-rose-400 border border-rose-500/80 hover:border-rose-400 cursor-pointer shrink-0"
+                  title="Close Zoom Map"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setZoomedMapAtlas(null)}
-                className="p-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-rose-500/20 text-rose-400 border border-rose-500/80 hover:border-rose-400 cursor-pointer shrink-0"
-                title="Close Zoom Map"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-3 sm:p-5 overflow-y-auto space-y-3 bg-slate-950/60">
-              <img
-                src={zoomedMapAtlas.imageSrc}
-                alt={zoomedMapAtlas.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-auto max-h-[65vh] object-contain mx-auto rounded-xl border border-[var(--border-color)] bg-slate-950"
-              />
-              <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)]">
-                <span className="font-bold text-amber-400">Exam Tip: </span>
-                {zoomedMapAtlas.examTips}
+              <div className="p-3 sm:p-5 overflow-y-auto space-y-3 bg-slate-950/60">
+                <img
+                  src={zoomedMapAtlas.imageSrc}
+                  alt={zoomedMapAtlas.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-auto max-h-[65vh] object-contain mx-auto rounded-xl border border-[var(--border-color)] bg-slate-950"
+                />
+                <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)]">
+                  <span className="font-bold text-amber-400">Exam Tip: </span>
+                  {zoomedMapAtlas.examTips}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 };

@@ -1,4 +1,4 @@
-import { StageDefinition } from '../types/tracker';
+import { StageDefinition, SubjectPaperRecord } from '../types/tracker';
 
 /**
  * Built-in Standard 4 Default Stages (clean names, no brackets, no reference book brands)
@@ -158,6 +158,30 @@ export const CATALOG_STAGES_OPTIONS: StageDefinition[] = [
     icon: 'Award',
     emoji: '🏆',
   },
+  {
+    key: 'map_work',
+    label: 'Map Work & Locations',
+    shortLabel: 'Map Work 🗺️',
+    description: 'History & Geography CBSE board map pointing, rivers, dams, soils, and ports',
+    icon: 'MapPin',
+    emoji: '🗺️',
+  },
+  {
+    key: 'numericals',
+    label: 'Numericals & Derivations',
+    shortLabel: 'Numericals ⚡',
+    description: 'Formula-based problem sets, ray diagrams, circuits, and step-by-step derivations',
+    icon: 'Calculator',
+    emoji: '⚡',
+  },
+  {
+    key: 'grammar_writing',
+    label: 'Grammar & Writing Skills',
+    shortLabel: 'Grammar ✍️',
+    description: 'Letters, analytical paragraphs, comprehension passages, and grammar practice',
+    icon: 'PenTool',
+    emoji: '✍️',
+  },
 ];
 
 /**
@@ -275,3 +299,170 @@ export function sortStagesByPriority(stages: StageDefinition[]): StageDefinition
     })
     .map((entry) => entry.stage);
 }
+
+/**
+ * Smart CBSE Class 10 default stage keys per subject.
+ * Chapter-level PYQ is intentionally optional so students solving full board papers
+ * can keep chapter rows focused and track full papers inside the subject's Papers drawer.
+ */
+const SUBJECT_DEFAULT_STAGE_KEYS: Record<string, readonly string[]> = {
+  science: ['ncert', 'ref_book', 'numericals', 'cbq', 'lab_practical', 'worksheet'],
+  maths: ['ncert', 'ref_book', 'exemplar', 'mindmap_formula', 'cbq', 'worksheet'],
+  sst: ['ncert', 'ref_book', 'map_work', 'cbq', 'worksheet'],
+  english: ['ncert', 'ref_book', 'grammar_writing', 'worksheet'],
+  hindi_b: ['ncert', 'ref_book', 'grammar_writing', 'worksheet'],
+  marathi: ['ncert', 'ref_book', 'grammar_writing', 'worksheet'],
+  it_402: ['ncert', 'ref_book', 'lab_practical', 'cbq'],
+};
+
+const FALLBACK_SUBJECT_STAGE_KEYS: readonly string[] = ['ncert', 'ref_book', 'cbq', 'worksheet'];
+
+export function getDefaultStagesForSubject(subjectId: string): StageDefinition[] {
+  const keys = SUBJECT_DEFAULT_STAGE_KEYS[subjectId] || FALLBACK_SUBJECT_STAGE_KEYS;
+  const resolved: StageDefinition[] = [];
+  for (const key of keys) {
+    const found = CATALOG_BY_KEY.get(key);
+    if (found) {
+      resolved.push({
+        ...found,
+        isCompulsory: key === 'ncert',
+      });
+    }
+  }
+  return resolved.length > 0 ? resolved : [{ ...DEFAULT_STAGES_CONFIG[0], isCompulsory: true }];
+}
+
+/**
+ * Returns the exact ordered study stages for a specific subject:
+ * 1) If the student customized `profile.subjectStages[subjectId]`, use that exact order
+ *    (keeping NCERT compulsory #1 while letting every other stage be added, removed, or reordered freely).
+ * 2) Otherwise, if the profile has legacy global `selectedStages`, preserve them for zero data loss.
+ * 3) Otherwise, return smart CBSE defaults tailored to that subject.
+ */
+export function getStagesForSubject(
+  profile?: {
+    selectedStages?: StageDefinition[];
+    subjectStages?: Record<string, StageDefinition[]>;
+  } | null,
+  subjectId?: string
+): StageDefinition[] {
+  if (subjectId && profile?.subjectStages && Array.isArray(profile.subjectStages[subjectId]) && profile.subjectStages[subjectId].length > 0) {
+    const ncertOption: StageDefinition = {
+      ...(CATALOG_BY_KEY.get('ncert') || DEFAULT_STAGES_CONFIG[0]),
+      isCompulsory: true,
+    };
+    const seen = new Set<string>();
+    const out: StageDefinition[] = [];
+    for (const raw of profile.subjectStages[subjectId]) {
+      if (!raw || !raw.key || raw.key === 'flashcards') continue;
+      if (raw.key === 'oswaal_arihant') {
+        if (!seen.has('ref_book')) {
+          const ref = CATALOG_BY_KEY.get('ref_book');
+          if (ref) {
+            out.push({ ...ref, isCompulsory: false });
+            seen.add('ref_book');
+          }
+        }
+        continue;
+      }
+      if (!seen.has(raw.key)) {
+        const cleaned = sanitizeStageDefinition(raw);
+        out.push({
+          ...cleaned,
+          isCompulsory: raw.key === 'ncert',
+        });
+        seen.add(raw.key);
+      }
+    }
+    if (!seen.has('ncert')) {
+      out.unshift(ncertOption);
+    } else {
+      const ncertIdx = out.findIndex((s) => s.key === 'ncert');
+      if (ncertIdx > 0) {
+        const [ncertItem] = out.splice(ncertIdx, 1);
+        out.unshift({ ...ncertItem, isCompulsory: true });
+      }
+    }
+    return out;
+  }
+
+  if (profile && Array.isArray(profile.selectedStages) && profile.selectedStages.length > 0) {
+    return getProfileStages(profile);
+  }
+
+  if (subjectId) {
+    return getDefaultStagesForSubject(subjectId);
+  }
+
+  return sortStagesByPriority(DEFAULT_STAGES_CONFIG);
+}
+
+/**
+ * Default full-subject CBSE Previous Year & Official Sample Papers list.
+ */
+export function getDefaultPapersForSubject(subjectId: string): SubjectPaperRecord[] {
+  const maxMarks = subjectId === 'it_402' ? 50 : 80;
+  return [
+    {
+      id: `${subjectId}_sqp_2026`,
+      label: 'CBSE Sample Paper 2026–27',
+      year: 2026,
+      kind: 'sqp',
+      status: 'none',
+      maxMarks,
+    },
+    {
+      id: `${subjectId}_pyq_2025`,
+      label: 'CBSE Board 2025 (Full Paper)',
+      year: 2025,
+      kind: 'pyq',
+      status: 'none',
+      maxMarks,
+    },
+    {
+      id: `${subjectId}_pyq_2024`,
+      label: 'CBSE Board 2024 (Full Paper)',
+      year: 2024,
+      kind: 'pyq',
+      status: 'none',
+      maxMarks,
+    },
+    {
+      id: `${subjectId}_pyq_2023`,
+      label: 'CBSE Board 2023 (Full Paper)',
+      year: 2023,
+      kind: 'pyq',
+      status: 'none',
+      maxMarks,
+    },
+    {
+      id: `${subjectId}_pyq_2022`,
+      label: 'CBSE Board 2022 (Full Paper)',
+      year: 2022,
+      kind: 'pyq',
+      status: 'none',
+      maxMarks,
+    },
+    {
+      id: `${subjectId}_pyq_2021`,
+      label: 'CBSE Board 2021 (Full Paper)',
+      year: 2021,
+      kind: 'pyq',
+      status: 'none',
+      maxMarks,
+    },
+  ];
+}
+
+export function getPapersForSubject(
+  profile?: { subjectPapers?: Record<string, SubjectPaperRecord[]> } | null,
+  subjectId?: string
+): SubjectPaperRecord[] {
+  if (!subjectId) return [];
+  const stored = profile?.subjectPapers?.[subjectId];
+  if (Array.isArray(stored) && stored.length > 0) {
+    return stored;
+  }
+  return getDefaultPapersForSubject(subjectId);
+}
+

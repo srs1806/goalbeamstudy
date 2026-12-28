@@ -1,6 +1,6 @@
 import { PriorityZone, Profile } from '../types/tracker';
 import { CLASS_10_SUBJECTS } from './chaptersData';
-import { getProfileStages } from './stagesCatalog';
+import { getStagesForSubject } from './stagesCatalog';
 import { getAppAssetUrl } from '../utils/seoMetadata';
 
 export const PRIORITY_ZONE_PDF_URL = getAppAssetUrl(
@@ -201,7 +201,6 @@ export function computeZoneSummary(
     return true;
   });
 
-  const activeStages = getProfileStages(profile);
   const buckets: Record<PriorityZone, ZoneStatBucket> = {
     red: { zone: 'red', totalChapters: 0, completedChapters: 0, inProgressChapters: 0, percentComplete: 0, chapters: [] },
     yellow: { zone: 'yellow', totalChapters: 0, completedChapters: 0, inProgressChapters: 0, percentComplete: 0, chapters: [] },
@@ -211,6 +210,7 @@ export function computeZoneSummary(
   const subjectBreakdown: SubjectZoneSummary[] = [];
 
   for (const subject of targetSubjects) {
+    const activeStages = getStagesForSubject(profile, subject.id);
     const allowedIds = profile.examSyllabus[subject.id] || [];
     const subProg = profile.progress[subject.id] || {};
     const subSummary: SubjectZoneSummary = {

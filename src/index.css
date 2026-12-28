@@ -644,59 +644,101 @@ body {
    ============================================================================ */
 @keyframes flame-dance {
   0%, 100% {
-    transform: scale(1) translateY(0) skewX(0deg);
-    filter: drop-shadow(0 -2px 6px #f97316) drop-shadow(0 -6px 14px #ef4444);
+    transform: rotate(0deg) scale(1, 1) translateY(0) skewX(0deg);
   }
-  25% {
-    transform: scale(1.08, 1.14) translateY(-2px) skewX(-4deg);
-    filter: drop-shadow(0 -3px 9px #fbbf24) drop-shadow(0 -8px 18px #ea580c);
+  18% {
+    transform: rotate(-8deg) scale(1.06, 1.12) translateY(-1px) skewX(-9deg);
   }
-  50% {
-    transform: scale(0.96, 1.04) translateY(-1px) skewX(3deg);
-    filter: drop-shadow(0 -2px 7px #f97316) drop-shadow(0 -5px 12px #dc2626);
+  38% {
+    transform: rotate(7deg) scale(0.96, 1.04) translateY(-0.5px) skewX(8deg);
   }
-  75% {
-    transform: scale(1.05, 1.18) translateY(-3px) skewX(-2deg);
-    filter: drop-shadow(0 -4px 12px #fde047) drop-shadow(0 -9px 20px #f97316);
+  58% {
+    transform: rotate(-6deg) scale(1.08, 1.16) translateY(-2px) skewX(-7deg);
   }
+  78% {
+    transform: rotate(9deg) scale(0.98, 1.08) translateY(-1px) skewX(9deg);
+  }
+}
+
+@keyframes flame-dance-inferno {
+  0%, 100% {
+    transform: rotate(0deg) scale(1.04, 1.04) translateY(0) skewX(0deg);
+  }
+  15% {
+    transform: rotate(-11deg) scale(1.12, 1.2) translateY(-1.5px) skewX(-12deg);
+  }
+  34% {
+    transform: rotate(10deg) scale(0.98, 1.1) translateY(-1px) skewX(11deg);
+  }
+  55% {
+    transform: rotate(-9deg) scale(1.14, 1.24) translateY(-2.5px) skewX(-10deg);
+  }
+  76% {
+    transform: rotate(11deg) scale(1.02, 1.14) translateY(-1.5px) skewX(12deg);
+  }
+}
+
+@keyframes flame-gentle-sway {
+  0%, 100% { transform: rotate(-3deg) scale(1, 1) skewX(-3deg); }
+  50% { transform: rotate(3deg) scale(1.04, 1.07) skewX(3deg); }
+}
+
+@keyframes tongue-outer-wave {
+  0%, 100% { transform: scaleY(1) skewX(0deg); }
+  25% { transform: scaleY(1.09) skewX(-8deg); }
+  55% { transform: scaleY(0.95) skewX(9deg); }
+  80% { transform: scaleY(1.07) skewX(-6deg); }
 }
 
 @keyframes tongue-left-flicker {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; }
-  35% { transform: scale(1.12, 1.25) rotate(-6deg); opacity: 1; }
-  70% { transform: scale(0.95, 1.05) rotate(4deg); opacity: 0.75; }
+  0%, 100% { transform: scale(1, 1) rotate(0deg) skewX(0deg); opacity: 0.9; }
+  30% { transform: scale(1.16, 1.28) rotate(-14deg) skewX(-10deg); opacity: 1; }
+  65% { transform: scale(0.9, 1.04) rotate(8deg) skewX(6deg); opacity: 0.78; }
 }
 
 @keyframes tongue-right-flicker {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; }
-  45% { transform: scale(1.15, 1.2) rotate(7deg); opacity: 1; }
-  80% { transform: scale(0.92, 1.08) rotate(-4deg); opacity: 0.75; }
+  0%, 100% { transform: scale(1, 1) rotate(0deg) skewX(0deg); opacity: 0.9; }
+  38% { transform: scale(1.18, 1.24) rotate(14deg) skewX(10deg); opacity: 1; }
+  72% { transform: scale(0.92, 1.06) rotate(-9deg) skewX(-6deg); opacity: 0.78; }
+}
+
+@keyframes tongue-mid-wave {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); opacity: 0.96; }
+  33% { transform: scale(1.08, 1.16) skewX(8deg); opacity: 1; }
+  66% { transform: scale(0.94, 1.06) skewX(-9deg); opacity: 0.92; }
 }
 
 @keyframes tongue-core-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.95; }
-  50% { transform: scale(1.1, 1.18); opacity: 1; }
+  0%, 100% { transform: scale(1, 1) translateY(0); opacity: 0.95; }
+  50% { transform: scale(1.14, 1.22) translateY(-1px); opacity: 1; }
 }
 
 @keyframes ember-float-1 {
-  0% { transform: translate(0, 0) scale(0.8); opacity: 0; }
-  20% { opacity: 0.9; }
-  80% { opacity: 0.6; }
-  100% { transform: translate(-6px, -24px) scale(0.3); opacity: 0; }
+  0% { transform: translate(0, 2px) scale(0.8); opacity: 0; }
+  20% { opacity: 0.95; }
+  80% { opacity: 0.65; }
+  100% { transform: translate(-7px, -22px) scale(0.25); opacity: 0; }
 }
 
 @keyframes ember-float-2 {
-  0% { transform: translate(0, 0) scale(0.9); opacity: 0; }
+  0% { transform: translate(0, 2px) scale(0.9); opacity: 0; }
   25% { opacity: 1; }
-  75% { opacity: 0.5; }
-  100% { transform: translate(8px, -28px) scale(0.2); opacity: 0; }
+  75% { opacity: 0.55; }
+  100% { transform: translate(8px, -25px) scale(0.2); opacity: 0; }
 }
 
 @keyframes ember-float-3 {
-  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  0% { transform: translate(0, 1px) scale(0.75); opacity: 0; }
   30% { opacity: 0.95; }
-  70% { opacity: 0.4; }
-  100% { transform: translate(-2px, -32px) scale(0.1); opacity: 0; }
+  70% { opacity: 0.45; }
+  100% { transform: translate(-2px, -28px) scale(0.15); opacity: 0; }
+}
+
+@keyframes ember-float-4 {
+  0% { transform: translate(2px, 0) scale(0.85); opacity: 0; }
+  22% { opacity: 1; }
+  72% { opacity: 0.55; }
+  100% { transform: translate(11px, -30px) scale(0.15); opacity: 0; }
 }
 
 @keyframes logo-fire-aura {
@@ -715,30 +757,66 @@ body {
 }
 
 .fire-flame-movement {
-  animation: flame-dance 1.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-  transform-origin: bottom center;
+  animation: flame-dance 1.35s ease-in-out infinite;
+  transform-origin: center bottom;
   display: inline-block;
+  will-change: transform;
+}
+
+.fire-svg-starter {
+  animation: flame-dance 1.55s ease-in-out infinite;
+}
+
+.fire-svg-warming {
+  animation: flame-dance 1.25s ease-in-out infinite;
+}
+
+.fire-svg-blazing {
+  animation: flame-dance 0.95s ease-in-out infinite;
+}
+
+.fire-svg-inferno {
+  animation: flame-dance-inferno 0.78s ease-in-out infinite;
+}
+
+.fire-tongue-outer,
+.fire-tongue-left,
+.fire-tongue-right,
+.fire-tongue-mid,
+.fire-tongue-core {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.fire-tongue-outer {
+  animation: tongue-outer-wave 1.15s ease-in-out infinite;
 }
 
 .fire-tongue-left {
-  animation: tongue-left-flicker 1.1s ease-in-out infinite alternate;
-  transform-origin: bottom center;
+  animation: tongue-left-flicker 0.95s ease-in-out infinite alternate;
 }
 
 .fire-tongue-right {
-  animation: tongue-right-flicker 1.3s ease-in-out infinite alternate;
-  transform-origin: bottom center;
+  animation: tongue-right-flicker 1.08s ease-in-out infinite alternate;
 }
 
 .fire-tongue-mid {
-  animation: tongue-core-pulse 0.9s ease-in-out infinite alternate;
-  transform-origin: bottom center;
+  animation: tongue-mid-wave 0.85s ease-in-out infinite alternate;
 }
 
 .fire-tongue-core {
-  animation: tongue-core-pulse 0.7s ease-in-out infinite alternate;
-  transform-origin: bottom center;
+  animation: tongue-core-pulse 0.68s ease-in-out infinite alternate;
 }
+
+.fire-tier-blazing .fire-tongue-left { animation-duration: 0.72s; }
+.fire-tier-blazing .fire-tongue-right { animation-duration: 0.8s; }
+.fire-tier-blazing .fire-tongue-mid { animation-duration: 0.64s; }
+.fire-tier-inferno .fire-tongue-outer { animation-duration: 0.68s; }
+.fire-tier-inferno .fire-tongue-left { animation-duration: 0.54s; }
+.fire-tier-inferno .fire-tongue-right { animation-duration: 0.6s; }
+.fire-tier-inferno .fire-tongue-mid { animation-duration: 0.48s; }
+.fire-tier-inferno .fire-tongue-core { animation-duration: 0.42s; }
 
 .fire-ember-particle {
   position: absolute;
@@ -752,21 +830,37 @@ body {
 
 .fire-ember-particle.ember-1 {
   left: 30%;
-  bottom: 15%;
+  bottom: 18%;
   animation: ember-float-1 1.6s ease-out infinite;
 }
 
 .fire-ember-particle.ember-2 {
   left: 60%;
-  bottom: 20%;
-  animation: ember-float-2 1.9s ease-out infinite 0.4s;
+  bottom: 22%;
+  background: #fb923c;
+  animation: ember-float-2 1.5s ease-out infinite 0.35s;
 }
 
 .fire-ember-particle.ember-3 {
   left: 45%;
-  bottom: 10%;
-  animation: ember-float-3 2.1s ease-out infinite 0.9s;
+  bottom: 14%;
+  background: #fef08a;
+  animation: ember-float-3 1.7s ease-out infinite 0.7s;
 }
+
+.fire-ember-particle.ember-4 {
+  left: 52%;
+  bottom: 24%;
+  background: #ef4444;
+  box-shadow: 0 0 7px #fde047;
+  animation: ember-float-4 1.25s ease-out infinite 0.2s;
+}
+
+.fire-tier-inferno .fire-ember-particle { width: 3.5px; height: 3.5px; }
+.fire-tier-inferno .ember-1 { animation-duration: 1.05s; }
+.fire-tier-inferno .ember-2 { animation-duration: 0.92s; }
+.fire-tier-inferno .ember-3 { animation-duration: 1.1s; }
+.fire-tier-inferno .ember-4 { animation-duration: 0.85s; }
 
 .logo-fire-aura {
   animation: logo-fire-aura 2.2s ease-in-out infinite;
@@ -1425,7 +1519,7 @@ html.theme-palette-melt,
 html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *):not([data-brand-logo-target]):not(.ambient-glow-layer):not([data-scroll-dir]),
 html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *)::before,
 html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *)::after {
-  transition-property: background-color, color, border-color, outline-color, box-shadow, text-decoration-color, fill, stroke !important;
+  transition-property: background-color, color, border-color, outline-color, box-shadow, opacity, text-decoration-color, fill, stroke !important;
   transition-duration: 1050ms !important;
   transition-timing-function: ease-in-out !important;
 }
@@ -1436,16 +1530,39 @@ html.theme-palette-melt [data-scroll-dir] {
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1), cubic-bezier(0.16, 1, 0.3, 1), ease-out, ease-in-out, ease-in-out, ease-in-out, ease-in-out, ease-in-out, ease-in-out !important;
 }
 
+html.theme-logo-hidden[data-theme-logo-anchor="hero"] #hero-brand-logo-slot,
 html.theme-logo-hidden[data-theme-logo-anchor="hero"] [data-brand-logo-target="hero"],
+html.theme-logo-hidden[data-theme-logo-anchor="header"] #header-brand-logo-slot,
 html.theme-logo-hidden[data-theme-logo-anchor="header"] [data-brand-logo-target="header"] {
   opacity: 0 !important;
   transition: opacity 180ms ease-out !important;
 }
 
+html.theme-logo-returning[data-theme-logo-anchor="hero"] #hero-brand-logo-slot,
 html.theme-logo-returning[data-theme-logo-anchor="hero"] [data-brand-logo-target="hero"],
+html.theme-logo-returning[data-theme-logo-anchor="header"] #header-brand-logo-slot,
 html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-target="header"] {
   opacity: 1 !important;
   transition: opacity 220ms ease-out !important;
+}
+
+/* Subtle pulse ring triggered by Update History / Toaster "highlight" actions */
+@keyframes feature-update-ring-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary) 70%, transparent);
+  }
+  55% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-primary) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary) 0%, transparent);
+  }
+}
+
+.feature-update-highlight-pulse {
+  outline: 2px solid var(--accent-primary) !important;
+  outline-offset: 3px !important;
+  animation: feature-update-ring-pulse 1.1s ease-out 2 !important;
 }
 
 @keyframes star-mist-diffuse {
@@ -1619,9 +1736,9 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     scroll-behavior: auto !important;
   }
 
-  *:not(.theme-star-overlay):not(.theme-star-overlay *):not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *),
-  *:not(.theme-star-overlay):not(.theme-star-overlay *):not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::before,
-  *:not(.theme-star-overlay):not(.theme-star-overlay *):not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::after {
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *),
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::before,
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1631,12 +1748,6 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
   .animate-ping,
   .animate-pulse,
   .animate-bounce,
-  .fire-flame-movement,
-  .fire-tongue-left,
-  .fire-tongue-right,
-  .fire-tongue-mid,
-  .fire-tongue-core,
-  .fire-ember-particle,
   .logo-fire-aura,
   .symbol-fire-move,
   .heart-blink,
@@ -1664,6 +1775,19 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
   .logo-stroke-write,
   .logo-prism-wait-pulse {
     animation: none !important;
+  }
+
+  /* Keep the tiny streak flame gently swaying even when OS reduced-motion is enabled */
+  .fire-flame-movement {
+    animation: flame-gentle-sway 2.2s ease-in-out infinite !important;
+  }
+
+  .fire-tongue-left {
+    animation: tongue-left-flicker 2.4s ease-in-out infinite alternate !important;
+  }
+
+  .fire-tongue-right {
+    animation: tongue-right-flicker 2.6s ease-in-out infinite alternate !important;
   }
 
   [data-scroll-dir] {

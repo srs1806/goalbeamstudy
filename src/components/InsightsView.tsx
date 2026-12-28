@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { PriorityZone, Profile, LanguageMode } from '../types/tracker';
 import { getOverallStats, getDaysUntilFirstPaper } from '../utils/planner';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
-import { getProfileStages, sortStagesByPriority } from '../data/stagesCatalog';
+import { getPapersForSubject, getStagesForSubject } from '../data/stagesCatalog';
 import {
   computeZoneSummary,
   getChapterPriorityZone,
@@ -75,10 +75,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   const stats = getOverallStats(profile);
   const daysLeft = getDaysUntilFirstPaper(profile.firstPaperDate);
   const zoneSummary = useMemo(() => computeZoneSummary(profile), [profile]);
-  const activeStages = useMemo(() => sortStagesByPriority(getProfileStages(profile)), [profile]);
+  const [highlightedSubject, setHighlightedSubject] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'topics'>('overview');
   const [selectedZone, setSelectedZone] = useState<'' | PriorityZone>('');
-  const [highlightedSubject, setHighlightedSubject] = useState<string | null>(null);
   const [zoneBlueprintDoc, setZoneBlueprintDoc] = useState<InAppReaderDocument | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<{
     subjectName: string;
@@ -101,15 +100,29 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     [enrolledIds]
   );
 
+  // Ordered union of stages across enrolled subjects (or the highlighted subject)
+  const activeStages = useMemo(() => {
+    const scopeSubjects = highlightedSubject
+      ? enrolledSubjects.filter((s) => s.id === highlightedSubject)
+      : enrolledSubjects;
+    const map = new Map<string, ReturnType<typeof getStagesForSubject>[number]>();
+    for (const sub of scopeSubjects) {
+      for (const st of getStagesForSubject(profile, sub.id)) {
+        if (!map.has(st.key)) {
+          map.set(st.key, st);
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [enrolledSubjects, highlightedSubject, profile]);
+
   // Compute Focus Topics: detects chapters lagging behind sibling chapters/overall pace (low attention)
   // AND high-yield most-repeated board topics alongside quiz/mock gaps.
   const improvementGroups = useMemo<SubjectImprovementGroup[]>(() => {
     const activeWeakBank = (profile.mistakeBank || []).filter((m) => m.status === 'active');
     const mockAttempts = profile.mockPaperAttempts || [];
-    const stageCount = Math.max(1, activeStages.length);
 
-    // Compute per-chapter completion ratio across all enrolled subjects so we can compare
-    // chapters where attention is lagging against stronger chapters & overall study pace.
+    // Compute per-chapter completion ratio across all enrolled subjects using each subject's own stages
     let globalRatioSum = 0;
     let globalChapterCount = 0;
     const subjectSnapshotMap = new Map<
@@ -118,6 +131,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         avgPct: number;
         maxSiblingPct: number;
         activeSiblingCount: number;
+        stageCount: number;
         incompleteChapters: Array<{
           chapterId: string;
           chapterName: string;
@@ -132,6 +146,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     >();
 
     for (const sub of enrolledSubjects) {
+      const subStages = getStagesForSubject(profile, sub.id);
+      const subStageCount = Math.max(1, subStages.length);
       const allowed = profile?.examSyllabus?.[sub.id];
       const subProg = profile?.progress?.[sub.id] || {};
       let ratioSum = 0;
@@ -153,12 +169,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         g.chapters.forEach((ch) => {
           if (Array.isArray(allowed) && allowed.length > 0 && !allowed.includes(ch.id)) return;
           const cp = subProg[ch.id];
-          const doneStages = activeStages.filter((st) => cp?.stages?.[st.key] === 'done').length;
-          const inProgStages = activeStages.filter((st) => cp?.stages?.[st.key] === 'in_progress').length;
-          const isCompleted = Boolean(cp?.completed || doneStages >= stageCount);
+          const doneStages = subStages.filter((st) => cp?.stages?.[st.key] === 'done').length;
+          const inProgStages = subStages.filter((st) => cp?.stages?.[st.key] === 'in_progress').length;
+          const isCompleted = Boolean(cp?.completed || doneStages >= subStageCount);
           const ratio = isCompleted
             ? 1
-            : Math.min(1, (doneStages + inProgStages * 0.35) / stageCount);
+            : Math.min(1, (doneStages + inProgStages * 0.35) / subStageCount);
           const chapterPct = Math.round(ratio * 100);
 
           ratioSum += ratio;
@@ -193,6 +209,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         avgPct,
         maxSiblingPct,
         activeSiblingCount,
+        stageCount: subStageCount,
         incompleteChapters,
       });
     }
@@ -270,7 +287,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         let focusTag = 'Next Topic';
         let reasonLabel =
           cand.doneStages > 0
-            ? `In progress (${cand.doneStages}/${stageCount} stages)`
+            ? `In progress (${cand.doneStages}/${snapshot?.stageCount || 1} stages)`
             : 'Upcoming syllabus chapter';
         let score = 40 + zoneW * 6 - cand.chapterNo * 0.2;
 
@@ -365,7 +382,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         if (bTop !== aTop) return bTop - aTop;
         return a.percentComplete - b.percentComplete;
       });
-  }, [activeStages, enrolledSubjects, profile, stats.paces]);
+  }, [enrolledSubjects, profile, stats.paces]);
 
   // Helper for allowed chapters
   const getAllowedChapters = (sub: (typeof CLASS_10_SUBJECTS)[0]) => {
@@ -388,13 +405,16 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     [activeStages]
   );
 
-  // Selected stages completion stats
+  // Selected stages completion stats (only counts chapters belonging to subjects that use each stage)
   const stageStats = activeStages.map((stage) => {
     let totalCount = 0;
     let doneCount = 0;
     let inProgressCount = 0;
 
     enrolledSubjects.forEach((sub) => {
+      if (highlightedSubject && sub.id !== highlightedSubject) return;
+      const subStages = getStagesForSubject(profile, sub.id);
+      if (!subStages.some((s) => s.key === stage.key)) return;
       const allowedChapters = getAllowedChapters(sub);
       const subProg = profile?.progress?.[sub.id] || {};
       sub.groups.forEach((g) => {
@@ -423,16 +443,17 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
   // Neon curves per subject
   const subjectCurves = enrolledSubjects.map((sub, subIdx) => {
+    const subStages = getStagesForSubject(profile, sub.id);
     const allowedChapters = getAllowedChapters(sub);
     const subProg = profile?.progress?.[sub.id] || {};
     const totalChapters = allowedChapters.length || 1;
 
     let allStagesDone = 0;
-    const allStagesTotal = totalChapters * Math.max(1, activeStages.length);
+    const allStagesTotal = totalChapters * Math.max(1, subStages.length);
     sub.groups.forEach((g) => {
       g.chapters.forEach((ch) => {
         if (allowedChapters.includes(ch.id)) {
-          activeStages.forEach((st) => {
+          subStages.forEach((st) => {
             if (subProg[ch.id]?.stages?.[st.key] === 'done') allStagesDone++;
           });
         }
@@ -1032,6 +1053,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                             <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)] tabular-nums">
                               <span>
                                 {p.completedChapters}/{p.totalChaptersInSyllabus} Ch
+                                {(() => {
+                                  const subPapers = getPapersForSubject(profile, p.subjectId);
+                                  const solved = subPapers.filter((paper) => paper.status === 'done').length;
+                                  return solved > 0 ? ` · ${solved}/${subPapers.length} papers` : '';
+                                })()}
                               </span>
                               <span>{p.stagesPerDayNeeded} stg/day</span>
                             </div>

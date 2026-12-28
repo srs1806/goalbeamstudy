@@ -1,0 +1,229 @@
+import type { ActiveScreen } from '../types/tracker';
+
+/**
+ * SINGLE SOURCE OF TRUTH — FEATURE_UPDATES REGISTRY
+ * -----------------------------------------------------------------------------
+ * STANDING RULE: Whenever a new feature is added in the future, PREPEND a new
+ * entry to the top of `FEATURE_UPDATES` below. Both the bottom-sliding
+ * WhatsNewToaster and the header Update History slide-over drawer read
+ * automatically from this single array.
+ *
+ * Each entry supports:
+ * - `id`: Unique stable string (used in localStorage for dismissed & snoozed state)
+ * - `addedAt`: ISO date string
+ * - `expiresAtMs`: Optional epoch ms after which the update hides everywhere
+ * - `icon`: Icon key mapped in UpdateHistoryDrawer / WhatsNewToaster
+ * - `title`: Short user-facing title
+ * - `description`: Crisp 1-2 line summary
+ * - `tryLabel`: Action button label
+ * - `action`: scroll | highlight | toggle-theme | open-modal | navigate | open-url
+ */
+
+export type FeatureUpdateIconKey =
+  | 'sparkles'
+  | 'compass'
+  | 'layers'
+  | 'file-text'
+  | 'flame'
+  | 'sun-moon'
+  | 'bell'
+  | 'cloud'
+  | 'snowflake'
+  | 'book-open';
+
+export type FeatureUpdateAction =
+  | { type: 'scroll'; selector: string; screen?: ActiveScreen }
+  | { type: 'highlight'; selector: string; screen?: ActiveScreen }
+  | { type: 'toggle-theme' }
+  | {
+      type: 'open-modal';
+      modal: 'guide' | 'share' | 'certificate' | 'cloud-sync' | 'notifications';
+    }
+  | {
+      type: 'navigate';
+      screen: ActiveScreen;
+      settingsSection?: 'cloud' | 'goals' | 'alerts';
+    }
+  | { type: 'open-url'; url: string };
+
+export interface FeatureUpdateEntry {
+  id: string;
+  addedAt: string;
+  expiresAtMs?: number;
+  icon: FeatureUpdateIconKey;
+  title: string;
+  description: string;
+  tryLabel: string;
+  action: FeatureUpdateAction;
+}
+
+export const FEATURE_UPDATES_DISMISSED_KEY = 'goalbeam_feature_updates_dismissed_v1';
+export const FEATURE_UPDATES_SNOOZED_KEY = 'goalbeam_feature_updates_snoozed_v1';
+export const FEATURE_UPDATES_SYNC_EVENT = 'goalbeam:feature-updates-sync';
+export const FEATURE_UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000;
+
+export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
+  {
+    id: 'floating-3d-hero-logo-2026-12-28',
+    addedAt: '2026-12-28T06:00:00.000Z',
+    icon: 'compass',
+    title: 'Floating 3D Parallax Hero Emblem',
+    description:
+      'Move your cursor or gently tilt your phone to see the hero GOALBEAM emblem lift, tilt in 3D, and catch a soft specular sheen.',
+    tryLabel: 'Try Emblem',
+    action: { type: 'highlight', selector: '#hero-brand-logo-slot', screen: 'dashboard' },
+  },
+  {
+    id: 'star-blink-theme-transition-2026-12-28',
+    addedAt: '2026-12-28T05:45:00.000Z',
+    icon: 'sun-moon',
+    title: 'Dusk ↔ Pearl Star-Blink Transition',
+    description:
+      'Switching between Dusk and Pearl now floats the brand emblem to center stage with a luminous starburst flash and smooth surface cross-fade.',
+    tryLabel: 'Switch Mode',
+    action: { type: 'toggle-theme' },
+  },
+  {
+    id: 'whats-new-drawer-and-toaster-2026-12-28',
+    addedAt: '2026-12-28T05:30:00.000Z',
+    icon: 'sparkles',
+    title: 'Live Update History Drawer & Toaster',
+    description:
+      'Tap the sparkles icon in the top header anytime to browse new releases, jump straight to features, or snooze alerts for 24 hours.',
+    tryLabel: 'Highlight Button',
+    action: { type: 'highlight', selector: '[data-guide-target="updates-button"]' },
+  },
+  {
+    id: 'per-subject-custom-stages-2026-12-28',
+    addedAt: '2026-12-28T01:55:00.000Z',
+    icon: 'layers',
+    title: 'Custom Study Stages per Subject',
+    description:
+      'Build independent stages for every subject—like Map Work for SST, Numericals for Science, or Grammar for Languages—inside Chapters or Settings.',
+    tryLabel: 'Open Chapters',
+    action: { type: 'navigate', screen: 'chapters' },
+  },
+  {
+    id: 'full-board-papers-pyq-tracker-2026-12-28',
+    addedAt: '2026-12-28T01:40:00.000Z',
+    icon: 'file-text',
+    title: 'Full Board Papers & PYQs Tracker',
+    description:
+      'Track full-syllabus CBSE sample papers, past 5-year board papers, pre-boards, and scores neatly inside each subject drawer.',
+    tryLabel: 'Open Papers',
+    action: { type: 'navigate', screen: 'chapters' },
+  },
+  {
+    id: 'lively-waving-streak-flame-2026-12-28',
+    addedAt: '2026-12-28T01:25:00.000Z',
+    icon: 'flame',
+    title: 'Lively Waving Streak Flame',
+    description:
+      'Your daily streak fire waves continuously and grows brighter with higher streaks, keeping momentum visible right on Home.',
+    tryLabel: 'View Streak',
+    action: { type: 'highlight', selector: '.dash-streak-pill', screen: 'dashboard' },
+  },
+  {
+    id: 'daily-countdown-alerts-2026-12-26',
+    addedAt: '2026-12-26T00:15:00.000Z',
+    icon: 'bell',
+    title: 'Upgraded Daily Countdown Alerts',
+    description:
+      'Daily exam countdown alerts recalculate live every day, respect your chosen reminder time, and support rich OS previews.',
+    tryLabel: 'Alert Settings',
+    action: { type: 'open-modal', modal: 'notifications' },
+  },
+  {
+    id: 'ai-voice-website-guide-2026-12-26',
+    addedAt: '2026-12-26T00:00:00.000Z',
+    icon: 'book-open',
+    title: 'Interactive Voice Website Guide',
+    description:
+      'Launch a guided walkthrough with live on-screen spotlights in English, Hindi, or Hinglish across every study workspace.',
+    tryLabel: 'Open Guide',
+    action: { type: 'open-modal', modal: 'guide' },
+  },
+  {
+    id: 'winter-snow-lights-2026-12-24',
+    addedAt: '2026-12-24T02:25:00.000Z',
+    expiresAtMs: Date.parse('2026-12-31T00:00:00.000Z'),
+    icon: 'snowflake',
+    title: 'Winter Snow & Blinking Lights',
+    description:
+      'Card-top snowdrifts, gentle falling snowflakes, and blinking lights brighten the workspace during the holiday week.',
+    tryLabel: 'See It Live',
+    action: { type: 'scroll', selector: '[data-guide-target="hero-welcome"]', screen: 'dashboard' },
+  },
+  {
+    id: 'cross-device-google-sync-2026-12-08',
+    addedAt: '2026-12-08T04:15:00.000Z',
+    icon: 'cloud',
+    title: 'Automatic Google Account Sync',
+    description:
+      'Sign in with Google once to keep your study progress synced live across phones, tablets, and desktops.',
+    tryLabel: 'Open Sync',
+    action: { type: 'open-modal', modal: 'cloud-sync' },
+  },
+];
+
+export function getActiveFeatureUpdates(now: number = Date.now()): FeatureUpdateEntry[] {
+  return FEATURE_UPDATES.filter(
+    (entry) => typeof entry.expiresAtMs !== 'number' || entry.expiresAtMs > now
+  ).sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
+}
+
+export function loadDismissedFeatureUpdateIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(FEATURE_UPDATES_DISMISSED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function saveDismissedFeatureUpdateIds(ids: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const unique = Array.from(new Set(ids)).slice(-300);
+    localStorage.setItem(FEATURE_UPDATES_DISMISSED_KEY, JSON.stringify(unique));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadSnoozedFeatureUpdates(now: number = Date.now()): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(FEATURE_UPDATES_SNOOZED_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const cleaned: Record<string, number> = {};
+    for (const [id, until] of Object.entries(parsed)) {
+      if (typeof until === 'number' && Number.isFinite(until) && until > now) {
+        cleaned[id] = until;
+      }
+    }
+    return cleaned;
+  } catch {
+    return {};
+  }
+}
+
+export function saveSnoozedFeatureUpdates(map: Record<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(FEATURE_UPDATES_SNOOZED_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function emitFeatureUpdatesSync(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(FEATURE_UPDATES_SYNC_EVENT));
+}

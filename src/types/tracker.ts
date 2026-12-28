@@ -12,6 +12,20 @@ export interface StageDefinition {
   isCompulsory?: boolean;
 }
 
+export type SubjectPaperKind = 'pyq' | 'sqp' | 'preboard' | 'custom';
+
+export interface SubjectPaperRecord {
+  id: string;
+  label: string;
+  year?: number;
+  kind: SubjectPaperKind;
+  status: StageStatus;
+  score?: number;
+  maxMarks?: number;
+  completedAt?: string;
+  notes?: string;
+}
+
 export type PriorityZone = 'red' | 'yellow' | 'green';
 
 export interface Chapter {
@@ -85,7 +99,9 @@ export interface Profile {
   pomodoroMinutes?: number; // 5 to 60 minutes
   dailyHourGoal: number;
   selectedSubjectIds?: string[]; // array of subject IDs student is enrolled in
-  selectedStages?: StageDefinition[]; // customizable study stages / references (min 4, NCERT compulsory)
+  selectedStages?: StageDefinition[]; // legacy global study stages fallback
+  subjectStages?: Record<string, StageDefinition[]>; // independent custom stages per subjectId
+  subjectPapers?: Record<string, SubjectPaperRecord[]>; // full-subject PYQ, SQP & Pre-Board papers
   examSyllabus: Record<string, string[]>; // subjectId -> array of chapter IDs included
   progress: Record<string, Record<string, ChapterProgress>>; // subjectId -> chapterId -> ChapterProgress
   streak: {
