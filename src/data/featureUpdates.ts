@@ -61,8 +61,19 @@ export const FEATURE_UPDATES_DISMISSED_KEY = 'goalbeam_feature_updates_dismissed
 export const FEATURE_UPDATES_SNOOZED_KEY = 'goalbeam_feature_updates_snoozed_v1';
 export const FEATURE_UPDATES_SYNC_EVENT = 'goalbeam:feature-updates-sync';
 export const FEATURE_UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000;
+export const FEATURE_UPDATE_TOAST_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
+  {
+    id: 'subject-specific-auto-numbered-stages-2026-12-29',
+    addedAt: '2026-12-29T00:00:00.000Z',
+    icon: 'file-text',
+    title: 'Subject-Specific Auto-Numbered Stages',
+    description:
+      'Pick extras like Sample Papers, PYQs, Mock Tests, or custom items inside Customize Stages—set your count and track auto-numbered chips per subject.',
+    tryLabel: 'Open Chapters',
+    action: { type: 'navigate', screen: 'chapters' },
+  },
   {
     id: 'floating-3d-hero-logo-2026-12-28',
     addedAt: '2026-12-28T06:00:00.000Z',
@@ -104,16 +115,6 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     action: { type: 'navigate', screen: 'chapters' },
   },
   {
-    id: 'full-board-papers-pyq-tracker-2026-12-28',
-    addedAt: '2026-12-28T01:40:00.000Z',
-    icon: 'file-text',
-    title: 'Full Board Papers & PYQs Tracker',
-    description:
-      'Track full-syllabus CBSE sample papers, past 5-year board papers, pre-boards, and scores neatly inside each subject drawer.',
-    tryLabel: 'Open Papers',
-    action: { type: 'navigate', screen: 'chapters' },
-  },
-  {
     id: 'lively-waving-streak-flame-2026-12-28',
     addedAt: '2026-12-28T01:25:00.000Z',
     icon: 'flame',
@@ -132,6 +133,26 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
       'Daily exam countdown alerts recalculate live every day, respect your chosen reminder time, and support rich OS previews.',
     tryLabel: 'Alert Settings',
     action: { type: 'open-modal', modal: 'notifications' },
+  },
+  {
+    id: 'smart-single-row-chapter-stages-2026-12-26',
+    addedAt: '2026-12-26T00:10:00.000Z',
+    icon: 'layers',
+    title: 'Smart Single-Row Chapter Stages',
+    description:
+      'More stages fit cleanly in one row on mobile and desktop while completed stages tuck neatly into the dropdown.',
+    tryLabel: 'Open Chapters',
+    action: { type: 'navigate', screen: 'chapters' },
+  },
+  {
+    id: 'guaranteed-per-subject-daily-targets-2026-12-26',
+    addedAt: '2026-12-26T00:05:00.000Z',
+    icon: 'compass',
+    title: 'One Daily Target Per Subject',
+    description:
+      'Every enrolled subject gets its own daily target—moving smoothly from NCERT to the next priority stage automatically.',
+    tryLabel: 'View Targets',
+    action: { type: 'scroll', selector: '[data-guide-target="kpi-strip"]', screen: 'dashboard' },
   },
   {
     id: 'ai-voice-website-guide-2026-12-26',
@@ -155,6 +176,16 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     action: { type: 'scroll', selector: '[data-guide-target="hero-welcome"]', screen: 'dashboard' },
   },
   {
+    id: 'daily-first-visit-streak-2026-12-24',
+    addedAt: '2026-12-24T02:20:00.000Z',
+    icon: 'flame',
+    title: 'Auto First-Visit Daily Streak',
+    description:
+      'Your study streak updates automatically once on your first visit each day after the 5:00 AM rollover.',
+    tryLabel: 'View Streak',
+    action: { type: 'highlight', selector: '.dash-streak-pill', screen: 'dashboard' },
+  },
+  {
     id: 'cross-device-google-sync-2026-12-08',
     addedAt: '2026-12-08T04:15:00.000Z',
     icon: 'cloud',
@@ -164,12 +195,72 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     tryLabel: 'Open Sync',
     action: { type: 'open-modal', modal: 'cloud-sync' },
   },
+  {
+    id: 'insights-zones-dropdown-2026-12-06',
+    addedAt: '2026-12-06T02:05:00.000Z',
+    icon: 'layers',
+    title: 'Smarter Insights & Focus Topics',
+    description:
+      'Track today completion, lagging high-yield chapters, and Priority Zone filters inside Insights.',
+    tryLabel: 'Open Insights',
+    action: { type: 'navigate', screen: 'insights' },
+  },
+  {
+    id: 'device-only-logout-2026-12-06',
+    addedAt: '2026-12-06T02:00:00.000Z',
+    icon: 'cloud',
+    title: 'Device-Only Logout Option',
+    description:
+      'Sign out cleanly from a single device without deleting your saved cloud progress.',
+    tryLabel: 'Open Settings',
+    action: { type: 'navigate', screen: 'settings', settingsSection: 'cloud' },
+  },
 ];
 
-export function getActiveFeatureUpdates(now: number = Date.now()): FeatureUpdateEntry[] {
-  return FEATURE_UPDATES.filter(
+export function isWithinFeatureUpdateToastWindow(
+  entry: FeatureUpdateEntry,
+  now: number = Date.now()
+): boolean {
+  const addedMs = Date.parse(entry.addedAt);
+  if (!Number.isFinite(addedMs)) return false;
+  const ageMs = now - addedMs;
+  // Allow slight future clock skew (up to 1 hour) and strictly cap toast visibility to 48 hours
+  return ageMs >= -60 * 60 * 1000 && ageMs <= FEATURE_UPDATE_TOAST_WINDOW_MS;
+}
+
+export function mergeFeatureUpdates(
+  local: FeatureUpdateEntry[],
+  remote: FeatureUpdateEntry[] | undefined | null
+): FeatureUpdateEntry[] {
+  const byId = new Map<string, FeatureUpdateEntry>();
+  for (const item of local) {
+    if (item && typeof item.id === 'string' && item.id.trim()) {
+      byId.set(item.id, item);
+    }
+  }
+  if (Array.isArray(remote)) {
+    for (const item of remote) {
+      if (
+        item &&
+        typeof item.id === 'string' &&
+        item.id.trim() &&
+        typeof item.title === 'string' &&
+        typeof item.addedAt === 'string'
+      ) {
+        byId.set(item.id, item);
+      }
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
+}
+
+export function getActiveFeatureUpdates(
+  now: number = Date.now(),
+  extraUpdates: FeatureUpdateEntry[] = []
+): FeatureUpdateEntry[] {
+  return mergeFeatureUpdates(FEATURE_UPDATES, extraUpdates).filter(
     (entry) => typeof entry.expiresAtMs !== 'number' || entry.expiresAtMs > now
-  ).sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
+  );
 }
 
 export function loadDismissedFeatureUpdateIds(): string[] {

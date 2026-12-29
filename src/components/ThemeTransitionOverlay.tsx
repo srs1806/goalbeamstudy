@@ -83,22 +83,22 @@ export const ThemeTransitionOverlay: React.FC<ThemeTransitionOverlayProps> = ({ 
       : 'opacity 580ms ease-out';
 
   // Compute exact logo transform + easing for each stage
-  let logoTransform = `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)})`;
+  let logoTransform = `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)}) rotate(0deg)`;
   let logoTransition = 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1)';
 
   if (phase === 'launching') {
     if (hasLaunchedFrame) {
-      logoTransform = 'translate3d(0px, 0px, 0) scale(1.16)';
+      logoTransform = 'translate3d(0px, 0px, 0) scale(1.16) rotate(-8deg)';
     }
     logoTransition = 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1)';
   } else if (phase === 'shine') {
-    logoTransform = 'translate3d(0px, 0px, 0) scale(1.24)';
+    logoTransform = 'translate3d(0px, 0px, 0) scale(1.24) rotate(12deg)';
     logoTransition = 'transform 940ms ease-in-out';
   } else if (phase === 'settle') {
-    logoTransform = 'translate3d(0px, 0px, 0) scale(1.18)';
+    logoTransform = 'translate3d(0px, 0px, 0) scale(1.18) rotate(-3deg)';
     logoTransition = 'transform 280ms ease-in-out';
   } else if (phase === 'returning' || phase === 'handoff') {
-    logoTransform = `translate3d(${endDx.toFixed(2)}px, ${endDy.toFixed(2)}px, 0) scale(${endScale.toFixed(4)})`;
+    logoTransform = `translate3d(${endDx.toFixed(2)}px, ${endDy.toFixed(2)}px, 0) scale(${endScale.toFixed(4)}) rotate(0deg)`;
     logoTransition = 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)';
   }
 

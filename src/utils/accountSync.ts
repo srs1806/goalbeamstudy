@@ -98,7 +98,7 @@ const ALLOWED_PROFILE_KEYS = new Set([
   'selectedSubjectIds',
   'selectedStages',
   'subjectStages',
-  'subjectPapers',
+  'subjectOnlyStages',
   'examSyllabus',
   'progress',
   'streak',
@@ -240,14 +240,14 @@ function sanitizeProfileForFirestore(
     }
     sanitizedBase.subjectStages = cleanedSubjectStages;
   }
-  if (rawProfile.subjectPapers && typeof rawProfile.subjectPapers === 'object' && !Array.isArray(rawProfile.subjectPapers)) {
-    const cleanedSubjectPapers: Record<string, any[]> = {};
-    for (const [subId, list] of Object.entries(rawProfile.subjectPapers).slice(0, 30)) {
+  if (rawProfile.subjectOnlyStages && typeof rawProfile.subjectOnlyStages === 'object' && !Array.isArray(rawProfile.subjectOnlyStages)) {
+    const cleanedSubjectOnlyStages: Record<string, any[]> = {};
+    for (const [subId, list] of Object.entries(rawProfile.subjectOnlyStages).slice(0, 30)) {
       if (Array.isArray(list)) {
-        cleanedSubjectPapers[String(subId).slice(0, 48)] = stripUndefinedDeep(list).slice(0, 50);
+        cleanedSubjectOnlyStages[String(subId).slice(0, 48)] = stripUndefinedDeep(list).slice(0, 30);
       }
     }
-    sanitizedBase.subjectPapers = cleanedSubjectPapers;
+    sanitizedBase.subjectOnlyStages = cleanedSubjectOnlyStages;
   }
   if (typeof rawProfile.xp === 'number' && Number.isFinite(rawProfile.xp)) {
     sanitizedBase.xp = rawProfile.xp;

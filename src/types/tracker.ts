@@ -12,18 +12,13 @@ export interface StageDefinition {
   isCompulsory?: boolean;
 }
 
-export type SubjectPaperKind = 'pyq' | 'sqp' | 'preboard' | 'custom';
-
-export interface SubjectPaperRecord {
-  id: string;
+export interface SubjectOnlyStage {
+  key: string;
   label: string;
-  year?: number;
-  kind: SubjectPaperKind;
-  status: StageStatus;
-  score?: number;
-  maxMarks?: number;
-  completedAt?: string;
-  notes?: string;
+  unitLabel: string; // e.g. 'Paper', 'Set', 'Test', 'Sheet' -> renders 'Paper 1', 'Paper 2', ...
+  emoji?: string;
+  count: number; // number of items (1..50), auto-numbered 1..count
+  statuses: StageStatus[]; // length matches count; index i = status of `${unitLabel} ${i + 1}`
 }
 
 export type PriorityZone = 'red' | 'yellow' | 'green';
@@ -100,8 +95,8 @@ export interface Profile {
   dailyHourGoal: number;
   selectedSubjectIds?: string[]; // array of subject IDs student is enrolled in
   selectedStages?: StageDefinition[]; // legacy global study stages fallback
-  subjectStages?: Record<string, StageDefinition[]>; // independent custom stages per subjectId
-  subjectPapers?: Record<string, SubjectPaperRecord[]>; // full-subject PYQ, SQP & Pre-Board papers
+  subjectStages?: Record<string, StageDefinition[]>; // independent custom chapter stages per subjectId
+  subjectOnlyStages?: Record<string, SubjectOnlyStage[]>; // subject-specific auto-numbered stages (SQP, PYQ, Pre-Board, etc.)
   examSyllabus: Record<string, string[]>; // subjectId -> array of chapter IDs included
   progress: Record<string, Record<string, ChapterProgress>>; // subjectId -> chapterId -> ChapterProgress
   streak: {

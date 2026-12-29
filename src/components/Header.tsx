@@ -49,8 +49,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="entrance-header-chrome sticky top-0 z-50 shrink-0 w-full backdrop-blur-md bg-[var(--bg-card)]/90 border-b border-[var(--border-color)] px-2 sm:px-6 py-1.5 sm:py-2.5">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-4 min-h-[44px]">
-        {/* Left: Brand Lockup (Main Logo Preserved) */}
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-1 sm:gap-4 min-h-[44px] w-full overflow-hidden">
+        {/* Left: Brand Lockup (logo hidden on mobile to prevent overlap with Install App button) */}
         <button
           type="button"
           onClick={onBrandClick}
@@ -60,15 +60,15 @@ export const Header: React.FC<HeaderProps> = ({
           <div
             id="header-brand-logo-slot"
             data-brand-logo-target="header"
-            className="shrink-0 rounded-full border border-[var(--border-color)] p-0.5 bg-[var(--bg-elevated)]"
+            className="hidden sm:block shrink-0 rounded-full border border-[var(--border-color)] p-0.5 bg-[var(--bg-elevated)]"
           >
-            <Logo size="sm" eager className="w-7 h-7 sm:w-9 sm:h-9 rounded-full" />
+            <Logo size="sm" eager className="w-8 h-8 sm:w-9 sm:h-9 rounded-full" />
           </div>
           <div className="entrance-reveal-node entrance-delay-1 min-w-0 flex flex-col justify-center">
             <div className="flex items-center gap-1 min-w-0">
-              <span className="text-sm sm:text-lg lg:text-xl flex items-center gap-1 leading-none truncate">
+              <span className="text-[13px] sm:text-lg lg:text-xl flex items-center gap-0.5 sm:gap-1 leading-none truncate">
                 <span className="brand-wordmark">GOALBEAM</span>
-                <span className="text-[var(--accent-primary)] select-none text-xs sm:text-base">⚡</span>
+                <span className="text-[var(--accent-primary)] select-none text-[11px] sm:text-base shrink-0">⚡</span>
               </span>
             </div>
             <div className="creator-signature hidden sm:flex items-center gap-1.5 text-[11px] mt-0.5 leading-none">
@@ -79,7 +79,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </button>
 
-        {/* Right Controls: Strictly Single Row on Every Viewport */}
+        {/* Right Controls: Guaranteed Single Row with Zero Overlap on Mobile & Desktop */}
         <div
           data-guide-target="header-controls"
           className="entrance-reveal-node entrance-delay-1 flex items-center gap-1 sm:gap-2 shrink-0 flex-nowrap"
@@ -94,23 +94,23 @@ export const Header: React.FC<HeaderProps> = ({
             aria-checked={isLightMode}
             data-guide-target="theme-switcher"
             onClick={handleToggleTheme}
-            className="group min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 sm:gap-2 max-[360px]:px-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className="group min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
             title={`Switch to ${nextThemeObj.name} (${nextTheme === 'light' ? 'Light' : 'Dark'}) Mode`}
             aria-label={`Current theme: ${currentThemeObj.name}. Switch to ${nextThemeObj.name} mode`}
           >
             <span
               aria-hidden="true"
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ${
+              className={`relative inline-flex h-[18px] w-8 sm:h-5 sm:w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ${
                 isLightMode
                   ? 'bg-sky-500/20 border-sky-600/60'
                   : 'bg-cyan-500/15 border-cyan-400/50'
               }`}
             >
               <span
-                className={`inline-flex h-4 w-4 items-center justify-center rounded-full transition-transform duration-200 shadow-sm ${
+                className={`inline-flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full transition-transform duration-200 shadow-sm ${
                   isLightMode
-                    ? 'translate-x-[17px] bg-amber-400 text-slate-900'
-                    : 'translate-x-[2px] bg-slate-900 text-cyan-300'
+                    ? 'translate-x-[15px] sm:translate-x-[17px] bg-amber-400 text-slate-900'
+                    : 'translate-x-[1px] sm:translate-x-[2px] bg-slate-900 text-cyan-300'
                 }`}
               >
                 {isLightMode ? (
@@ -120,7 +120,7 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </span>
             </span>
-            <span className="max-[340px]:hidden">{currentThemeObj.name}</span>
+            <span className="hidden sm:inline">{currentThemeObj.name}</span>
           </button>
 
           {/* Share Website (Banner + Message) Button */}
@@ -128,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             data-guide-target="share-button"
             onClick={() => setIsShareOpen(true)}
-            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className="min-w-[32px] min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-emerald-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
             title="Share GOALBEAM (Banner + Message)"
             aria-label="Share GOALBEAM"
           >
@@ -142,7 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               data-guide-target="updates-button"
               onClick={onOpenUpdateHistory}
-              className="relative min-w-[36px] min-h-[36px] sm:min-w-[38px] sm:min-h-[38px] inline-flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
+              className="relative min-w-[32px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] inline-flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
               title={
                 unreadUpdatesCount > 0
                   ? `What's New (${unreadUpdatesCount} unread)`
@@ -158,23 +158,24 @@ export const Header: React.FC<HeaderProps> = ({
               {unreadUpdatesCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent-primary)] ring-2 ring-[var(--bg-elevated)]"
+                  className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 h-2 w-2 rounded-full bg-[var(--accent-primary)] ring-2 ring-[var(--bg-elevated)]"
                 />
               )}
             </button>
           )}
 
-          {/* Direct SRS Hub Button */}
+          {/* Direct SRS Hub Button (Always Fully Visible) */}
           <a
             href="https://srshub.ai.studio/"
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 max-[360px]:px-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-amber-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0 no-underline"
+            className="min-w-[32px] min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-amber-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0 no-underline"
             title="SRS Hub (Other Websites by Shahid Shaikh)"
             aria-label="SRS Hub"
           >
             <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" strokeWidth={1.75} />
-            <span className="max-[420px]:hidden">SRS Hub</span>
+            <span className="max-[359px]:hidden min-[430px]:hidden">SRS</span>
+            <span className="hidden min-[430px]:inline">SRS Hub</span>
             <ExternalLink className="w-3 h-3 text-[var(--text-muted)] hidden sm:inline shrink-0" strokeWidth={1.65} />
           </a>
         </div>

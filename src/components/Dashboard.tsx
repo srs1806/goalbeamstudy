@@ -22,20 +22,17 @@ import {
   Sparkles,
   ArrowRight,
   CheckCircle2,
-  BookOpen,
   Award,
   Lock,
   Film,
   Cloud,
   Wrench,
-  History,
 } from 'lucide-react';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
 import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { FlexCertificateModal } from './FlexCertificateModal';
 import { LiveTypingShowcase } from './LiveTypingShowcase';
-import { getT } from '../utils/translations';
 import { PRIORITY_ZONE_META } from '../data/priorityZones';
 import { ExpandableText } from './ui/ResponsiveTextControls';
 import { SubTabs } from './ui/SubTabs';
@@ -51,7 +48,6 @@ interface DashboardProps {
   onQuickMarkStageDone: (subjectId: string, chapterId: string, stageKey: any) => void;
   onUpdateProfile?: (profile: Profile) => void;
   onOpenGuide?: () => void;
-  onOpenUpdateHistory?: () => void;
   onOpenSignIn?: () => void;
   forceExpandExtras?: boolean;
   forceTargetsTabNonce?: number;
@@ -66,7 +62,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToChapterTarget,
   onNavigateToResources,
   onOpenGuide,
-  onOpenUpdateHistory,
   onOpenSignIn,
   forceExpandExtras = false,
   forceTargetsTabNonce = 0,
@@ -74,7 +69,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   language = 'en',
 }) => {
   const isGuestLocked = isIncompleteProfile || !profile?.id || profile.id === 'guest-preview';
-  const t = getT(language);
 
   // Auto-refresh state every minute and at 5:00 AM daily rollover
   const [, setTick] = useState(0);
@@ -478,18 +472,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Core Daily Actions (Resources + Day Streak + Website Guide) */}
+          {/* Core Daily Actions (Day Streak + Website Guide) */}
           <div className="entrance-reveal-node entrance-delay-2 flex flex-col gap-2 self-stretch sm:self-auto shrink-0 w-full sm:w-56">
-            <button
-              type="button"
-              onClick={() => onNavigate('resources')}
-              className="dash-btn-resources w-full h-10 px-3.5 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-              title="Browse CBSE & NCERT Verified Resources"
-            >
-              <BookOpen className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
-              <span>{t('dash.resourcesBtn')}</span>
-            </button>
-
             <div
               key={streakCelebrateKey}
               data-streak-celebrating={isStreakCelebrating ? 'true' : 'false'}
@@ -527,18 +511,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <Film className="w-4 h-4 shrink-0" />
                 <span>Website Guide</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-            )}
-
-            {onOpenUpdateHistory && (
-              <button
-                type="button"
-                onClick={onOpenUpdateHistory}
-                className="w-full h-9 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
-                title="View new features and past website updates"
-              >
-                <History className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                <span>What&apos;s New &amp; Updates</span>
               </button>
             )}
           </div>
@@ -614,7 +586,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 style={{ width: `${overallPercent}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
+            <div className="flex items-center justify-between flex-wrap gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
               <span>{completedChapters} of {totalChapters} chapters done</span>
               <span>{completedStages} / {totalStages} stages</span>
             </div>
@@ -671,7 +643,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   Today&apos;s Target — Section-Wise Priority Focus
                 </h2>
                 {stagePriorityPhase.stage && (
-                  <span className="text-[11px] font-semibold text-[var(--accent-primary)] whitespace-nowrap">
+                  <span className="text-[11px] font-semibold text-[var(--accent-primary)] break-words">
                     · Stage {stagePriorityPhase.phaseNumber}/{stagePriorityPhase.totalPhases}:{' '}
                     {stagePriorityPhase.stage.shortLabel} ({stagePriorityPhase.completedChapters}/
                     {stagePriorityPhase.totalChapters})
@@ -757,7 +729,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </div>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-[var(--border-color)]/60 flex items-center justify-between text-xs font-semibold text-[var(--accent-primary)]">
+                    <div className="mt-3 pt-2.5 border-t border-[var(--border-color)]/60 flex items-center justify-between flex-wrap gap-2 text-xs font-semibold text-[var(--accent-primary)]">
                       <span className="flex items-center gap-1 text-[11px] sm:text-xs font-bold">
                         <span>Open Chapter</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -820,39 +792,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Interactive Website Guide */}
-            {onOpenGuide && (
-              <div className="relative overflow-hidden rounded-xl bg-[var(--bg-elevated)] border border-sky-500/45 px-3.5 pb-3.5 pt-4 flex flex-col justify-between gap-3 h-full">
-                <CardSnowCap variant="compact" />
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                    <Film className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
-                      Interactive Website Guide
-                    </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      Voice walkthrough across every tab
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenGuide}
-                  className="w-full py-2 px-3 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
-                >
-                  <span>Start Website Tour</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
+          <div className="grid grid-cols-1 gap-3">
             {/* Flex 16:9 Academic Certificate */}
-            <div className="relative overflow-hidden rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 px-3.5 pb-3.5 pt-4 flex flex-col justify-between gap-3">
+            <div className="relative overflow-hidden rounded-xl bg-[var(--bg-elevated)] border border-amber-500/45 px-3.5 pb-3.5 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <CardSnowCap variant="compact" />
-              <div className="flex items-start gap-2.5 min-w-0">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <Award className="w-4 h-4" />
                 </div>
@@ -869,7 +813,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('onboarding')}
-                  className="w-full py-2 px-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="sm:w-auto w-full py-2 px-3.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Lock className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   <span>Unlock Free</span>
@@ -878,7 +822,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={handleFlexProgress}
-                  className="w-full py-2 px-3 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-[var(--border-color)] whitespace-nowrap transition-colors"
+                  className="sm:w-auto w-full py-2 px-3.5 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-[var(--border-color)] whitespace-nowrap transition-colors shrink-0"
                 >
                   <Award className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                   <span>View 16:9 Certificate</span>
@@ -887,29 +831,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          <div className="dash-live-banner rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <p className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] truncate">
-                <span className="text-[var(--text-primary)] font-semibold">Live Activity:</span> Over{' '}
-                <strong className="text-[var(--text-primary)] font-bold tabular-nums">
-                  {communityCount.toLocaleString()}+
-                </strong>{' '}
-                chapters completed today across India on{' '}
-                <span className="font-bold text-[var(--text-primary)]">GOALBEAM</span>
-              </p>
-            </div>
-            {onOpenGuide && (
-              <button
-                type="button"
-                onClick={onOpenGuide}
-                className="text-[11px] font-bold text-[var(--accent-primary)] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                Open Guide ↗
-              </button>
-            )}
+          <div className="dash-live-banner rounded-xl border px-3.5 py-2.5 flex items-center gap-2">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <p className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] truncate">
+              <span className="text-[var(--text-primary)] font-semibold">Live Activity:</span> Over{' '}
+              <strong className="text-[var(--text-primary)] font-bold tabular-nums">
+                {communityCount.toLocaleString()}+
+              </strong>{' '}
+              chapters completed today across India on{' '}
+              <span className="font-bold text-[var(--text-primary)]">GOALBEAM</span>
+            </p>
           </div>
         </section>
       )}

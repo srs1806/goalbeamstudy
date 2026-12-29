@@ -14,7 +14,7 @@ import {
 import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 import { SstMapAtlasWidget } from './SstMapAtlasWidget';
 import { SubjectStageBuilder } from './SubjectStageBuilder';
-import { SubjectPapersPanel } from './SubjectPapersPanel';
+import { SubjectOnlyStagesPanel } from './SubjectOnlyStagesPanel';
 import { getStagesForSubject } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
@@ -618,6 +618,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
   const [customizeStagesSubjectId, setCustomizeStagesSubjectId] = useState<string | null>(null);
+  const [customizeStagesTab, setCustomizeStagesTab] = useState<'chapters' | 'subject'>('chapters');
   const [quietToast, setQuietToast] = useState<string | null>(null);
   const [zoneBlueprintDoc, setZoneBlueprintDoc] = useState<InAppReaderDocument | null>(null);
 
@@ -1582,7 +1583,10 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                     {!isGuestLocked && onUpdateProfile && (
                       <button
                         type="button"
-                        onClick={() => setCustomizeStagesSubjectId(subject.id)}
+                        onClick={() => {
+                          setCustomizeStagesTab('chapters');
+                          setCustomizeStagesSubjectId(subject.id);
+                        }}
                         title={`Customize study stages for ${displaySubjectName}`}
                         className="h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
@@ -1614,7 +1618,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   />
                 )}
 
-                <SubjectPapersPanel
+                <SubjectOnlyStagesPanel
                   profile={profile}
                   subjectId={subject.id}
                   subjectName={subject.name}
@@ -1623,6 +1627,10 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   isGuestLocked={isGuestLocked}
                   onCompleteProfile={triggerCompleteProfile}
                   onUpdateProfile={onUpdateProfile}
+                  onOpenCustomize={(id) => {
+                    setCustomizeStagesTab('subject');
+                    setCustomizeStagesSubjectId(id);
+                  }}
                 />
 
                 {subjectGroupCards}
@@ -1704,6 +1712,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   profile={profile}
                   onUpdateProfile={onUpdateProfile}
                   initialSubjectId={customizeStagesSubjectId}
+                  initialTab={customizeStagesTab}
                   onNotify={(msg) => setQuietToast(msg)}
                   language={language}
                   compact

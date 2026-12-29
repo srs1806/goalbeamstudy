@@ -1,4 +1,4 @@
-import { StageDefinition, SubjectPaperRecord } from '../types/tracker';
+import { StageDefinition, StageStatus, SubjectOnlyStage } from '../types/tracker';
 
 /**
  * Built-in Standard 4 Default Stages (clean names, no brackets, no reference book brands)
@@ -397,72 +397,159 @@ export function getStagesForSubject(
   return sortStagesByPriority(DEFAULT_STAGES_CONFIG);
 }
 
-/**
- * Default full-subject CBSE Previous Year & Official Sample Papers list.
- */
-export function getDefaultPapersForSubject(subjectId: string): SubjectPaperRecord[] {
-  const maxMarks = subjectId === 'it_402' ? 50 : 80;
-  return [
-    {
-      id: `${subjectId}_sqp_2026`,
-      label: 'CBSE Sample Paper 2026–27',
-      year: 2026,
-      kind: 'sqp',
-      status: 'none',
-      maxMarks,
-    },
-    {
-      id: `${subjectId}_pyq_2025`,
-      label: 'CBSE Board 2025 (Full Paper)',
-      year: 2025,
-      kind: 'pyq',
-      status: 'none',
-      maxMarks,
-    },
-    {
-      id: `${subjectId}_pyq_2024`,
-      label: 'CBSE Board 2024 (Full Paper)',
-      year: 2024,
-      kind: 'pyq',
-      status: 'none',
-      maxMarks,
-    },
-    {
-      id: `${subjectId}_pyq_2023`,
-      label: 'CBSE Board 2023 (Full Paper)',
-      year: 2023,
-      kind: 'pyq',
-      status: 'none',
-      maxMarks,
-    },
-    {
-      id: `${subjectId}_pyq_2022`,
-      label: 'CBSE Board 2022 (Full Paper)',
-      year: 2022,
-      kind: 'pyq',
-      status: 'none',
-      maxMarks,
-    },
-    {
-      id: `${subjectId}_pyq_2021`,
-      label: 'CBSE Board 2021 (Full Paper)',
-      year: 2021,
-      kind: 'pyq',
-      status: 'none',
-      maxMarks,
-    },
-  ];
+export interface SubjectOnlyStagePreset {
+  key: string;
+  label: string;
+  unitLabel: string;
+  emoji: string;
+  defaultCount: number;
+  description: string;
 }
 
-export function getPapersForSubject(
-  profile?: { subjectPapers?: Record<string, SubjectPaperRecord[]> } | null,
-  subjectId?: string
-): SubjectPaperRecord[] {
-  if (!subjectId) return [];
-  const stored = profile?.subjectPapers?.[subjectId];
-  if (Array.isArray(stored) && stored.length > 0) {
-    return stored;
+export const SUBJECT_ONLY_STAGE_PRESETS: SubjectOnlyStagePreset[] = [
+  {
+    key: 'sqp',
+    label: 'Sample Question Paper',
+    unitLabel: 'Paper',
+    emoji: '📄',
+    defaultCount: 5,
+    description: 'Official CBSE & practice sample papers (Paper 1, Paper 2, ...)',
+  },
+  {
+    key: 'pyq_full',
+    label: 'Previous Year Question Paper (PYQ)',
+    unitLabel: 'Paper',
+    emoji: '📜',
+    defaultCount: 5,
+    description: 'Full-syllabus past board exam papers (Paper 1, Paper 2, ...)',
+  },
+  {
+    key: 'preboard',
+    label: 'Pre-Board Paper',
+    unitLabel: 'Paper',
+    emoji: '🏫',
+    defaultCount: 2,
+    description: 'School & full-syllabus pre-board exam papers',
+  },
+  {
+    key: 'full_mock',
+    label: 'Full Syllabus Mock Test',
+    unitLabel: 'Test',
+    emoji: '⏱️',
+    defaultCount: 3,
+    description: 'Timed 3-hour full-subject self-tests',
+  },
+  {
+    key: 'model_paper',
+    label: 'Model Test Paper',
+    unitLabel: 'Paper',
+    emoji: '📝',
+    defaultCount: 3,
+    description: 'Reference book model question papers',
+  },
+  {
+    key: 'case_study_set',
+    label: 'Case-Based & Competency Set',
+    unitLabel: 'Set',
+    emoji: '🧩',
+    defaultCount: 3,
+    description: 'Mixed competency & case-study practice sets',
+  },
+  {
+    key: 'formula_sheet',
+    label: 'Formula / Mind-Map Revision Sheet',
+    unitLabel: 'Sheet',
+    emoji: '🧠',
+    defaultCount: 2,
+    description: 'Whole-subject quick recall & formula sheets',
+  },
+  {
+    key: 'map_drill',
+    label: 'Complete Map Work Drill',
+    unitLabel: 'Set',
+    emoji: '🗺️',
+    defaultCount: 3,
+    description: 'Full India map location & labelling sets (SST)',
+  },
+  {
+    key: 'grammar_writing_set',
+    label: 'Grammar & Writing Practice Set',
+    unitLabel: 'Set',
+    emoji: '✍️',
+    defaultCount: 3,
+    description: 'Integrated grammar, letters & analytical paragraph sets',
+  },
+  {
+    key: 'practical_lab',
+    label: 'Practical / Lab Manual',
+    unitLabel: 'Set',
+    emoji: '🔬',
+    defaultCount: 2,
+    description: 'Whole-subject practical files, viva & lab exercises',
+  },
+];
+
+export const SUBJECT_STAGE_UNIT_OPTIONS = ['Paper', 'Set', 'Test', 'Sheet'] as const;
+
+export function normalizeSubjectOnlyStageCount(raw: number, fallback = 1): number {
+  if (!Number.isFinite(raw)) return fallback;
+  return Math.max(1, Math.min(50, Math.round(raw)));
+}
+
+export function resizeSubjectOnlyStageStatuses(
+  existing: StageStatus[] | undefined,
+  nextCount: number
+): StageStatus[] {
+  const safeCount = normalizeSubjectOnlyStageCount(nextCount, 1);
+  const src = Array.isArray(existing) ? existing : [];
+  const next: StageStatus[] = [];
+  for (let i = 0; i < safeCount; i++) {
+    const val = src[i];
+    next.push(val === 'done' || val === 'in_progress' ? val : 'none');
   }
-  return getDefaultPapersForSubject(subjectId);
+  return next;
 }
 
+export function getSubjectOnlyStagesForSubject(
+  profile?: { subjectOnlyStages?: Record<string, SubjectOnlyStage[]> } | null,
+  subjectId?: string
+): SubjectOnlyStage[] {
+  if (!subjectId) return [];
+  const stored = profile?.subjectOnlyStages?.[subjectId];
+  if (!Array.isArray(stored)) return [];
+  return stored
+    .filter((st) => st && typeof st.key === 'string' && typeof st.label === 'string')
+    .map((st) => {
+      const count = normalizeSubjectOnlyStageCount(st.count, 1);
+      return {
+        ...st,
+        unitLabel: (st.unitLabel || 'Paper').trim() || 'Paper',
+        count,
+        statuses: resizeSubjectOnlyStageStatuses(st.statuses, count),
+      };
+    });
+}
+
+export function nextStageStatus(current: StageStatus): StageStatus {
+  if (current === 'none') return 'in_progress';
+  if (current === 'in_progress') return 'done';
+  return 'none';
+}
+
+export function summarizeSubjectOnlyStages(stages: SubjectOnlyStage[]): {
+  totalItems: number;
+  doneItems: number;
+  doingItems: number;
+} {
+  let totalItems = 0;
+  let doneItems = 0;
+  let doingItems = 0;
+  for (const st of stages) {
+    totalItems += st.count;
+    for (const s of st.statuses) {
+      if (s === 'done') doneItems += 1;
+      else if (s === 'in_progress') doingItems += 1;
+    }
+  }
+  return { totalItems, doneItems, doingItems };
+}

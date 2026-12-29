@@ -6,7 +6,7 @@ export interface GuideAudioClipResult {
   revoke: () => void;
 }
 
-const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v7';
+const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v8';
 const MEMORY_BLOB_CACHE_MAX = 48;
 const SILENT_WARMUP_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -317,9 +317,10 @@ export function sanitizeGuideSpeechText(
   rawText: string,
   lang: GuideVoiceLanguage
 ): string {
-  const andWord = lang === 'hi' ? 'और' : 'and';
+  const andWord = lang === 'hi' ? 'और' : 'aur';
   const percentWord = lang === 'hi' ? 'प्रतिशत' : 'percent';
   const markWord = lang === 'hi' ? 'मार्क' : 'mark';
+  const resolvedAndWord = lang === 'en' ? 'and' : andWord;
 
   return String(rawText || '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, ' ')
@@ -346,7 +347,7 @@ export function sanitizeGuideSpeechText(
     .replace(/\b95\+/g, '95 plus')
     .replace(/\b80-Mark\b/gi, `80 ${markWord}`)
     .replace(/(\d+)\s*%/g, `$1 ${percentWord}`)
-    .replace(/\s*&\s*/g, ` ${andWord} `)
+    .replace(/\s*&\s*/g, ` ${resolvedAndWord} `)
     .replace(/\s*[·•|—–]+\s*/g, ', ')
     .replace(/([A-Za-z\u0900-\u097F])\s*\/\s*([A-Za-z\u0900-\u097F])/g, '$1, $2')
     .replace(/\s*\/\s*/g, ', ')
@@ -564,12 +565,12 @@ export async function fetchGuideSpeechBlob(
     pending = (async () => {
       const candidateUrls: string[] = [];
       if (!localTtsRouteMissing) {
-        candidateUrls.push('/api/guide/tts');
+        candidateUrls.push('/api/guide-tts');
       } else {
         const currentOrigin =
           typeof window !== 'undefined' && window.location ? window.location.origin : '';
         if (REMOTE_TTS_ORIGIN && REMOTE_TTS_ORIGIN !== currentOrigin) {
-          candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide/tts`);
+          candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide-tts`);
         }
       }
 
@@ -593,12 +594,12 @@ export async function fetchGuideSpeechBlob(
               spokenText
             );
             if (result.missingRoute) {
-              if (endpoint === '/api/guide/tts') {
+              if (endpoint === '/api/guide-tts') {
                 localTtsRouteMissing = true;
                 const currentOrigin =
                   typeof window !== 'undefined' && window.location ? window.location.origin : '';
                 if (REMOTE_TTS_ORIGIN && REMOTE_TTS_ORIGIN !== currentOrigin) {
-                  candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide/tts`);
+                  candidateUrls.push(`${REMOTE_TTS_ORIGIN}/api/guide-tts`);
                 }
               }
               break;

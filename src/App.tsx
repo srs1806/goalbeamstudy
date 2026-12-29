@@ -45,12 +45,11 @@ import {
 import { MorningNotificationModal } from './components/MorningNotificationModal';
 import { UpdateHistoryDrawer } from './components/UpdateHistoryDrawer';
 import { WhatsNewToaster } from './components/WhatsNewToaster';
-import { AccountSyncFeatureBanner } from './components/AccountSyncFeatureBanner';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
 import { LiveOnScreenGuide, hasActiveGuideSession } from './components/LiveOnScreenGuide';
 import { attachScrollChoreography } from './utils/scrollChoreography';
 import { useFeatureUpdates } from './hooks/useFeatureUpdates';
-import type { FeatureUpdateEntry } from './data/featureUpdates';
+import { FEATURE_UPDATES, type FeatureUpdateEntry } from './data/featureUpdates';
 
 import {
   loadOnboarding,
@@ -127,19 +126,6 @@ import {
   ensurePushSubscription,
   getActiveDailySlotKey,
 } from './utils/notifications';
-import {
-  APP_RELEASES,
-  AppReleaseEntry,
-  AppUpdateChangeItem,
-  CURRENT_APP_VERSION,
-  NOTIFIED_APP_VERSION_KEY,
-  PendingAppUpdateSummary,
-  SEEN_APP_VERSION_KEY,
-  SYNC_BANNER_DISMISSED_KEY,
-  collectPendingQualifyingUpdate,
-  loadResolvedUpdateFeatureIds,
-  markUpdateFeatureResolved,
-} from './data/appUpdates';
 import { playSoftStartupChime, playModeSwitchHarmonic } from './utils/audio';
 
 const GUEST_DEFAULT_SUBJECT_IDS = ['maths', 'science', 'sst', 'english', 'hindi_b', 'it_402'];
@@ -342,9 +328,6 @@ export default function App() {
       if (entranceRevealTimerRef.current) {
         window.clearTimeout(entranceRevealTimerRef.current);
       }
-      if (updateToastNextTimerRef.current) {
-        window.clearTimeout(updateToastNextTimerRef.current);
-      }
     };
   }, []);
 
@@ -411,15 +394,12 @@ export default function App() {
   const [showInactivityModal, setShowInactivityModal] = useState<boolean>(false);
   const [showSecondVisitPromptModal, setShowSecondVisitPromptModal] = useState<boolean>(false);
   const [activeLegalModal, setActiveLegalModal] = useState<'about' | 'privacy' | 'disclaimer' | null>(null);
-  const [pendingAppUpdate, setPendingAppUpdate] = useState<PendingAppUpdateSummary | null>(null);
   const [dailyCountdownToast, setDailyCountdownToast] = useState<{
     slotKey: string;
     daysLeft: number;
     title: string;
     body: string;
   } | null>(null);
-  const [updateSnoozedThisSession, setUpdateSnoozedThisSession] = useState<boolean>(false);
-  const [updateToastStepping, setUpdateToastStepping] = useState<boolean>(false);
   const [isUpdateHistoryOpen, setIsUpdateHistoryOpen] = useState<boolean>(false);
   const {
     activeUpdates: featureUpdates,
@@ -430,18 +410,6 @@ export default function App() {
     markAllAsRead: markAllFeatureUpdatesRead,
     snoozeUpdate: snoozeFeatureUpdate,
   } = useFeatureUpdates();
-  const updateToastNextTimerRef = useRef<number | null>(null);
-  const [updateBannerDelayPassed, setUpdateBannerDelayPassed] = useState<boolean>(false);
-  const [syncBannerDelayPassed, setSyncBannerDelayPassed] = useState<boolean>(false);
-  const [syncPromptDismissedSession, setSyncPromptDismissedSession] = useState<boolean>(false);
-  const [syncPromptDismissedForever, setSyncPromptDismissedForever] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return localStorage.getItem(SYNC_BANNER_DISMISSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [settingsInitialSection, setSettingsInitialSection] = useState<'cloud' | 'goals' | 'alerts' | null>(null);
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
   const [resetNonce, setResetNonce] = useState<number>(0);
@@ -1056,119 +1024,27 @@ export default function App() {
     trackerState.language,
   ]);
 
-  // Lightweight one-time update check on startup when online (no aggressive background polling)
+  // Notify once if a brand-new post-publish update arrives within the last 48 hours
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (transitionState?.isOpen) return;
-
-    let cancelled = false;
-    const controller = new AbortController();
-
-    const evaluateReleases = async () => {
-      let releases: AppReleaseEntry[] = APP_RELEASES;
-      let latestVersion = CURRENT_APP_VERSION;
-
-      if (typeof navigator === 'undefined' || navigator.onLine) {
-        const timeoutId = window.setTimeout(() => controller.abort(), 4000);
-        try {
-          const res = await fetch('/api/app-updates', {
-            cache: 'no-store',
-            signal: controller.signal,
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data?.releases) && data.releases.length > 0) {
-              releases = data.releases;
-              latestVersion = String(data.version || data.releases[data.releases.length - 1].version);
-            }
-          }
-        } catch {
-          // Offline or slow connection cleanly falls back to bundled APP_RELEASES
-        } finally {
-          window.clearTimeout(timeoutId);
-        }
-      }
-
-      if (cancelled) return;
-
-      let storedSeen: string | null = null;
-      try {
-        storedSeen = localStorage.getItem(SEEN_APP_VERSION_KEY);
-      } catch {}
-
-      const resolvedIds = loadResolvedUpdateFeatureIds();
-      const { pending, shouldAdvanceSeenTo } = collectPendingQualifyingUpdate(
-        storedSeen,
-        releases,
-        resolvedIds
-      );
-
-      if (shouldAdvanceSeenTo) {
-        try {
-          localStorage.setItem(SEEN_APP_VERSION_KEY, shouldAdvanceSeenTo);
-        } catch {}
-        return;
-      }
-
-      if (!pending || pending.changes.length === 0) return;
-
-      const isFromLiveServer = pending.latestVersion !== CURRENT_APP_VERSION;
-      setPendingAppUpdate({
-        ...pending,
-        isLiveServerUpdate: isFromLiveServer,
-      });
-
-      let alreadyNotifiedVersion: string | null = null;
-      try {
-        alreadyNotifiedVersion = localStorage.getItem(NOTIFIED_APP_VERSION_KEY);
-      } catch {}
-
-      if (isFromLiveServer && alreadyNotifiedVersion !== pending.latestVersion) {
-        try {
-          localStorage.setItem(NOTIFIED_APP_VERSION_KEY, pending.latestVersion);
-        } catch {}
+    if (typeof window === 'undefined' || transitionState?.isOpen) return;
+    const latest = nextToastUpdate;
+    if (!latest) return;
+    const notifiedKey = 'goalbeam_notified_latest_update_id';
+    try {
+      const alreadyNotified = localStorage.getItem(notifiedKey);
+      if (alreadyNotified !== latest.id && !FEATURE_UPDATES.some((u) => u.id === latest.id)) {
+        localStorage.setItem(notifiedKey, latest.id);
         playSoftStartupChime();
-        const topSummary = pending.changes
-          .slice(0, 2)
-          .map((c) => `• ${c.title}`)
-          .join('\n');
-        void showStudyNotification(`✨ Goalbeam Updated: ${pending.headline}`, {
-          body: topSummary || 'New form updates or features are now ready!',
-          tag: `aura-app-update-${pending.latestVersion}`,
+        void showStudyNotification(`✨ Goalbeam Updated: ${latest.title}`, {
+          body: latest.description || "Open What's New in the header to explore the latest update.",
+          tag: `goalbeam-update-${latest.id}`,
           actions: [{ action: 'open-update', title: '✨ View Changes' }],
         } as any);
       }
-    };
-
-    void evaluateReleases();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [transitionState?.isOpen, trackerState.profiles.length]);
-
-  // Sequence banners cleanly ONLY after website finishes opening to the main screen
-  useEffect(() => {
-    if (entrancePhase !== 'ready' || transitionState?.isOpen || currentScreen === 'onboarding') {
-      setUpdateBannerDelayPassed(false);
-      setSyncBannerDelayPassed(false);
-      return;
+    } catch {
+      // ignore storage errors
     }
-
-    const updateTimer = window.setTimeout(() => {
-      setUpdateBannerDelayPassed(true);
-    }, 900);
-
-    const syncTimer = window.setTimeout(() => {
-      setSyncBannerDelayPassed(true);
-    }, 1500);
-
-    return () => {
-      window.clearTimeout(updateTimer);
-      window.clearTimeout(syncTimer);
-    };
-  }, [entrancePhase, transitionState?.isOpen, currentScreen]);
+  }, [transitionState?.isOpen, nextToastUpdate]);
 
   const measureBrandLogoAnchor = (
     preferredBaseSize?: number
@@ -1268,17 +1144,8 @@ export default function App() {
       }
     };
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
-    if (typeof document === 'undefined' || prefersReducedMotion) {
+    if (typeof document === 'undefined') {
       setModeTransition(null);
-      if (typeof document !== 'undefined') {
-        const r = document.documentElement;
-        r.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
-        r.removeAttribute('data-theme-logo-anchor');
-      }
       applyStateUpdate();
       return;
     }
@@ -2106,7 +1973,6 @@ export default function App() {
                   resetScrollToTop();
                   setIsLiveGuideOpen(true);
                 }}
-                onOpenUpdateHistory={() => setIsUpdateHistoryOpen(true)}
                 forceExpandExtras={guideExpandExtras}
                 forceTargetsTabNonce={forceTargetsTabNonce}
                 language={trackerState.language || 'en'}
@@ -2685,41 +2551,6 @@ export default function App() {
             )}
           </div>
         </div>
-      )}
-
-      {/* Separate Feature Banner for Already-Enrolled Users Not Yet Connected to Google Sync */}
-      {activeProfile && (
-        <AccountSyncFeatureBanner
-          profile={activeProfile}
-          visible={
-            entrancePhase === 'ready' &&
-            !transitionState?.isOpen &&
-            currentScreen !== 'onboarding' &&
-            syncBannerDelayPassed &&
-            !nextToastUpdate &&
-            !syncPromptDismissedSession &&
-            !syncPromptDismissedForever &&
-            !activeProfile.username &&
-            !hasVerifiedCookieSessionRef.current &&
-            !isLiveGuideOpen
-          }
-          onConnected={(cloudProfile, authInfo) => {
-            setSyncPromptDismissedSession(true);
-            setSyncPromptDismissedForever(true);
-            try {
-              localStorage.setItem(SYNC_BANNER_DISMISSED_KEY, '1');
-            } catch {}
-            handleCloudAccountConnected(cloudProfile, authInfo, { navigateToDashboard: false });
-          }}
-          onDismiss={() => setSyncPromptDismissedSession(true)}
-          onDismissForever={() => {
-            setSyncPromptDismissedSession(true);
-            setSyncPromptDismissedForever(true);
-            try {
-              localStorage.setItem(SYNC_BANNER_DISMISSED_KEY, '1');
-            } catch {}
-          }}
-        />
       )}
 
       {/* Non-blocking Daily Exam Countdown Reminder Toast */}

@@ -558,16 +558,6 @@ body {
   background: var(--accent-primary);
 }
 
-/* Pulse animation for active streak / countdown */
-@keyframes neon-pulse {
-  0%, 100% {
-    box-shadow: 0 0 15px var(--accent-glow);
-  }
-  50% {
-    box-shadow: 0 0 25px var(--accent-glow);
-  }
-}
-
 .glow-card {
   box-shadow: 0 0 20px var(--accent-glow);
 }
@@ -1736,9 +1726,9 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     scroll-behavior: auto !important;
   }
 
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *),
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::before,
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *)::after {
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *),
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *)::before,
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

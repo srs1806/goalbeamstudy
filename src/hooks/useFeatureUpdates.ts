@@ -7,6 +7,7 @@ import {
   FeatureUpdateEntry,
   emitFeatureUpdatesSync,
   getActiveFeatureUpdates,
+  isWithinFeatureUpdateToastWindow,
   loadDismissedFeatureUpdateIds,
   loadSnoozedFeatureUpdates,
   saveDismissedFeatureUpdateIds,
@@ -20,6 +21,7 @@ export function useFeatureUpdates() {
   const [snoozedMap, setSnoozedMap] = useState<Record<string, number>>(() =>
     loadSnoozedFeatureUpdates()
   );
+  const [remoteUpdates, setRemoteUpdates] = useState<FeatureUpdateEntry[]>([]);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   const refreshFromStorage = useCallback(() => {
@@ -45,7 +47,7 @@ export function useFeatureUpdates() {
     window.addEventListener(FEATURE_UPDATES_SYNC_EVENT, handleSync);
     window.addEventListener('storage', handleStorage);
 
-    // Periodically re-check snooze expiry and update expiration timestamps
+    // Periodically re-check 48-hour toaster window, snooze expiry, and update expiration timestamps
     const timer = window.setInterval(() => setNowTick(Date.now()), 60000);
 
     return () => {
@@ -55,7 +57,46 @@ export function useFeatureUpdates() {
     };
   }, [refreshFromStorage]);
 
-  const activeUpdates = useMemo(() => getActiveFeatureUpdates(nowTick), [nowTick]);
+  // Fetch live updates published after launch from /api/app-updates and merge into the unified feed
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/app-updates', {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (Array.isArray(data?.updates) && !cancelled) {
+          setRemoteUpdates(data.updates as FeatureUpdateEntry[]);
+          setNowTick(Date.now());
+        }
+      } catch {
+        // Offline or slow connection cleanly uses bundled FEATURE_UPDATES
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, []);
+
+  // All active updates sorted newest-first with dates (visible in top What's New & Update History drawer)
+  const activeUpdates = useMemo(
+    () => getActiveFeatureUpdates(nowTick, remoteUpdates),
+    [nowTick, remoteUpdates]
+  );
 
   const dismissedSet = useMemo(() => new Set(dismissedIds), [dismissedIds]);
 
@@ -66,8 +107,12 @@ export function useFeatureUpdates() {
 
   const unreadCount = unreadUpdates.length;
 
+  // Bottom-sliding toaster shows ONLY unread, non-snoozed updates added within the last 48 hours
   const nextToastUpdate: FeatureUpdateEntry | null = useMemo(() => {
     for (const entry of unreadUpdates) {
+      if (!isWithinFeatureUpdateToastWindow(entry, nowTick)) {
+        continue;
+      }
       const snoozedUntil = snoozedMap[entry.id];
       if (typeof snoozedUntil === 'number' && snoozedUntil > nowTick) {
         continue;
@@ -94,14 +139,14 @@ export function useFeatureUpdates() {
   }, []);
 
   const markAllAsRead = useCallback(() => {
-    const activeIds = getActiveFeatureUpdates().map((u) => u.id);
+    const activeIds = activeUpdates.map((u) => u.id);
     const nextDismissed = Array.from(new Set([...loadDismissedFeatureUpdateIds(), ...activeIds]));
     saveDismissedFeatureUpdateIds(nextDismissed);
     saveSnoozedFeatureUpdates({});
     setDismissedIds(nextDismissed);
     setSnoozedMap({});
     emitFeatureUpdatesSync();
-  }, []);
+  }, [activeUpdates]);
 
   const snoozeUpdate = useCallback((id: string, durationMs = FEATURE_UPDATE_SNOOZE_MS) => {
     if (!id) return;

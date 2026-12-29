@@ -2,7 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { PriorityZone, Profile, LanguageMode } from '../types/tracker';
 import { getOverallStats, getDaysUntilFirstPaper } from '../utils/planner';
 import { CLASS_10_SUBJECTS } from '../data/chaptersData';
-import { getPapersForSubject, getStagesForSubject } from '../data/stagesCatalog';
+import {
+  getStagesForSubject,
+  getSubjectOnlyStagesForSubject,
+  summarizeSubjectOnlyStages,
+} from '../data/stagesCatalog';
 import {
   computeZoneSummary,
   getChapterPriorityZone,
@@ -1054,9 +1058,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                               <span>
                                 {p.completedChapters}/{p.totalChaptersInSyllabus} Ch
                                 {(() => {
-                                  const subPapers = getPapersForSubject(profile, p.subjectId);
-                                  const solved = subPapers.filter((paper) => paper.status === 'done').length;
-                                  return solved > 0 ? ` · ${solved}/${subPapers.length} papers` : '';
+                                  const subStages = getSubjectOnlyStagesForSubject(profile, p.subjectId);
+                                  const { totalItems, doneItems } = summarizeSubjectOnlyStages(subStages);
+                                  return doneItems > 0 ? ` · ${doneItems}/${totalItems} extra` : '';
                                 })()}
                               </span>
                               <span>{p.stagesPerDayNeeded} stg/day</span>

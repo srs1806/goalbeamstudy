@@ -124,11 +124,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       <button
         type="button"
         onClick={handleActionClick}
-        className={`min-h-[36px] inline-flex items-center justify-center gap-1 py-1 max-[360px]:px-1.5 px-2 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer leading-none whitespace-nowrap ${className}`}
+        className={`min-w-[32px] min-h-[34px] inline-flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer leading-none whitespace-nowrap ${className}`}
         title={statusHint || 'Install Goalbeam App'}
+        aria-label={statusHint || 'Install Goalbeam App'}
       >
         <Download className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" strokeWidth={1.65} />
-        <span>{statusHint ? 'Browser' : 'App'}</span>
+        <span className="max-[359px]:hidden">{statusHint ? 'Browser' : 'App'}</span>
       </button>
     );
   }

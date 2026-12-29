@@ -24,7 +24,6 @@ import {
   playDecodedGuideAudio,
   enqueueGuideAudioPrefetch,
   clearGuidePrefetchQueue,
-  speakFallbackMaleBrowserVoice,
 } from '../utils/guideTtsClient';
 import { preloadScreenChunk } from '../utils/pagePreloader';
 import {
@@ -758,29 +757,26 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     const abortCtrl = new AbortController();
     abortControllerRef.current = abortCtrl;
 
-    // Resilient backup: if Gemini TTS server is unreachable or quota-exhausted after retries,
-    // speak clearly with a natural browser voice so NO stage ever stays awkwardly silent.
+    // Always play server-returned Gemini WAV via HTML5 Audio rather than robotic browser speechSynthesis.
+    // If the server voice is momentarily unavailable, smoothly keep the spotlight tour advancing visually.
     const runVisualStepWithoutVoice = async () => {
       const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
       if (!ready || isPausedRef.current || isMutedRef.current) return;
 
-      const cancelBackup = speakFallbackMaleBrowserVoice(spokenScript, language, {
-        onStart: (estimatedMs) => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          setVoiceStatus('speaking');
-          igniteStepActionInSync(Math.max(step.minStayMs, estimatedMs), myRunId);
-        },
-        onUnavailable: (estimatedMs) => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          setVoiceStatus('visual-live');
-          igniteStepActionInSync(Math.max(step.minStayMs, estimatedMs), myRunId);
-        },
-        onEnd: () => {
-          if (runGenerationIdRef.current !== myRunId) return;
-          finishPlaybackPresentation();
-        },
-      });
-      fallbackSpeechCancelRef.current = cancelBackup;
+      const estimatedMs = Math.max(step.minStayMs, Math.min(11000, spokenScript.length * 55));
+      setVoiceStatus('visual-live');
+      igniteStepActionInSync(estimatedMs, myRunId);
+      fallbackSpeechCancelRef.current = () => {
+        if (safetyTimerRef.current) {
+          window.clearTimeout(safetyTimerRef.current);
+          safetyTimerRef.current = null;
+        }
+      };
+      if (safetyTimerRef.current) window.clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = window.setTimeout(() => {
+        if (runGenerationIdRef.current !== myRunId) return;
+        finishPlaybackPresentation();
+      }, estimatedMs);
     };
 
     const finishPlaybackPresentation = () => {
