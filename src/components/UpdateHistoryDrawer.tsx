@@ -15,7 +15,12 @@ import {
   SunMoon,
   X,
 } from 'lucide-react';
-import type { FeatureUpdateEntry, FeatureUpdateIconKey } from '../data/featureUpdates';
+import {
+  formatFeatureUpdateDate,
+  isWithinFeatureUpdateToastWindow,
+  type FeatureUpdateEntry,
+  type FeatureUpdateIconKey,
+} from '../data/featureUpdates';
 
 export function renderFeatureUpdateIcon(icon: FeatureUpdateIconKey, className = 'w-4 h-4') {
   switch (icon) {
@@ -41,16 +46,6 @@ export function renderFeatureUpdateIcon(icon: FeatureUpdateIconKey, className = 
     default:
       return <Sparkles className={className} strokeWidth={1.75} />;
   }
-}
-
-function formatUpdateDate(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
 }
 
 interface UpdateHistoryDrawerProps {
@@ -139,10 +134,10 @@ export const UpdateHistoryDrawer: React.FC<UpdateHistoryDrawerProps> = ({
                 id="update-history-drawer-title"
                 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate"
               >
-                What&apos;s New
+                What&apos;s New &amp; History
               </h2>
               <p className="text-[11px] text-[var(--text-secondary)] font-mono tabular-nums truncate">
-                {updates.length} updates
+                {updates.length} dated updates
                 {unreadCount > 0 ? ` · ${unreadCount} unread` : ' · all caught up'}
               </p>
             </div>
@@ -170,6 +165,7 @@ export const UpdateHistoryDrawer: React.FC<UpdateHistoryDrawerProps> = ({
           ) : (
             updates.map((entry) => {
               const isUnread = !dismissedSet.has(entry.id);
+              const isRecent48h = isWithinFeatureUpdateToastWindow(entry);
               return (
                 <article
                   key={entry.id}
@@ -190,8 +186,24 @@ export const UpdateHistoryDrawer: React.FC<UpdateHistoryDrawerProps> = ({
                       {renderFeatureUpdateIcon(entry.icon, 'w-4 h-4')}
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                        <span>{formatUpdateDate(entry.addedAt)}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                        <span>{formatFeatureUpdateDate(entry.addedAt)}</span>
+                        {entry.importance === 'minor' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-sans text-[var(--text-secondary)]">
+                              Polish
+                            </span>
+                          </>
+                        )}
+                        {isRecent48h && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-sans font-semibold text-emerald-400">
+                              Last 48h
+                            </span>
+                          </>
+                        )}
                         {isUnread && (
                           <>
                             <span aria-hidden="true">·</span>

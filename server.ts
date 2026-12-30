@@ -16,7 +16,7 @@ import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { getActiveFeatureUpdates } from './src/data/featureUpdates.ts';
+import { getAllFeatureUpdates } from './src/data/featureUpdates.ts';
 
 dotenv.config();
 
@@ -153,14 +153,14 @@ function extractPdfAndPortalLinks(text: string, groundingChunks: any[]): Array<{
 // Live Unified Feature Updates Manifest (no-store so open tabs detect updates immediately)
 app.get('/api/app-updates', (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  const active = getActiveFeatureUpdates();
-  const latest = active[0] || null;
+  const updates = getAllFeatureUpdates();
+  const latest = updates[0] || null;
   res.json({
     success: true,
     latestId: latest?.id || null,
     latestTitle: latest?.title || null,
     latestDescription: latest?.description || null,
-    updates: active,
+    updates,
     timestamp: new Date().toISOString(),
   });
 });

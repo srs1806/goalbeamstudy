@@ -4,7 +4,7 @@ import type { ActiveScreen } from '../types/tracker';
  * SINGLE SOURCE OF TRUTH — FEATURE_UPDATES REGISTRY
  * -----------------------------------------------------------------------------
  * STANDING RULE: Whenever a new feature is added in the future, PREPEND a new
- * entry to the top of `FEATURE_UPDATES` below. Both the bottom-sliding
+ * entry to the top of `FEATURE_UPDATES` below. Both the right-edge
  * WhatsNewToaster and the header Update History slide-over drawer read
  * automatically from this single array.
  *
@@ -15,6 +15,7 @@ import type { ActiveScreen } from '../types/tracker';
  * - `icon`: Icon key mapped in UpdateHistoryDrawer / WhatsNewToaster
  * - `title`: Short user-facing title
  * - `description`: Crisp 1-2 line summary
+ * - `importance`: 'major' (standalone card) | 'minor' (grouped with other small updates into one card)
  * - `tryLabel`: Action button label
  * - `action`: scroll | highlight | toggle-theme | open-modal | navigate | open-url
  */
@@ -54,8 +55,25 @@ export interface FeatureUpdateEntry {
   title: string;
   description: string;
   tryLabel: string;
+  importance?: 'major' | 'minor';
   action: FeatureUpdateAction;
 }
+
+export type FeatureUpdateToastPayload =
+  | {
+      kind: 'single';
+      id: string;
+      entry: FeatureUpdateEntry;
+      ids: string[];
+    }
+  | {
+      kind: 'group';
+      id: string;
+      title: string;
+      addedAt: string;
+      entries: FeatureUpdateEntry[];
+      ids: string[];
+    };
 
 export const FEATURE_UPDATES_DISMISSED_KEY = 'goalbeam_feature_updates_dismissed_v1';
 export const FEATURE_UPDATES_SNOOZED_KEY = 'goalbeam_feature_updates_snoozed_v1';
@@ -65,6 +83,39 @@ export const FEATURE_UPDATE_TOAST_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
   {
+    id: 'guide-preload-sync-2026-12-30',
+    addedAt: '2026-12-30T10:58:00.000Z',
+    icon: 'compass',
+    title: 'Instant Synced Website Guide',
+    description:
+      'Guide voice clips preload during startup and lock every scroll, spotlight, and live preview directly to playback.',
+    tryLabel: 'Open Guide',
+    importance: 'minor',
+    action: { type: 'open-modal', modal: 'guide' },
+  },
+  {
+    id: 'desktop-streak-flame-fix-2026-12-30',
+    addedAt: '2026-12-30T10:51:00.000Z',
+    icon: 'flame',
+    title: 'Streak Fire Wave on Desktop',
+    description:
+      'Fixed the Day Streak fire flame so it waves smoothly on laptops and big screens just like on mobile.',
+    tryLabel: 'View Streak',
+    importance: 'minor',
+    action: { type: 'highlight', selector: '.dash-streak-pill', screen: 'dashboard' },
+  },
+  {
+    id: 'grouped-bottom-right-toaster-2026-12-30',
+    addedAt: '2026-12-30T10:45:00.000Z',
+    icon: 'sparkles',
+    title: 'Grouped Bottom-Right Update Card',
+    description:
+      'Small updates bundle into one distinct bottom-right card, while major features appear separately.',
+    tryLabel: 'See History',
+    importance: 'minor',
+    action: { type: 'navigate', screen: 'dashboard' },
+  },
+  {
     id: 'subject-specific-auto-numbered-stages-2026-12-29',
     addedAt: '2026-12-29T00:00:00.000Z',
     icon: 'file-text',
@@ -72,6 +123,7 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     description:
       'Pick extras like Sample Papers, PYQs, Mock Tests, or custom items inside Customize Stages—set your count and track auto-numbered chips per subject.',
     tryLabel: 'Open Chapters',
+    importance: 'major',
     action: { type: 'navigate', screen: 'chapters' },
   },
   {
@@ -254,11 +306,27 @@ export function mergeFeatureUpdates(
   return Array.from(byId.values()).sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
 }
 
+export function formatFeatureUpdateDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function getAllFeatureUpdates(
+  extraUpdates: FeatureUpdateEntry[] = []
+): FeatureUpdateEntry[] {
+  return mergeFeatureUpdates(FEATURE_UPDATES, extraUpdates);
+}
+
 export function getActiveFeatureUpdates(
   now: number = Date.now(),
   extraUpdates: FeatureUpdateEntry[] = []
 ): FeatureUpdateEntry[] {
-  return mergeFeatureUpdates(FEATURE_UPDATES, extraUpdates).filter(
+  return getAllFeatureUpdates(extraUpdates).filter(
     (entry) => typeof entry.expiresAtMs !== 'number' || entry.expiresAtMs > now
   );
 }

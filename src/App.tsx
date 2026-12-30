@@ -47,6 +47,12 @@ import { UpdateHistoryDrawer } from './components/UpdateHistoryDrawer';
 import { WhatsNewToaster } from './components/WhatsNewToaster';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
 import { LiveOnScreenGuide, hasActiveGuideSession } from './components/LiveOnScreenGuide';
+import {
+  WEBSITE_GUIDE_STEPS,
+  preloadGuideAudioDuringEntrance,
+  resolveGuideViewerName,
+} from './data/websiteGuideSteps';
+import { preloadScreenChunk } from './utils/pagePreloader';
 import { attachScrollChoreography } from './utils/scrollChoreography';
 import { useFeatureUpdates } from './hooks/useFeatureUpdates';
 import { FEATURE_UPDATES, type FeatureUpdateEntry } from './data/featureUpdates';
@@ -402,13 +408,16 @@ export default function App() {
   } | null>(null);
   const [isUpdateHistoryOpen, setIsUpdateHistoryOpen] = useState<boolean>(false);
   const {
-    activeUpdates: featureUpdates,
+    historyUpdates: featureHistoryUpdates,
     dismissedSet: dismissedFeatureUpdateIds,
     unreadCount: unreadFeatureUpdatesCount,
     nextToastUpdate,
+    nextToastPayload,
     markAsRead: markFeatureUpdateRead,
+    markManyAsRead: markManyFeatureUpdatesRead,
     markAllAsRead: markAllFeatureUpdatesRead,
-    snoozeUpdate: snoozeFeatureUpdate,
+    snoozeMany: snoozeManyFeatureUpdates,
+    refreshLiveUpdates,
   } = useFeatureUpdates();
   const [settingsInitialSection, setSettingsInitialSection] = useState<'cloud' | 'goals' | 'alerts' | null>(null);
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
@@ -584,6 +593,23 @@ export default function App() {
   const activeProfile = trackerState.profiles.find(
     (p) => p.id === trackerState.activeProfileId
   ) || trackerState.profiles[0] || null;
+
+  // Preload Website Guide voice clips & screen chunks right during the logo loading / entrance transition
+  // so clicking Website Guide starts speaking immediately without any generation wait screen.
+  const guidePreloadKeyRef = useRef<string>('');
+  useEffect(() => {
+    const rawLang = trackerState.language || 'en';
+    const preferredGuideLang = rawLang === 'hi' ? 'hi' : 'en';
+    const viewerName = resolveGuideViewerName(activeProfile);
+    const preloadKey = `${preferredGuideLang}::${viewerName || ''}`;
+    if (guidePreloadKeyRef.current === preloadKey) return;
+    guidePreloadKeyRef.current = preloadKey;
+
+    preloadGuideAudioDuringEntrance(preferredGuideLang, viewerName);
+    WEBSITE_GUIDE_STEPS.forEach((step) => {
+      void preloadScreenChunk(step.screen);
+    });
+  }, [trackerState.language, activeProfile?.name, activeProfile?.username, activeProfile?.id]);
 
   // Bidirectional staggered one-by-one scroll choreography (left, right, bottom, fade; entrance & exit up/down)
   useEffect(() => {
@@ -1855,7 +1881,10 @@ export default function App() {
           resetScrollToTop();
           setIsLiveGuideOpen(true);
         }}
-        onOpenUpdateHistory={() => setIsUpdateHistoryOpen(true)}
+        onOpenUpdateHistory={() => {
+          refreshLiveUpdates();
+          setIsUpdateHistoryOpen(true);
+        }}
         unreadUpdatesCount={unreadFeatureUpdatesCount}
         currentLanguage={trackerState.language || 'en'}
         onLanguageChange={handleLanguageChange}
@@ -2587,9 +2616,9 @@ export default function App() {
           </aside>
         )}
 
-      {/* Bottom-Sliding "What's New" Feature Toaster (synced with FEATURE_UPDATES) */}
+      {/* Bottom-Right "What's New" Feature Dispatch Toaster (major separate, minor grouped) */}
       <WhatsNewToaster
-        update={nextToastUpdate}
+        payload={nextToastPayload}
         isPageReady={entrancePhase === 'ready' && !transitionState?.isOpen}
         isSuppressed={
           isUpdateHistoryOpen ||
@@ -2601,22 +2630,27 @@ export default function App() {
           Boolean(modeTransition) ||
           currentScreen === 'onboarding'
         }
-        onDismiss={(entry) => {
-          markFeatureUpdateRead(entry.id);
+        onDismissIds={(ids) => {
+          markManyFeatureUpdatesRead(ids);
         }}
-        onRemindLater={(entry) => {
-          snoozeFeatureUpdate(entry.id);
+        onRemindLaterIds={(ids) => {
+          snoozeManyFeatureUpdates(ids);
         }}
-        onTryIt={(entry) => {
+        onTryEntry={(entry) => {
           markFeatureUpdateRead(entry.id);
           executeFeatureUpdateAction(entry);
+        }}
+        onOpenHistory={(ids) => {
+          markManyFeatureUpdatesRead(ids);
+          refreshLiveUpdates();
+          setIsUpdateHistoryOpen(true);
         }}
       />
 
       {/* Right Slide-Over Update History Drawer (synced with FEATURE_UPDATES) */}
       <UpdateHistoryDrawer
         isOpen={isUpdateHistoryOpen}
-        updates={featureUpdates}
+        updates={featureHistoryUpdates}
         dismissedSet={dismissedFeatureUpdateIds}
         unreadCount={unreadFeatureUpdatesCount}
         onClose={() => setIsUpdateHistoryOpen(false)}

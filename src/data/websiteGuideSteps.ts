@@ -6,7 +6,10 @@
  * updates this interactive tour with zero stale hardcoded steps.
  */
 import { ActiveScreen, ThemeMode } from '../types/tracker';
-import { GuideVoiceLanguage } from '../utils/guideTtsClient';
+import {
+  GuideVoiceLanguage,
+  enqueueGuideAudioPrefetch,
+} from '../utils/guideTtsClient';
 import { SITE_CATALOG, SiteSectionDefinition } from './siteManifest';
 
 export interface GuideDemoActions {
@@ -24,7 +27,16 @@ export interface GuideStepDefinition {
   title: Record<GuideVoiceLanguage, string>;
   pointerLabel: Record<GuideVoiceLanguage, string>;
   getNarration: (lang: GuideVoiceLanguage, viewerName: string | null) => string;
-  runDemo?: (actions: GuideDemoActions, durationMs: number) => (() => void) | void;
+  /**
+   * Synchronized live demo callback driven directly from real audio playback progress (0..1).
+   * Ensures every visual action (theme toggle, Extras Vault expand, etc.) happens simultaneously
+   * with the exact phrase being spoken—never early, never late, and never drifting on pause.
+   */
+  syncDemoProgress?: (
+    actions: GuideDemoActions,
+    progress01: number,
+    fired: Set<string>
+  ) => void;
 }
 
 const GENERIC_PLACEHOLDER_NAMES = new Set([
@@ -72,39 +84,35 @@ export function resolveGuideViewerName(profile?: {
   return null;
 }
 
-function attachSectionDemo(
+function attachSectionSyncDemo(
   demoType: SiteSectionDefinition['demoType']
-): GuideStepDefinition['runDemo'] | undefined {
+): GuideStepDefinition['syncDemoProgress'] | undefined {
   if (demoType === 'themes') {
-    return (actions, durationMs) => {
-      const dur = Math.max(3600, durationMs || 5200);
-      const t1 = window.setTimeout(() => actions.previewTheme('light'), Math.round(dur * 0.2));
-      const t2 = window.setTimeout(() => actions.previewTheme('dark'), Math.round(dur * 0.56));
-      const tRestore = window.setTimeout(() => actions.restoreTheme(), Math.round(dur * 0.82));
-      return () => {
-        window.clearTimeout(t1);
-        window.clearTimeout(t2);
-        window.clearTimeout(tRestore);
+    return (actions, progress01, fired) => {
+      if (progress01 >= 0.14 && !fired.has('pearl')) {
+        fired.add('pearl');
+        actions.previewTheme('light');
+      }
+      if (progress01 >= 0.42 && !fired.has('dusk')) {
+        fired.add('dusk');
+        actions.previewTheme('dark');
+      }
+      if (progress01 >= 0.7 && !fired.has('restore')) {
+        fired.add('restore');
         actions.restoreTheme();
-      };
+      }
     };
   }
   if (demoType === 'extras') {
-    return (actions, durationMs) => {
-      const dur = Math.max(3400, durationMs || 4600);
-      const tExpand = window.setTimeout(
-        () => actions.setExtrasExpanded(true),
-        Math.round(dur * 0.16)
-      );
-      const tCollapse = window.setTimeout(
-        () => actions.setExtrasExpanded(false),
-        Math.round(dur * 0.82)
-      );
-      return () => {
-        window.clearTimeout(tExpand);
-        window.clearTimeout(tCollapse);
+    return (actions, progress01, fired) => {
+      if (progress01 >= 0.08 && !fired.has('open')) {
+        fired.add('open');
+        actions.setExtrasExpanded(true);
+      }
+      if (progress01 >= 0.9 && !fired.has('close')) {
+        fired.add('close');
         actions.setExtrasExpanded(false);
-      };
+      }
     };
   }
   return undefined;
@@ -153,7 +161,72 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = SITE_CATALOG.sections.
 
         return base;
       },
-      runDemo: attachSectionDemo(section.demoType),
+      syncDemoProgress: attachSectionSyncDemo(section.demoType),
     };
   }
 );
+
+/**
+ * Warms Website Guide audio during app startup / logo entrance transition so clicking
+ * Website Guide starts immediately without waiting on AI voice generation.
+ * Priority:
+ *  0 -> Opening step in preferred language
+ *  1 -> Opening step in the other two languages (instant start no matter what user picks)
+ *  2+ -> Remaining steps in preferred language
+ */
+export function preloadGuideAudioDuringEntrance(
+  preferredLang: GuideVoiceLanguage,
+  viewerName: string | null
+): void {
+  const firstStep = WEBSITE_GUIDE_STEPS[0];
+  if (!firstStep) return;
+
+  enqueueGuideAudioPrefetch(
+    preferredLang,
+    firstStep.id,
+    firstStep.getNarration(preferredLang, viewerName),
+    0
+  );
+
+  const allLangs: GuideVoiceLanguage[] = ['en', 'hi', 'hinglish'];
+  for (const lang of allLangs) {
+    if (lang === preferredLang) continue;
+    enqueueGuideAudioPrefetch(
+      lang,
+      firstStep.id,
+      firstStep.getNarration(lang, viewerName),
+      1
+    );
+  }
+
+  for (let i = 1; i < WEBSITE_GUIDE_STEPS.length; i++) {
+    const step = WEBSITE_GUIDE_STEPS[i];
+    if (!step) continue;
+    enqueueGuideAudioPrefetch(
+      preferredLang,
+      step.id,
+      step.getNarration(preferredLang, viewerName),
+      10 + i
+    );
+  }
+}
+
+/**
+ * Promotes the remaining steps for the language the user actually selected.
+ */
+export function prioritizeGuideLanguageAudio(
+  activeLang: GuideVoiceLanguage,
+  viewerName: string | null,
+  fromStepIndex = 0
+): void {
+  for (let i = Math.max(0, fromStepIndex); i < WEBSITE_GUIDE_STEPS.length; i++) {
+    const step = WEBSITE_GUIDE_STEPS[i];
+    if (!step) continue;
+    enqueueGuideAudioPrefetch(
+      activeLang,
+      step.id,
+      step.getNarration(activeLang, viewerName),
+      i - fromStepIndex
+    );
+  }
+}

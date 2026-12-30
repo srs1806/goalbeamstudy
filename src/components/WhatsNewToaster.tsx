@@ -1,35 +1,41 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Clock, X } from 'lucide-react';
-import type { FeatureUpdateEntry } from '../data/featureUpdates';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { ArrowRight, Clock, Layers, X } from 'lucide-react';
+import {
+  formatFeatureUpdateDate,
+  type FeatureUpdateEntry,
+  type FeatureUpdateToastPayload,
+} from '../data/featureUpdates';
 import { renderFeatureUpdateIcon } from './UpdateHistoryDrawer';
 
 interface WhatsNewToasterProps {
-  update: FeatureUpdateEntry | null;
+  payload: FeatureUpdateToastPayload | null;
   isPageReady: boolean;
   isSuppressed?: boolean;
-  onDismiss: (entry: FeatureUpdateEntry) => void;
-  onRemindLater: (entry: FeatureUpdateEntry) => void;
-  onTryIt: (entry: FeatureUpdateEntry) => void;
+  onDismissIds: (ids: string[]) => void;
+  onRemindLaterIds: (ids: string[]) => void;
+  onTryEntry: (entry: FeatureUpdateEntry) => void;
+  onOpenHistory: (ids: string[]) => void;
 }
 
 const REVEAL_DELAY_MS = 900;
 
 /**
- * Bottom-sliding "What's New" feature toast driven directly from FEATURE_UPDATES.
- * - Waits ~900ms after the page reveal finishes before sliding in.
- * - Automatically hides while any modal, drawer, or full-screen overlay is open.
- * - Shifts upward cleanly whenever the OfflineIndicator bar is visible.
+ * Bottom-right docked "What's New" release dispatch driven from FEATURE_UPDATES.
+ * - Always anchored cleanly in the bottom-right corner above BottomNav.
+ * - Slides smoothly in from the right edge using a deliberately inverted
+ *   warm-cream / midnight-amber palette so it stands out from both themes.
+ * - Shows major updates as standalone cards and groups multiple minor updates
+ *   together into a single compact card.
  */
 export const WhatsNewToaster: React.FC<WhatsNewToasterProps> = ({
-  update,
+  payload,
   isPageReady,
   isSuppressed = false,
-  onDismiss,
-  onRemindLater,
-  onTryIt,
+  onDismissIds,
+  onRemindLaterIds,
+  onTryEntry,
+  onOpenHistory,
 }) => {
-  const isOnline = useOnlineStatus();
   const [delayPassed, setDelayPassed] = useState(false);
   const [domModalOpen, setDomModalOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -67,10 +73,10 @@ export const WhatsNewToaster: React.FC<WhatsNewToasterProps> = ({
 
   useEffect(() => {
     setIsClosing(false);
-  }, [update?.id]);
+  }, [payload?.id]);
 
-  const shouldShow = Boolean(update && isPageReady && delayPassed && !isSuppressed && !domModalOpen);
-  if (!shouldShow || !update) return null;
+  const shouldShow = Boolean(payload && isPageReady && delayPassed && !isSuppressed && !domModalOpen);
+  if (!shouldShow || !payload) return null;
 
   const runAction = (cb: () => void) => {
     if (isClosing) return;
@@ -80,87 +86,149 @@ export const WhatsNewToaster: React.FC<WhatsNewToasterProps> = ({
       return;
     }
     setIsClosing(true);
-    window.setTimeout(cb, 190);
+    window.setTimeout(cb, 210);
   };
 
-  // Shift cleanly above the persistent bottom navigation bar (and higher when OfflineIndicator is active)
-  const bottomPositionClass = isOnline
-    ? 'bottom-[calc(82px+env(safe-area-inset-bottom))] sm:bottom-[86px]'
-    : 'bottom-[calc(132px+env(safe-area-inset-bottom))] sm:bottom-[138px]';
+  const isGroup = payload.kind === 'group';
+  const kickerLabel = isGroup
+    ? "What's New"
+    : payload.entry.importance === 'minor'
+    ? 'Small Update'
+    : 'Major Update';
+  const dateIso = isGroup ? payload.addedAt : payload.entry.addedAt;
+  const headingText = isGroup ? payload.title : payload.entry.title;
 
   return (
     <aside
-      key={update.id}
+      key={payload.id}
       role="status"
       aria-live="polite"
       aria-labelledby="whats-new-toaster-title"
-      className={`fixed ${bottomPositionClass} right-3 left-3 sm:left-auto sm:right-5 z-[126] sm:w-[392px] pointer-events-none transition-[bottom] duration-250 ease-out motion-reduce:transition-none`}
+      className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] sm:bottom-[82px] right-0 z-[126] w-[min(380px,calc(100vw-16px))] pointer-events-none"
     >
       <div
-        className={`pointer-events-auto relative w-full rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-[0_18px_45px_-12px_rgba(0,0,0,0.55)] overflow-hidden text-[var(--text-primary)] ${
+        className={`pointer-events-auto relative w-full rounded-l-2xl rounded-r-none overflow-hidden whats-new-dispatch-card ${
           isClosing
-            ? 'toaster-grade-exit motion-reduce:animate-none'
-            : 'toaster-grade-enter motion-reduce:animate-none'
+            ? 'toaster-right-exit motion-reduce:animate-none'
+            : 'toaster-right-enter motion-reduce:animate-none'
         }`}
       >
+        {/* Top accent band with a single smooth sheen sweep */}
         <div
           aria-hidden="true"
-          className="h-0.5 w-full bg-[var(--accent-primary)]/85"
-        />
+          className="relative h-1.5 w-full overflow-hidden whats-new-dispatch-band"
+        >
+          <span
+            aria-hidden="true"
+            className="block h-full w-1/3 bg-white/60 toaster-top-sheen"
+          />
+        </div>
 
-        <div className="p-3.5 sm:p-4 space-y-3">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[var(--bg-elevated)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
-                {renderFeatureUpdateIcon(update.icon, 'w-4 h-4')}
+        <div className="p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 whats-new-dispatch-icon">
+                {isGroup ? (
+                  <Layers className="w-4 h-4" strokeWidth={2} />
+                ) : (
+                  renderFeatureUpdateIcon(payload.entry.icon, 'w-4 h-4')
+                )}
               </div>
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-[11px] font-semibold text-[var(--accent-primary)]">
-                  What&apos;s New
+
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] leading-none">
+                  <span className="font-bold tracking-tight whats-new-dispatch-kicker">
+                    {kickerLabel}
+                  </span>
+                  <span aria-hidden="true" className="whats-new-dispatch-date">
+                    ·
+                  </span>
+                  <span className="font-mono tabular-nums whats-new-dispatch-date">
+                    {formatFeatureUpdateDate(dateIso)}
+                  </span>
                 </div>
+
                 <h2
                   id="whats-new-toaster-title"
-                  className="text-sm font-extrabold text-[var(--text-primary)] leading-snug"
+                  className="text-[15px] font-bold leading-snug tracking-tight whats-new-dispatch-title"
                 >
-                  {update.title}
+                  {headingText}
                 </h2>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  {update.description}
-                </p>
+
+                {!isGroup && (
+                  <p className="text-[12.5px] leading-relaxed whats-new-dispatch-desc">
+                    {payload.entry.description}
+                  </p>
+                )}
               </div>
             </div>
 
             <button
               type="button"
               disabled={isClosing}
-              onClick={() => runAction(() => onDismiss(update))}
+              onClick={() => runAction(() => onDismissIds(payload.ids))}
               title="Dismiss update"
               aria-label="Dismiss update"
-              className="min-w-[34px] min-h-[34px] rounded-lg bg-[var(--bg-elevated)] hover:border-rose-400 border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-rose-400 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-150 whats-new-dispatch-close"
             >
-              <X className="w-4 h-4" strokeWidth={1.75} />
+              <X className="w-4 h-4" strokeWidth={2} />
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          {isGroup && (
+            <ul className="max-h-[168px] overflow-y-auto space-y-1.5 pr-0.5">
+              {payload.entries.map((entry) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    disabled={isClosing}
+                    onClick={() => runAction(() => onTryEntry(entry))}
+                    className="w-full text-left px-2.5 py-2 rounded-lg flex items-start gap-2.5 cursor-pointer transition-colors duration-150 whats-new-dispatch-snooze"
+                  >
+                    <span className="mt-0.5 shrink-0 whats-new-dispatch-kicker">
+                      {renderFeatureUpdateIcon(entry.icon, 'w-3.5 h-3.5')}
+                    </span>
+                    <span className="min-w-0 flex-1 space-y-0.5">
+                      <span className="block text-xs font-bold leading-snug whats-new-dispatch-title truncate">
+                        {entry.title}
+                      </span>
+                      <span className="block text-[11px] leading-snug whats-new-dispatch-desc line-clamp-2">
+                        {entry.description}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex items-center justify-between gap-2.5 pt-3 whats-new-dispatch-footer">
             <button
               type="button"
               disabled={isClosing}
-              onClick={() => runAction(() => onRemindLater(update))}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              onClick={() => runAction(() => onRemindLaterIds(payload.ids))}
+              className="min-h-[38px] px-3 py-1.5 rounded-lg font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150 whitespace-nowrap shrink-0 whats-new-dispatch-snooze"
             >
-              <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-              <span>Remind Me Later</span>
+              <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
+              <span>Remind Later</span>
             </button>
 
             <button
               type="button"
               disabled={isClosing}
-              onClick={() => runAction(() => onTryIt(update))}
-              className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity whitespace-nowrap"
+              onClick={() =>
+                runAction(() => {
+                  if (isGroup) {
+                    onOpenHistory(payload.ids);
+                  } else {
+                    onTryEntry(payload.entry);
+                  }
+                })
+              }
+              className="min-h-[38px] px-4 py-1.5 rounded-lg font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150 whitespace-nowrap shrink-0 whats-new-dispatch-cta"
             >
-              <span>{update.tryLabel || 'Try It'}</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+              <span>{isGroup ? 'View All' : payload.entry.tryLabel || 'Try It'}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
             </button>
           </div>
         </div>

@@ -34,6 +34,7 @@ interface PrefetchQueueItem {
 const prefetchQueue: PrefetchQueueItem[] = [];
 const queuedKeys = new Set<string>();
 let isPrefetchRunning = false;
+let lastFetchWasCacheHit = true;
 
 /**
  * Returns (and creates if needed) the persistent AudioContext used as a backup decoder.
@@ -443,7 +444,7 @@ async function requestGuideTtsFromEndpoint(
   stepId: string,
   spokenText: string,
   outerSignal?: AbortSignal
-): Promise<{ blob?: Blob; missingRoute?: boolean }> {
+): Promise<{ blob?: Blob; missingRoute?: boolean; cacheHit?: boolean }> {
   const controller = new AbortController();
   let timedOut = false;
   const onOuterAbort = () => controller.abort();
@@ -511,7 +512,9 @@ async function requestGuideTtsFromEndpoint(
     if (!blob || blob.size <= 44) {
       throw new Error('Empty WAV blob received');
     }
-    return { blob };
+    const cacheHeader = (res.headers.get('x-guide-tts-cache') || '').toLowerCase();
+    const cacheHit = cacheHeader.startsWith('hit');
+    return { blob, cacheHit };
   } catch (err: any) {
     if (outerSignal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
@@ -541,12 +544,14 @@ export async function fetchGuideSpeechBlob(
 
   const memBlob = memoryBlobCache.get(key);
   if (memBlob) {
+    lastFetchWasCacheHit = true;
     saveToMemoryCache(key, memBlob);
     return memBlob;
   }
 
   const persistentBlob = await readFromBrowserCacheStorage(key);
   if (persistentBlob) {
+    lastFetchWasCacheHit = true;
     saveToMemoryCache(key, persistentBlob);
     return persistentBlob;
   }
@@ -605,6 +610,7 @@ export async function fetchGuideSpeechBlob(
               break;
             }
             if (result.blob) {
+              lastFetchWasCacheHit = Boolean(result.cacheHit);
               saveToMemoryCache(key, result.blob);
               void writeToBrowserCacheStorage(key, result.blob);
               return result.blob;
@@ -679,17 +685,36 @@ async function pumpPrefetchQueue(): Promise<void> {
       if (!next) break;
       queuedKeys.delete(next.key);
 
+      lastFetchWasCacheHit = false;
       try {
         await fetchGuideSpeechBlob(next.lang, next.stepId, next.text);
       } catch {
         // Ignore background prefetch errors silently
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      // Cache hits advance almost instantly; fresh upstream synthesis waits ~520ms
+      const paceMs = lastFetchWasCacheHit ? 45 : 520;
+      await new Promise((resolve) => setTimeout(resolve, paceMs));
     }
   } finally {
     isPrefetchRunning = false;
   }
+}
+
+export async function hasCachedGuideSpeechBlob(
+  lang: GuideVoiceLanguage,
+  rawText: string
+): Promise<boolean> {
+  const spokenText = sanitizeGuideSpeechText(rawText, lang);
+  if (!spokenText) return false;
+  const key = await hashCacheKey(lang, spokenText);
+  if (memoryBlobCache.has(key)) return true;
+  const stored = await readFromBrowserCacheStorage(key);
+  if (stored) {
+    saveToMemoryCache(key, stored);
+    return true;
+  }
+  return false;
 }
 
 export function enqueueGuideAudioPrefetch(
@@ -702,8 +727,21 @@ export function enqueueGuideAudioPrefetch(
   const spokenText = sanitizeGuideSpeechText(rawText, lang);
   if (!spokenText) return;
 
-  void hashCacheKey(lang, spokenText).then((key) => {
-    if (memoryBlobCache.has(key) || queuedKeys.has(key)) return;
+  void hashCacheKey(lang, spokenText).then(async (key) => {
+    if (memoryBlobCache.has(key)) return;
+    if (queuedKeys.has(key)) {
+      // Promote priority if already queued
+      const existing = prefetchQueue.find((item) => item.key === key);
+      if (existing && priority < existing.priority) {
+        existing.priority = priority;
+      }
+      return;
+    }
+    const cached = await readFromBrowserCacheStorage(key);
+    if (cached) {
+      saveToMemoryCache(key, cached);
+      return;
+    }
     queuedKeys.add(key);
     prefetchQueue.push({ key, lang, stepId, text: rawText, priority });
     void pumpPrefetchQueue();

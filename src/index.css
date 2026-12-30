@@ -748,6 +748,7 @@ body {
 
 .fire-flame-movement {
   animation: flame-dance 1.35s ease-in-out infinite;
+  transform-box: view-box;
   transform-origin: center bottom;
   display: inline-block;
   will-change: transform;
@@ -1726,9 +1727,9 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     scroll-behavior: auto !important;
   }
 
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *),
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *)::before,
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *)::after {
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.fire-flame-shell):not(.fire-flame-shell *),
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.fire-flame-shell):not(.fire-flame-shell *)::before,
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.fire-flame-shell):not(.fire-flame-shell *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1767,17 +1768,37 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     animation: none !important;
   }
 
-  /* Keep the tiny streak flame gently swaying even when OS reduced-motion is enabled */
-  .fire-flame-movement {
-    animation: flame-gentle-sway 2.2s ease-in-out infinite !important;
+  /* Keep the streak flame visibly waving on desktop/laptops even if OS reduced-motion is enabled */
+  .fire-flame-shell .fire-flame-movement {
+    animation-name: flame-dance !important;
+    animation-duration: 1.45s !important;
+    animation-timing-function: ease-in-out !important;
+    animation-iteration-count: infinite !important;
   }
 
-  .fire-tongue-left {
-    animation: tongue-left-flicker 2.4s ease-in-out infinite alternate !important;
+  .fire-flame-shell .fire-tongue-outer {
+    animation-duration: 1.25s !important;
+    animation-iteration-count: infinite !important;
   }
 
-  .fire-tongue-right {
-    animation: tongue-right-flicker 2.6s ease-in-out infinite alternate !important;
+  .fire-flame-shell .fire-tongue-left {
+    animation-duration: 1.1s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .fire-flame-shell .fire-tongue-right {
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .fire-flame-shell .fire-tongue-mid {
+    animation-duration: 0.95s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .fire-flame-shell .fire-tongue-core {
+    animation-duration: 0.78s !important;
+    animation-iteration-count: infinite !important;
   }
 
   [data-scroll-dir] {
@@ -2125,47 +2146,169 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
 @media (prefers-reduced-motion: reduce) {
   .gb-guide-spotlight,
   .gb-voice-wave i,
-  .toaster-grade-enter,
-  .toaster-grade-exit,
-  .toaster-accent-shimmer {
+  .toaster-right-enter,
+  .toaster-right-exit,
+  .toaster-top-sheen {
     animation: none !important;
   }
 }
 
 /* ============================================================================
-   BOTTOM-CORNER TOASTER ENTRANCE ("Toaster Grade" Spring Pop-Up)
+   RIGHT-SIDE "WHAT'S NEW" DISPATCH TOASTER (Deliberate Inverted Contrast)
+   Uses warm parchment ink over Dusk (dark) and deep midnight slate + amber
+   over Pearl (light) so update alerts never blend into standard app cards.
    ============================================================================ */
-@keyframes toaster-grade-pop {
+:root,
+html.dark {
+  --wn-surface: #fff8ea;
+  --wn-surface-bg: linear-gradient(155deg, #fffdf8 0%, #f8ebd3 100%);
+  --wn-surface-subtle: #efe0c4;
+  --wn-border: #d8bc90;
+  --wn-divider: rgba(160, 120, 68, 0.28);
+  --wn-ink: #1a140e;
+  --wn-ink-secondary: #463b30;
+  --wn-ink-muted: #6f5e4b;
+  --wn-accent: #c2410c;
+  --wn-accent-hover: #9a3412;
+  --wn-accent-band: linear-gradient(90deg, #c2410c 0%, #ea580c 58%, #f59e0b 100%);
+  --wn-accent-ink: #fffaf0;
+  --wn-icon-bg: #fde5cf;
+  --wn-icon-border: #edb182;
+  --wn-shadow: -18px 22px 48px -10px rgba(0, 0, 0, 0.72), -1px 0 0 rgba(234, 88, 12, 0.28);
+  --wn-focus-ring: rgba(194, 65, 12, 0.45);
+}
+
+html.theme-light {
+  --wn-surface: #121726;
+  --wn-surface-bg: linear-gradient(155deg, #1b2236 0%, #0e121d 100%);
+  --wn-surface-subtle: #252e45;
+  --wn-border: rgba(245, 158, 11, 0.42);
+  --wn-divider: rgba(245, 158, 11, 0.22);
+  --wn-ink: #fff8ea;
+  --wn-ink-secondary: #e2d8c5;
+  --wn-ink-muted: #b7aa94;
+  --wn-accent: #f59e0b;
+  --wn-accent-hover: #fbbf24;
+  --wn-accent-band: linear-gradient(90deg, #f59e0b 0%, #fbbf24 58%, #ea580c 100%);
+  --wn-accent-ink: #121726;
+  --wn-icon-bg: rgba(245, 158, 11, 0.18);
+  --wn-icon-border: rgba(245, 158, 11, 0.48);
+  --wn-shadow: -18px 22px 46px -12px rgba(15, 23, 42, 0.56), -1px 0 0 rgba(245, 158, 11, 0.35);
+  --wn-focus-ring: rgba(245, 158, 11, 0.5);
+}
+
+.whats-new-dispatch-card {
+  background-color: var(--wn-surface);
+  background-image: var(--wn-surface-bg);
+  color: var(--wn-ink);
+  border-top: 1px solid var(--wn-border);
+  border-bottom: 1px solid var(--wn-border);
+  border-left: 1px solid var(--wn-border);
+  border-right: 0;
+  box-shadow: var(--wn-shadow);
+}
+
+.whats-new-dispatch-band {
+  background: var(--wn-accent-band);
+}
+
+.whats-new-dispatch-icon {
+  background-color: var(--wn-icon-bg);
+  border: 1px solid var(--wn-icon-border);
+  color: var(--wn-accent);
+}
+
+.whats-new-dispatch-kicker {
+  color: var(--wn-accent);
+}
+
+.whats-new-dispatch-date {
+  color: var(--wn-ink-muted);
+}
+
+.whats-new-dispatch-title {
+  color: var(--wn-ink);
+}
+
+.whats-new-dispatch-desc {
+  color: var(--wn-ink-secondary);
+}
+
+.whats-new-dispatch-footer {
+  border-top: 1px solid var(--wn-divider);
+}
+
+.whats-new-dispatch-close {
+  background-color: var(--wn-surface-subtle);
+  border: 1px solid var(--wn-border);
+  color: var(--wn-ink-secondary);
+}
+
+.whats-new-dispatch-close:hover {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
+html.theme-light .whats-new-dispatch-close:hover {
+  color: #fda4af;
+  border-color: #fb7185;
+}
+
+.whats-new-dispatch-snooze {
+  background-color: transparent;
+  border: 1px solid var(--wn-border);
+  color: var(--wn-ink-secondary);
+}
+
+.whats-new-dispatch-snooze:hover {
+  background-color: var(--wn-surface-subtle);
+  color: var(--wn-ink);
+  border-color: var(--wn-accent);
+}
+
+.whats-new-dispatch-cta {
+  background-color: var(--wn-accent);
+  color: var(--wn-accent-ink);
+}
+
+.whats-new-dispatch-cta:hover {
+  background-color: var(--wn-accent-hover);
+}
+
+.whats-new-dispatch-close:focus-visible,
+.whats-new-dispatch-snooze:focus-visible,
+.whats-new-dispatch-cta:focus-visible {
+  outline: 2px solid var(--wn-focus-ring);
+  outline-offset: 2px;
+}
+
+@keyframes toaster-slide-from-right {
   0% {
     opacity: 0;
-    transform: translate3d(0, calc(100% + 28px), 0) scale(0.92);
+    transform: translate3d(calc(100% + 28px), 0, 0);
   }
-  65% {
+  70% {
     opacity: 1;
-    transform: translate3d(0, -6px, 0) scale(1.012);
-  }
-  84% {
-    opacity: 1;
-    transform: translate3d(0, 2px, 0) scale(0.996);
+    transform: translate3d(-6px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes toaster-grade-drop {
+@keyframes toaster-slide-to-right {
   0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, 26px, 0) scale(0.95);
+    transform: translate3d(calc(100% + 24px), 0, 0);
   }
 }
 
-@keyframes toaster-rim-sweep {
+@keyframes toaster-top-sweep {
   0% {
     transform: translate3d(-100%, 0, 0);
   }
@@ -2174,20 +2317,20 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
   }
 }
 
-.toaster-grade-enter {
-  transform-origin: bottom right;
-  animation: toaster-grade-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+.toaster-right-enter {
+  transform-origin: center right;
+  animation: toaster-slide-from-right 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
-.toaster-grade-exit {
-  transform-origin: bottom right;
-  animation: toaster-grade-drop 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+.toaster-right-exit {
+  transform-origin: center right;
+  animation: toaster-slide-to-right 0.22s cubic-bezier(0.4, 0, 1, 1) both;
   will-change: transform, opacity;
 }
 
-.toaster-accent-shimmer {
-  animation: toaster-rim-sweep 1.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.15s both;
+.toaster-top-sheen {
+  animation: toaster-top-sweep 1.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.18s both;
 }
 
 /* ============================================================================
