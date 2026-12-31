@@ -1,396 +1,230 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ThemeMode } from '../types/tracker';
-import { getThemeIdentity } from '../data/themesCatalog';
-import { Logo } from './Logo';
-
-export type ModeTransitionPhase =
-  | 'launching'
-  | 'shine'
-  | 'settle'
-  | 'returning'
-  | 'handoff';
 
 export interface ActiveModeTransition {
   key: number;
   fromTheme: ThemeMode;
   targetTheme: ThemeMode;
-  phase: ModeTransitionPhase;
-  isCrossFaded: boolean;
-  baseSize: number;
-  startDx: number;
-  startDy: number;
-  startScale: number;
-  endDx: number;
-  endDy: number;
-  endScale: number;
+  durationMs: number;
 }
 
 interface ThemeTransitionOverlayProps {
   transition: ActiveModeTransition | null;
 }
 
+interface RainParticle {
+  x: number;
+  y: number;
+  speedY: number;
+  driftX: number;
+  size: number;
+  streakLen: number;
+  alpha: number;
+  isStreak: boolean;
+  delay: number;
+  phase: number;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
 export const ThemeTransitionOverlay: React.FC<ThemeTransitionOverlayProps> = ({ transition }) => {
-  const uid = useId().replace(/:/g, '');
-  const [hasLaunchedFrame, setHasLaunchedFrame] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!transition) {
-      setHasLaunchedFrame(false);
-      return;
-    }
-    setHasLaunchedFrame(false);
-    let innerRaf = 0;
-    const outerRaf = window.requestAnimationFrame(() => {
-      innerRaf = window.requestAnimationFrame(() => {
-        setHasLaunchedFrame(true);
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(outerRaf);
-      if (innerRaf) window.cancelAnimationFrame(innerRaf);
+    if (!transition) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const totalMs = Math.max(4000, Math.min(5000, transition.durationMs || 4500));
+    const fromLight = transition.fromTheme === 'light';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-  }, [transition?.key]);
+
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+
+    // Dense yet silky 60fps field of white falling rain streaks + luminous droplet motes
+    const areaFactor = Math.min(1.45, Math.max(0.7, (width * height) / (1280 * 720)));
+    const count = Math.round(170 * areaFactor);
+    const particles: RainParticle[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const isStreak = Math.random() < 0.52;
+      const depth = Math.random();
+      particles.push({
+        x: Math.random() * width,
+        y: -Math.random() * height * 0.65 - 20,
+        speedY: (isStreak ? 340 : 190) + depth * (isStreak ? 420 : 250),
+        driftX: (Math.random() - 0.5) * 18,
+        size: isStreak ? 1.1 + depth * 1.45 : 1.4 + depth * 3.1,
+        streakLen: isStreak ? 16 + depth * 38 : 0,
+        alpha: 0.42 + depth * 0.56,
+        isStreak,
+        delay: Math.random() * 0.42, // Staggered arrival from top over opening wave
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    const startTime = performance.now();
+    let lastTime = startTime;
+    let rafId = 0;
+    let active = true;
+
+    const render = (now: number) => {
+      if (!active) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      const elapsed = now - startTime;
+      const p = Math.min(1, elapsed / totalMs);
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Cover phase (0.00 -> 0.48): white particle rain & soft veil descend from top to cover full page
+      // Hold peak  (0.48 -> 0.56): full screen covered while mode switches smoothly underneath
+      // Clear phase(0.56 -> 1.00): curtain & particles soften downward to reveal the new mode
+      let coverBottomY = height;
+      let veilAlpha = 0;
+      let globalFade = 1;
+
+      if (p < 0.48) {
+        const coverP = easeInOutCubic(p / 0.48);
+        coverBottomY = coverP * (height + 140);
+        veilAlpha = Math.min(0.86, coverP * 0.94);
+      } else if (p < 0.56) {
+        coverBottomY = height + 140;
+        veilAlpha = 0.86;
+      } else {
+        const outP = easeInOutCubic((p - 0.56) / 0.44);
+        coverBottomY = height + 140;
+        veilAlpha = 0.86 * (1 - outP);
+        globalFade = Math.max(0, 1 - outP * 1.05);
+      }
+
+      // Descending luminous white veil gradient sweeping from top to cover the whole website
+      if (veilAlpha > 0.005) {
+        const grad = ctx.createLinearGradient(0, 0, 0, Math.max(60, coverBottomY));
+        const baseTop = fromLight && p < 0.52 ? 'rgba(241, 248, 255,' : 'rgba(255, 255, 255,';
+        const baseMid = fromLight && p < 0.52 ? 'rgba(226, 238, 250,' : 'rgba(244, 249, 255,';
+
+        if (p < 0.56) {
+          grad.addColorStop(0, `${baseTop} ${(veilAlpha * 0.98).toFixed(3)})`);
+          grad.addColorStop(0.58, `${baseMid} ${(veilAlpha * 0.86).toFixed(3)})`);
+          grad.addColorStop(0.84, `rgba(255, 255, 255, ${(veilAlpha * 0.46).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        } else {
+          // On reveal, clear gently from the top downward like passing rain
+          const clearTop = easeInOutCubic((p - 0.56) / 0.44);
+          grad.addColorStop(0, `rgba(255, 255, 255, ${(veilAlpha * (1 - clearTop * 0.72)).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(248, 252, 255, ${(veilAlpha * 0.92).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(255, 255, 255, ${(veilAlpha * 0.4).toFixed(3)})`);
+        }
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, Math.min(height, coverBottomY));
+      }
+
+      // Draw crisp white rain streaks and glowing circular particles
+      const showShadow = fromLight && p < 0.54;
+      ctx.save();
+      ctx.lineCap = 'round';
+      if (showShadow) {
+        ctx.shadowColor = 'rgba(148, 184, 224, 0.55)';
+        ctx.shadowBlur = 7;
+      } else {
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.75)';
+        ctx.shadowBlur = 6;
+      }
+
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        if (p < pt.delay) continue;
+
+        pt.y += pt.speedY * dt;
+        pt.x += (pt.driftX + Math.sin(elapsed * 0.002 + pt.phase) * 14) * dt;
+
+        // Respawn at top while still actively raining (stops spawning near final dissolve)
+        if (pt.y - pt.streakLen > height + 30) {
+          if (p < 0.72) {
+            pt.y = -Math.random() * 80 - pt.streakLen;
+            pt.x = Math.random() * width;
+          } else {
+            continue;
+          }
+        }
+        if (pt.x < -20) pt.x = width + 20;
+        if (pt.x > width + 20) pt.x = -20;
+
+        // Subtle fade-in near top edge and smooth fade-out at end
+        const edgeIn = Math.min(1, Math.max(0, (pt.y + 40) / 80));
+        const alpha = pt.alpha * edgeIn * globalFade;
+        if (alpha <= 0.01) continue;
+
+        if (pt.isStreak) {
+          const streakGrad = ctx.createLinearGradient(
+            pt.x,
+            pt.y - pt.streakLen,
+            pt.x,
+            pt.y
+          );
+          streakGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          streakGrad.addColorStop(0.55, `rgba(255, 255, 255, ${(alpha * 0.65).toFixed(3)})`);
+          streakGrad.addColorStop(1, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+          ctx.strokeStyle = streakGrad;
+          ctx.lineWidth = pt.size;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y - pt.streakLen);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+
+      if (p < 1 && active) {
+        rafId = window.requestAnimationFrame(render);
+      } else {
+        ctx.clearRect(0, 0, width, height);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(render);
+
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, [transition?.key, transition?.fromTheme, transition?.targetTheme, transition?.durationMs]);
 
   if (!transition) return null;
 
-  const {
-    fromTheme,
-    targetTheme,
-    phase,
-    isCrossFaded,
-    baseSize,
-    startDx,
-    startDy,
-    startScale,
-    endDx,
-    endDy,
-    endScale,
-  } = transition;
-
-  const fromOpt = getThemeIdentity(fromTheme).optical;
-  const toOpt = getThemeIdentity(targetTheme).optical;
-
-  const isRisingOrAtCenter =
-    phase === 'launching' || phase === 'shine' || phase === 'settle';
-  const isStarMounted =
-    phase === 'shine' || phase === 'settle' || phase === 'returning' || phase === 'handoff';
-
-  // Backdrop veil visibility: fades in during launch (~580ms), fades out smoothly on return (~540ms)
-  const veilVisible = hasLaunchedFrame && isRisingOrAtCenter;
-  const veilTransition =
-    phase === 'returning' || phase === 'handoff'
-      ? 'opacity 540ms ease-out'
-      : 'opacity 580ms ease-out';
-
-  // Compute exact logo transform + easing for each stage
-  let logoTransform = `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)}) rotate(0deg)`;
-  let logoTransition = 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1)';
-
-  if (phase === 'launching') {
-    if (hasLaunchedFrame) {
-      logoTransform = 'translate3d(0px, 0px, 0) scale(1.16) rotate(-8deg)';
-    }
-    logoTransition = 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1)';
-  } else if (phase === 'shine') {
-    logoTransform = 'translate3d(0px, 0px, 0) scale(1.24) rotate(12deg)';
-    logoTransition = 'transform 940ms ease-in-out';
-  } else if (phase === 'settle') {
-    logoTransform = 'translate3d(0px, 0px, 0) scale(1.18) rotate(-3deg)';
-    logoTransition = 'transform 280ms ease-in-out';
-  } else if (phase === 'returning' || phase === 'handoff') {
-    logoTransform = `translate3d(${endDx.toFixed(2)}px, ${endDy.toFixed(2)}px, 0) scale(${endScale.toFixed(4)}) rotate(0deg)`;
-    logoTransition = 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)';
-  }
-
-  const rootOpacity = phase === 'handoff' ? 0 : 1;
-
   return (
-    <div
+    <canvas
       key={transition.key}
+      ref={canvasRef}
       aria-hidden="true"
-      className="theme-star-overlay fixed inset-0 z-[2147483647] pointer-events-none overflow-hidden flex items-center justify-center"
-      style={{
-        opacity: rootOpacity,
-        transition: 'opacity 200ms ease-out',
-      }}
-    >
-      {/* 1. Ambient Backdrop Veil with Gentle Blur (dual stacked opacity layers) */}
-      <div
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          opacity: veilVisible ? 1 : 0,
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          transition: veilTransition,
-        }}
-      >
-        <div
-          className="absolute inset-0"
-          style={{
-            background: fromOpt.veilBg,
-            opacity: isCrossFaded ? 0 : 1,
-            transition: 'opacity 940ms ease-in-out',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: toOpt.veilBg,
-            opacity: isCrossFaded ? 1 : 0,
-            transition: 'opacity 940ms ease-in-out',
-          }}
-        />
-      </div>
-
-      {/* 2. Soft Borderless Outward Radial Mist During Theme Melt */}
-      {isCrossFaded && (
-        <div
-          className="theme-star-mist-active fixed pointer-events-none rounded-full"
-          style={{
-            width: Math.max(280, baseSize * 3.1),
-            height: Math.max(280, baseSize * 3.1),
-          }}
-        >
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: fromOpt.mistBg,
-              opacity: isCrossFaded ? 0.12 : 0.9,
-              transition: 'opacity 940ms ease-in-out',
-            }}
-          />
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: toOpt.mistBg,
-              opacity: isCrossFaded ? 0.95 : 0,
-              transition: 'opacity 940ms ease-in-out',
-            }}
-          />
-        </div>
-      )}
-
-      {/* 3. Centered Animated Logo Stage (launches from anchor -> center -> returns to anchor) */}
-      <div
-        className="relative flex items-center justify-center"
-        style={{
-          width: baseSize,
-          height: baseSize,
-          transform: logoTransform,
-          transformOrigin: 'center center',
-          transition: logoTransition,
-          willChange: 'transform',
-        }}
-      >
-        {/* 3a. Outer Halo Bloom (dual stacked opacity layers) */}
-        <div
-          className="absolute pointer-events-none rounded-full"
-          style={{
-            inset: '-58%',
-            opacity: veilVisible ? 1 : 0,
-            transition: veilTransition,
-          }}
-        >
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: fromOpt.haloBg,
-              opacity: isCrossFaded ? 0 : 1,
-              transition: 'opacity 940ms ease-in-out',
-            }}
-          />
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: toOpt.haloBg,
-              opacity: isCrossFaded ? 1 : 0,
-              transition: 'opacity 940ms ease-in-out',
-            }}
-          />
-        </div>
-
-        {/* 3b. Counter-Rotating Tinted Star Corona Behind Logo */}
-        {isStarMounted && (
-          <div
-            className="theme-star-corona-active absolute pointer-events-none flex items-center justify-center"
-            style={{ inset: '-86%' }}
-          >
-            <svg
-              viewBox="0 0 100 100"
-              className="absolute inset-0 w-full h-full overflow-visible"
-              style={{
-                filter: 'blur(2.4px)',
-                opacity: isCrossFaded ? 0 : 0.85,
-                transition: 'opacity 940ms ease-in-out',
-              }}
-            >
-              <defs>
-                <radialGradient id={`${uid}-coronaOld`} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={fromOpt.coronaColor} stopOpacity="0.92" />
-                  <stop offset="45%" stopColor={fromOpt.coronaSecondary} stopOpacity="0.56" />
-                  <stop offset="100%" stopColor={fromOpt.coronaSecondary} stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <path
-                d="M50 2 L53.6 44.5 L84 16 L55.5 46.4 L98 50 L55.5 53.6 L84 84 L53.6 55.5 L50 98 L46.4 55.5 L16 84 L44.5 53.6 L2 50 L44.5 46.4 L16 16 L46.4 44.5 Z"
-                fill={`url(#${uid}-coronaOld)`}
-              />
-            </svg>
-            <svg
-              viewBox="0 0 100 100"
-              className="absolute inset-0 w-full h-full overflow-visible"
-              style={{
-                filter: 'blur(2.4px)',
-                opacity: isCrossFaded ? 0.9 : 0,
-                transition: 'opacity 940ms ease-in-out',
-              }}
-            >
-              <defs>
-                <radialGradient id={`${uid}-coronaNew`} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={toOpt.coronaColor} stopOpacity="0.94" />
-                  <stop offset="45%" stopColor={toOpt.coronaSecondary} stopOpacity="0.58" />
-                  <stop offset="100%" stopColor={toOpt.coronaSecondary} stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <path
-                d="M50 2 L53.6 44.5 L84 16 L55.5 46.4 L98 50 L55.5 53.6 L84 84 L53.6 55.5 L50 98 L46.4 55.5 L16 84 L44.5 53.6 L2 50 L44.5 46.4 L16 16 L46.4 44.5 Z"
-                fill={`url(#${uid}-coronaNew)`}
-              />
-            </svg>
-          </div>
-        )}
-
-        {/* 3c. Website's Own Existing Circular Logo with Dual-Layer Border Glow, Inner Prism Tint & Diagonal Sheen */}
-        <div className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-slate-950 shadow-xl">
-          <Logo size="2xl" eager borderless className="w-full h-full rounded-full" />
-
-          {/* Dual Stacked Inner Prism Tint Layers */}
-          <div
-            className="absolute inset-0 rounded-full pointer-events-none"
-            style={{
-              background: fromOpt.prismTint,
-              opacity: isRisingOrAtCenter && !isCrossFaded ? 0.85 : 0,
-              mixBlendMode: 'screen',
-              transition: 'opacity 940ms ease-in-out',
-            }}
-          />
-          <div
-            className="absolute inset-0 rounded-full pointer-events-none"
-            style={{
-              background: toOpt.prismTint,
-              opacity: isRisingOrAtCenter && isCrossFaded ? 0.85 : 0,
-              mixBlendMode: 'screen',
-              transition: 'opacity 940ms ease-in-out',
-            }}
-          />
-
-          {/* Silky Diagonal Light Sheen Gliding Smoothly Across Logo Surface */}
-          {isStarMounted && (
-            <div
-              className="theme-star-sheen-active absolute pointer-events-none"
-              style={{
-                inset: '-35%',
-                background:
-                  'linear-gradient(90deg, transparent 22%, rgba(255,255,255,0.14) 40%, rgba(255,255,255,0.68) 50%, rgba(255,255,255,0.14) 60%, transparent 78%)',
-              }}
-            />
-          )}
-        </div>
-
-        {/* Dual Stacked Logo Border Glow Rings */}
-        <div
-          className="absolute inset-0 rounded-full pointer-events-none"
-          style={{
-            border: `2px solid ${fromOpt.borderColor}`,
-            boxShadow: fromOpt.borderGlow,
-            opacity: veilVisible && !isCrossFaded ? 1 : 0,
-            transition: 'opacity 940ms ease-in-out',
-          }}
-        />
-        <div
-          className="absolute inset-0 rounded-full pointer-events-none"
-          style={{
-            border: `2px solid ${toOpt.borderColor}`,
-            boxShadow: toOpt.borderGlow,
-            opacity: veilVisible && isCrossFaded ? 1 : 0,
-            transition: 'opacity 940ms ease-in-out',
-          }}
-        />
-
-        {/* 3d. Soft Radial Light Core Glowing Outward Across Center */}
-        {isStarMounted && (
-          <div
-            className="theme-star-core-active absolute pointer-events-none rounded-full"
-            style={{
-              inset: '-26%',
-              background:
-                'radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.28) 32%, transparent 70%)',
-              mixBlendMode: 'screen',
-            }}
-          />
-        )}
-
-        {/* 3e. Crisp 8-Point White Optical Star Slowly Expanding & Rotating Smoothly */}
-        {isStarMounted && (
-          <div
-            className="theme-star-white-active absolute pointer-events-none flex items-center justify-center"
-            style={{ inset: '-78%' }}
-          >
-            <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
-              <defs>
-                <radialGradient id={`${uid}-whiteStar`} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                  <stop offset="32%" stopColor="#ffffff" stopOpacity="0.88" />
-                  <stop offset="72%" stopColor="#ffffff" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              {/* 4 Major Cardinal Needle Points + 4 Minor Diagonal Points */}
-              <path
-                d="M50 0 L52 46.5 L77 23 L53.5 48 L100 50 L53.5 52 L77 77 L52 53.5 L50 100 L48 53.5 L23 77 L46.5 52 L0 50 L46.5 48 L23 23 L48 46.5 Z"
-                fill={`url(#${uid}-whiteStar)`}
-              />
-              <circle cx="50" cy="50" r="6.5" fill="#ffffff" fillOpacity="0.92" />
-            </svg>
-          </div>
-        )}
-
-        {/* 3f. Three Small Corner Sparkle Glints Twinkling Gently Along Logo Edges */}
-        {isStarMounted && (
-          <>
-            <svg
-              viewBox="0 0 24 24"
-              className="theme-star-sparkle-a absolute pointer-events-none"
-              style={{ width: 20, height: 20, top: '-4%', left: '8%' }}
-            >
-              <path
-                d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z"
-                fill="#ffffff"
-              />
-            </svg>
-            <svg
-              viewBox="0 0 24 24"
-              className="theme-star-sparkle-b absolute pointer-events-none"
-              style={{ width: 17, height: 17, top: '14%', right: '-6%' }}
-            >
-              <path
-                d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z"
-                fill={isCrossFaded ? toOpt.sparkleColor : fromOpt.sparkleColor}
-              />
-            </svg>
-            <svg
-              viewBox="0 0 24 24"
-              className="theme-star-sparkle-c absolute pointer-events-none"
-              style={{ width: 18, height: 18, bottom: '-2%', left: '14%' }}
-            >
-              <path
-                d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z"
-                fill="#ffffff"
-              />
-            </svg>
-          </>
-        )}
-      </div>
-    </div>
+      className="theme-rain-overlay fixed inset-0 z-[2147483647] pointer-events-none block"
+    />
   );
 };

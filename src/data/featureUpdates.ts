@@ -83,6 +83,17 @@ export const FEATURE_UPDATE_TOAST_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
   {
+    id: 'white-rain-mode-toggle-2026-12-31',
+    addedAt: '2026-12-31T10:33:00.000Z',
+    icon: 'sun-moon',
+    title: 'White Particle Rain Mode Switch',
+    description:
+      'Header mode switch now shows a clean toggle only, and switching triggers a smooth 4.5-second white particle rain sweep across the screen.',
+    tryLabel: 'Try Toggle',
+    importance: 'minor',
+    action: { type: 'toggle-theme' },
+  },
+  {
     id: 'guide-preload-sync-2026-12-30',
     addedAt: '2026-12-30T10:58:00.000Z',
     icon: 'compass',

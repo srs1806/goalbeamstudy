@@ -450,15 +450,21 @@ const GUIDE_TTS_VOICE_MAP: Record<
 
 const GUIDE_TTS_CACHE_MAX = 240;
 const GUIDE_TTS_DISK_DIR = path.resolve(__dirname, '.tts-cache');
-const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 400;
-const GUIDE_TTS_TIMEOUT_MS = 18000;
-const GUIDE_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+const GUIDE_TTS_MIN_CALL_INTERVAL_MS = 450;
+const GUIDE_TTS_TIMEOUT_MS = 28000;
+const GUIDE_TTS_TRANSIENT_MODEL_COOLDOWN_MS = 20_000;
+const GUIDE_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
 type GuideTtsModelName = (typeof GUIDE_TTS_MODELS)[number];
+
+interface GuideTtsCooldownState {
+  until: number;
+  isQuota: boolean;
+}
 
 const guideTtsWavCache = new Map<string, Buffer>();
 const guideTtsInFlight = new Map<string, Promise<{ buf: Buffer; model: GuideTtsModelName }>>();
 const guideTtsRateLimits = new Map<string, number[]>();
-const guideTtsModelCooldownUntil = new Map<GuideTtsModelName, number>();
+const guideTtsModelCooldowns = new Map<GuideTtsModelName, GuideTtsCooldownState>();
 let cachedGuideTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
 let guideTtsUpstreamChain: Promise<void> = Promise.resolve();
 let guideTtsLastUpstreamCallAt = 0;
@@ -562,8 +568,11 @@ function enqueueGuideTtsUpstream<T>(task: () => Promise<T>): Promise<T> {
         setTimeout(resolve, GUIDE_TTS_MIN_CALL_INTERVAL_MS - elapsed)
       );
     }
-    guideTtsLastUpstreamCallAt = Date.now();
-    return task();
+    try {
+      return await task();
+    } finally {
+      guideTtsLastUpstreamCallAt = Date.now();
+    }
   });
   guideTtsUpstreamChain = run.then(
     () => undefined,
@@ -651,6 +660,69 @@ function ensureWavBuffer(rawBuffer: Buffer): Buffer {
   return Buffer.concat([header, rawBuffer]);
 }
 
+function extractInteractionAudioBase64(interaction: any): string | null {
+  const direct = interaction?.output_audio?.data;
+  if (typeof direct === 'string' && direct.length > 0) {
+    return direct;
+  }
+
+  const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i];
+    const lists = [step?.outputs, step?.content, step?.model_turn?.parts];
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const part of list) {
+        if (
+          part &&
+          (part.type === 'audio' || part.mime_type?.startsWith?.('audio/')) &&
+          typeof part.data === 'string' &&
+          part.data.length > 0
+        ) {
+          return part.data;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function isMissingApiKeyError(err: any): boolean {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return msg.includes('gemini_api_key environment variable is not configured');
+}
+
+function isTransientGuideTtsError(err: any): boolean {
+  const status = Number(err?.status || err?.code || 0);
+  if (status >= 500 && status <= 599) return true;
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('timed out') ||
+    msg.includes('timeout') ||
+    msg.includes('empty audio') ||
+    msg.includes('zero-byte audio') ||
+    msg.includes('econnreset') ||
+    msg.includes('etimedout') ||
+    msg.includes('fetch failed') ||
+    msg.includes('unavailable') ||
+    msg.includes('internal error') ||
+    msg.includes('overloaded')
+  );
+}
+
+function summarizeGuideTtsError(err: any): string {
+  if (isMissingApiKeyError(err)) return 'missing_api_key';
+  const status = Number(err?.status || 0);
+  const raw = String(err?.message || err || 'unknown error')
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[redacted]')
+    .replace(/Bearer\s+[0-9A-Za-z._-]+/gi, 'Bearer [redacted]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const short = raw.length > 140 ? `${raw.slice(0, 140)}...` : raw;
+  return status > 0 ? `HTTP ${status}: ${short}` : short;
+}
+
 async function generateGuideWavWithModel(
   model: GuideTtsModelName,
   cleanText: string,
@@ -693,26 +765,35 @@ async function generateGuideWavWithModel(
       )
     );
 
-    const base64Audio = (interaction as any)?.output_audio?.data;
-    if (!base64Audio || typeof base64Audio !== 'string') {
-      throw new Error('TTS model returned empty audio payload.');
+    const base64Audio = extractInteractionAudioBase64(interaction);
+    if (!base64Audio) {
+      throw new Error(`TTS model (${model}) returned empty audio payload.`);
     }
 
     const rawBuf = Buffer.from(base64Audio, 'base64');
     if (rawBuf.length === 0) {
-      throw new Error('TTS model returned zero-byte audio payload.');
+      throw new Error(`TTS model (${model}) returned zero-byte audio payload.`);
     }
+    guideTtsModelCooldowns.delete(model);
     return ensureWavBuffer(rawBuf);
   } catch (err: any) {
     if (isQuotaOrRateLimitError(err)) {
       const daily = isDailyQuotaExhaustion(err);
       const rawDelay = parseRawRetryDelaySeconds(err);
       const retrySecs = daily ? 180 : Math.min(30, Math.max(8, rawDelay ?? 12));
-      guideTtsModelCooldownUntil.set(model, Date.now() + retrySecs * 1000);
+      guideTtsModelCooldowns.set(model, {
+        until: Date.now() + retrySecs * 1000,
+        isQuota: true,
+      });
       if (err && typeof err === 'object') {
         err.isDailyQuota = daily;
         err.retryAfterSec = retrySecs;
       }
+    } else if (isTransientGuideTtsError(err)) {
+      guideTtsModelCooldowns.set(model, {
+        until: Date.now() + GUIDE_TTS_TRANSIENT_MODEL_COOLDOWN_MS,
+        isQuota: false,
+      });
     }
     throw err;
   }
@@ -728,25 +809,55 @@ async function generateGuideWavWithRetry(
   let lastErr: unknown;
   let allQuotaExhausted = true;
   let minRemainingRetrySecs = 12;
+  let attemptedCount = 0;
 
   for (const model of GUIDE_TTS_MODELS) {
-    const cooldownUntil = guideTtsModelCooldownUntil.get(model) || 0;
-    if (now < cooldownUntil) {
+    const cooldown = guideTtsModelCooldowns.get(model);
+    if (cooldown && now < cooldown.until) {
+      if (!cooldown.isQuota) {
+        allQuotaExhausted = false;
+      }
       minRemainingRetrySecs = Math.max(
         3,
-        Math.min(minRemainingRetrySecs, Math.ceil((cooldownUntil - now) / 1000))
+        Math.min(minRemainingRetrySecs, Math.ceil((cooldown.until - now) / 1000))
       );
       continue;
     }
+
+    if (attemptedCount > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+    attemptedCount += 1;
 
     try {
       const buf = await generateGuideWavWithModel(model, cleanText, voice, languageCode, style);
       return { buf, model };
     } catch (err) {
       lastErr = err;
+      if (isMissingApiKeyError(err)) {
+        throw err;
+      }
       if (!isQuotaOrRateLimitError(err)) {
         allQuotaExhausted = false;
       }
+    }
+  }
+
+  // If every model was skipped purely due to a short transient non-quota cooldown,
+  // make one final attempt on the fastest fallback model instead of failing immediately.
+  if (attemptedCount === 0 && !allQuotaExhausted) {
+    const fallbackModel = GUIDE_TTS_MODELS[GUIDE_TTS_MODELS.length - 1];
+    try {
+      const buf = await generateGuideWavWithModel(
+        fallbackModel,
+        cleanText,
+        voice,
+        languageCode,
+        style
+      );
+      return { buf, model: fallbackModel };
+    } catch (err) {
+      lastErr = err;
     }
   }
 
@@ -854,27 +965,38 @@ async function handleGuideTtsRequest(req: Request, res: Response) {
     res.setHeader('X-Guide-TTS-Cache', stepId ? `miss:${stepId}` : 'miss');
     return res.status(200).send(result.buf);
   } catch (err: any) {
-    const isQuota = isQuotaOrRateLimitError(err);
-    const isDailyQuota = Boolean(err?.isDailyQuota) || isDailyQuotaExhaustion(err);
+    const missingKey = isMissingApiKeyError(err);
+    const isQuota = !missingKey && isQuotaOrRateLimitError(err);
+    const isDailyQuota = isQuota && (Boolean(err?.isDailyQuota) || isDailyQuotaExhaustion(err));
     const retryAfterSec = isQuota
       ? Number(err?.retryAfterSec || parseRetryDelaySeconds(err))
-      : 15;
+      : 12;
+    const summary = summarizeGuideTtsError(err);
 
-    if (Date.now() - lastQuotaNoticeLoggedAt > 300_000) {
+    if (Date.now() - lastQuotaNoticeLoggedAt > 60_000) {
       lastQuotaNoticeLoggedAt = Date.now();
       console.info(
-        `[Guide TTS] Upstream error (${isQuota ? 'API rate/quota limit' : 'upstream temporarily unavailable'}).`
+        `[Guide TTS] Upstream error (${isQuota ? 'API rate/quota limit' : summary}).`
       );
     }
 
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Guide-TTS-Fallback', isQuota ? 'quota' : 'unavailable');
+    res.setHeader(
+      'X-Guide-TTS-Fallback',
+      missingKey ? 'missing-key' : isQuota ? 'quota' : 'unavailable'
+    );
     return res.status(isQuota ? 429 : 503).json({
       success: false,
-      error: isQuota
+      error: missingKey
+        ? 'Gemini voice service is not configured.'
+        : isQuota
         ? 'Gemini voice quota temporarily reached.'
         : 'Gemini voice service is temporarily unavailable.',
-      reason: isQuota ? 'quota_exceeded' : 'upstream_unavailable',
+      reason: missingKey
+        ? 'missing_api_key'
+        : isQuota
+        ? 'quota_exceeded'
+        : 'upstream_unavailable',
       isDailyQuota,
       retryAfterSec,
     });

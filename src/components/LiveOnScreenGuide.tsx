@@ -19,6 +19,7 @@ import {
   WebAudioPlaybackHandle,
   warmUpGuideAudioElement,
   fetchGuideSpeechBlob,
+  getSyncCachedGuideSpeech,
   readWavBlobDurationMs,
   decodeGuideWavBlob,
   playDecodedGuideAudio,
@@ -45,7 +46,6 @@ interface PersistedGuideSession {
 
 type VoiceEngineStatus =
   | 'idle'
-  | 'generating'
   | 'speaking'
   | 'paused'
   | 'muted'
@@ -114,7 +114,6 @@ const UI_COPY: Record<
   {
     headerTitle: string;
     stepBadge: (cur: number, total: number) => string;
-    statusGenerating: string;
     statusSpeaking: string;
     statusFinaleDone: string;
     statusPaused: string;
@@ -134,14 +133,13 @@ const UI_COPY: Record<
   en: {
     headerTitle: 'Website Guide',
     stepBadge: (cur, total) => `Step ${cur} of ${total}`,
-    statusGenerating: 'Starting tour...',
     statusSpeaking: 'Live Tour · In Sync',
     statusFinaleDone: 'Tour Complete · Ready to Study',
     statusPaused: 'Paused',
-    statusMuted: 'Muted · Highlighting Live',
-    statusVisualLive: 'Live Tour · Highlighting Feature',
-    statusTapAudio: 'Tap to start voice',
-    playAiVoiceBtn: 'Start Voice',
+    statusMuted: 'Muted · Live Highlights Active',
+    statusVisualLive: 'Live Tour · In Sync',
+    statusTapAudio: 'Tap to play voice',
+    playAiVoiceBtn: 'Play Voice',
     pauseBtn: 'Pause',
     resumeBtn: 'Resume',
     nextBtn: 'Next',
@@ -153,13 +151,12 @@ const UI_COPY: Record<
   hi: {
     headerTitle: 'वेबसाइट गाइड',
     stepBadge: (cur, total) => `चरण ${cur} / ${total}`,
-    statusGenerating: 'टूर शुरू हो रहा है...',
     statusSpeaking: 'लाइव टूर · एक साथ',
     statusFinaleDone: 'टूर पूरा हुआ · पढ़ाई शुरू करें',
     statusPaused: 'रुका हुआ है',
     statusMuted: 'म्यूट · लाइव हाइलाइट सक्रिय',
-    statusVisualLive: 'लाइव टूर · फीचर हाइलाइट',
-    statusTapAudio: 'आवाज़ शुरू करने के लिए टैप करें',
+    statusVisualLive: 'लाइव टूर · एक साथ',
+    statusTapAudio: 'आवाज़ चलाने के लिए टैप करें',
     playAiVoiceBtn: 'आवाज़ चलाएं',
     pauseBtn: 'रोकें',
     resumeBtn: 'जारी रखें',
@@ -172,14 +169,13 @@ const UI_COPY: Record<
   hinglish: {
     headerTitle: 'Website Guide',
     stepBadge: (cur, total) => `Step ${cur} / ${total}`,
-    statusGenerating: 'Starting tour...',
     statusSpeaking: 'Live Tour · In Sync',
     statusFinaleDone: 'Tour Complete · Ready to Study',
     statusPaused: 'Paused',
     statusMuted: 'Muted · Live Highlights Active',
-    statusVisualLive: 'Live Tour · Highlighting Feature',
-    statusTapAudio: 'Tap to start voice',
-    playAiVoiceBtn: 'Start Voice',
+    statusVisualLive: 'Live Tour · In Sync',
+    statusTapAudio: 'Tap to play voice',
+    playAiVoiceBtn: 'Play Voice',
     pauseBtn: 'Pause',
     resumeBtn: 'Resume',
     nextBtn: 'Next',
@@ -757,7 +753,12 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       return;
     }
 
-    // Muted flow: switch screen cleanly -> highlight + demo -> advance smoothly
+    // Start switching screen immediately in parallel (never wait on audio before navigating)
+    if (currentScreenRef.current !== step.screen) {
+      onNavigateScreenRef.current(step.screen);
+    }
+
+    // Muted flow: switch screen cleanly -> highlight + synced demo -> advance smoothly
     if (isMutedRef.current) {
       setVoiceStatus('muted');
       void (async () => {
@@ -784,7 +785,8 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       };
     }
 
-    setVoiceStatus('generating');
+    // Immediately show live tour state with zero waiting / loading / generating labels
+    setVoiceStatus('speaking');
     const abortCtrl = new AbortController();
     abortControllerRef.current = abortCtrl;
 
@@ -836,8 +838,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
           if (runGenerationIdRef.current !== myRunId) return;
           setVoiceStatus('speaking');
           igniteStepActionInSync(exactDurationMs, myRunId);
-          const startedAt = Date.now();
-          startClockSyncedDemo(exactDurationMs, myRunId, () => Date.now() - startedAt);
+          startClockSyncedDemo(exactDurationMs, myRunId, () => handle?.getElapsedMs() ?? 0);
           scheduleNextStepPrefetch();
         },
         onEnd: () => {
@@ -856,14 +857,22 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       return true;
     };
 
-    const playViaHtmlAudio = async (blob: Blob, exactHeaderDurationMs: number | null) => {
-      const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
-      if (!ready || isPausedRef.current || isMutedRef.current) return;
+    const playViaHtmlAudio = async (
+      blob: Blob,
+      exactHeaderDurationMs: number | null,
+      skipReadyWait = false
+    ) => {
+      if (!skipReadyWait) {
+        const ready = await ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId);
+        if (!ready || isPausedRef.current || isMutedRef.current) return;
+      }
 
       // Position target immediately BEFORE audio begins so voice & screen start simultaneously
       scrollTargetIntoSafeView(true);
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      if (runGenerationIdRef.current !== myRunId || isPausedRef.current || isMutedRef.current) return;
+      if (!skipReadyWait) {
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        if (runGenerationIdRef.current !== myRunId || isPausedRef.current || isMutedRef.current) return;
+      }
 
       const audioEl = audioRef.current;
       if (!audioEl) {
@@ -952,24 +961,46 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       }
     };
 
-    void (async () => {
-      try {
-        // Preload target screen chunk concurrently while downloading crisp Gemini WAV
-        const [blob] = await Promise.all([
-          fetchGuideSpeechBlob(language, step.id, spokenScript, abortCtrl.signal),
-          preloadScreenChunk(step.screen),
-        ]);
-        if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
+    // Fast synchronous zero-wait path when audio is already in memory & target is on screen!
+    const syncAudio = getSyncCachedGuideSpeech(language, spokenScript);
+    const targetAlreadyMounted =
+      currentScreenRef.current === step.screen && Boolean(document.querySelector(step.targetSelector));
 
-        const exactHeaderDurationMs = await readWavBlobDurationMs(blob);
-        if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
+    if (syncAudio && targetAlreadyMounted) {
+      igniteStepActionInSync(syncAudio.durationMs || step.minStayMs, myRunId);
+      void playViaHtmlAudio(syncAudio.blob, syncAudio.durationMs, true);
+    } else if (syncAudio) {
+      void playViaHtmlAudio(syncAudio.blob, syncAudio.durationMs, false);
+    } else {
+      // Cold uncached clip fallback: spotlight the element once mounted, but keep demo actions
+      // locked strictly to real audio playback progress once playback starts.
+      void (async () => {
+        try {
+          const readyPromise = ensureScreenAndTargetReady(step.screen, step.targetSelector, myRunId).then(
+            (ok) => {
+              if (ok && !isPausedRef.current && !isMutedRef.current) {
+                scrollTargetIntoSafeView(true);
+                setIsFunctionPresented(true);
+              }
+            }
+          );
+          const [blob] = await Promise.all([
+            fetchGuideSpeechBlob(language, step.id, spokenScript, abortCtrl.signal),
+            preloadScreenChunk(step.screen),
+            readyPromise,
+          ]);
+          if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
 
-        await playViaHtmlAudio(blob, exactHeaderDurationMs);
-      } catch (err: any) {
-        if (err?.name === 'AbortError' || runGenerationIdRef.current !== myRunId) return;
-        await runVisualStepWithoutVoice();
-      }
-    })();
+          const exactHeaderDurationMs = await readWavBlobDurationMs(blob);
+          if (runGenerationIdRef.current !== myRunId || abortCtrl.signal.aborted) return;
+
+          await playViaHtmlAudio(blob, exactHeaderDurationMs, false);
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || runGenerationIdRef.current !== myRunId) return;
+          await runVisualStepWithoutVoice();
+        }
+      })();
+    }
 
     return () => {
       runGenerationIdRef.current += 1;
@@ -1044,6 +1075,9 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       setIsPaused(false);
       if (webAudioHandleRef.current && webAudioHandleRef.current.resume()) {
         setVoiceStatus('speaking');
+        const waHandle = webAudioHandleRef.current;
+        const durMs = playbackClockRef.current?.durationMs || activeStep.minStayMs;
+        startClockSyncedDemo(durMs, runGenerationIdRef.current, () => waHandle.getElapsedMs());
         return;
       }
       const audioEl = audioRef.current;
@@ -1091,18 +1125,22 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
     if (nextMuted) {
       clearAllTimers();
       stopAllAudio();
-      stopDemoAndRestore();
       setVoiceStatus('muted');
-      if (!isFunctionPresented && phase === 'running') {
-        igniteStepActionInSync(4600, runGenerationIdRef.current);
-      }
-      audioFinishedRef.current = true;
-      if (!isPaused && phase === 'running') {
-        const snapRunId = runGenerationIdRef.current;
-        advanceTimerRef.current = window.setTimeout(() => {
-          if (runGenerationIdRef.current !== snapRunId) return;
-          advanceToNextStep();
-        }, 4500);
+      if (phase === 'running') {
+        const stayMs = Math.max(4600, activeStep.minStayMs - 1000);
+        if (!isFunctionPresented) {
+          igniteStepActionInSync(stayMs, runGenerationIdRef.current);
+        }
+        audioFinishedRef.current = true;
+        if (!isPaused) {
+          const snapRunId = runGenerationIdRef.current;
+          const startTs = Date.now();
+          startClockSyncedDemo(stayMs, snapRunId, () => Date.now() - startTs);
+          advanceTimerRef.current = window.setTimeout(() => {
+            if (runGenerationIdRef.current !== snapRunId) return;
+            advanceToNextStep();
+          }, stayMs);
+        }
       }
     } else if (phase === 'running' && !isPaused) {
       warmUpGuideAudioElement(audioRef.current);
@@ -1179,8 +1217,6 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
   const statusText =
     phase === 'finale'
       ? copy.statusFinaleDone
-      : voiceStatus === 'generating'
-      ? copy.statusGenerating
       : voiceStatus === 'speaking'
       ? copy.statusSpeaking
       : voiceStatus === 'visual-live'
@@ -1191,14 +1227,9 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
       ? copy.statusPaused
       : voiceStatus === 'muted'
       ? copy.statusMuted
-      : copy.statusGenerating;
+      : copy.statusSpeaking;
 
-  const waveClass =
-    voiceStatus === 'speaking'
-      ? 'is-speaking'
-      : voiceStatus === 'generating'
-      ? 'is-generating'
-      : 'is-idle';
+  const waveClass = voiceStatus === 'speaking' ? 'is-speaking' : 'is-idle';
 
   return createPortal(
     <>
@@ -1331,7 +1362,7 @@ export const LiveOnScreenGuide: React.FC<LiveOnScreenGuideProps> = ({
                       {viewerName ? `Welcome, ${viewerName}` : 'Choose Guide Voice'}
                     </h2>
                     <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      अपनी भाषा चुनें · Crisp AI Voice Tour
+                      अपनी भाषा चुनें · Live Synced Tour
                     </p>
                   </div>
                 </div>

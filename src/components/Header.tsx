@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Logo } from './Logo';
 import { BlinkingHeart } from './BlinkingHeart';
 import { ThemeMode, LanguageMode } from '../types/tracker';
-import { getThemeIdentity } from '../data/themesCatalog';
 import { Sun, Moon, Globe, ExternalLink, Share2, Sparkles } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ShareWebsiteModal } from './ShareWebsiteModal';
@@ -37,8 +36,6 @@ export const Header: React.FC<HeaderProps> = ({
 
   const isLightMode = currentTheme === 'light';
   const nextTheme: ThemeMode = isLightMode ? 'dark' : 'light';
-  const currentThemeObj = getThemeIdentity(currentTheme);
-  const nextThemeObj = getThemeIdentity(nextTheme);
 
   const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -87,16 +84,16 @@ export const Header: React.FC<HeaderProps> = ({
           <PWAInstallButton variant="header-mobile" className="sm:hidden" />
           <PWAInstallButton variant="header-desktop" className="hidden sm:inline-flex" />
 
-          {/* Direct Two-Mode Theme Toggle (Dusk / Pearl) */}
+          {/* Direct Unnamed Two-Mode Toggle */}
           <button
             type="button"
             role="switch"
             aria-checked={isLightMode}
             data-guide-target="theme-switcher"
             onClick={handleToggleTheme}
-            className="group min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] text-[var(--text-primary)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
-            title={`Switch to ${nextThemeObj.name} (${nextTheme === 'light' ? 'Light' : 'Dark'}) Mode`}
-            aria-label={`Current theme: ${currentThemeObj.name}. Switch to ${nextThemeObj.name} mode`}
+            className="group min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center px-1.5 sm:px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-[var(--accent-primary)] cursor-pointer transition-colors shrink-0"
+            title="Switch mode"
+            aria-label="Toggle mode"
           >
             <span
               aria-hidden="true"
@@ -120,7 +117,6 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </span>
             </span>
-            <span className="hidden sm:inline">{currentThemeObj.name}</span>
           </button>
 
           {/* Share Website (Banner + Message) Button */}

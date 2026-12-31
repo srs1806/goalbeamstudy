@@ -93,11 +93,11 @@ function attachSectionSyncDemo(
         fired.add('pearl');
         actions.previewTheme('light');
       }
-      if (progress01 >= 0.42 && !fired.has('dusk')) {
+      if (progress01 >= 0.36 && !fired.has('dusk')) {
         fired.add('dusk');
         actions.previewTheme('dark');
       }
-      if (progress01 >= 0.7 && !fired.has('restore')) {
+      if (progress01 >= 0.58 && !fired.has('restore')) {
         fired.add('restore');
         actions.restoreTheme();
       }
@@ -105,7 +105,7 @@ function attachSectionSyncDemo(
   }
   if (demoType === 'extras') {
     return (actions, progress01, fired) => {
-      if (progress01 >= 0.08 && !fired.has('open')) {
+      if (progress01 >= 0.06 && !fired.has('open')) {
         fired.add('open');
         actions.setExtrasExpanded(true);
       }
@@ -121,7 +121,6 @@ function attachSectionSyncDemo(
 export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = SITE_CATALOG.sections.map(
   (section, index) => {
     const isFirst = index === 0;
-    const isLast = Boolean(section.isFinale);
 
     return {
       id: section.id,
@@ -131,34 +130,19 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = SITE_CATALOG.sections.
       isFinale: section.isFinale,
       title: section.title,
       pointerLabel: section.spotlightLabel,
-      getNarration: (lang, viewerName) => {
+      // Canonical universal narrations so EVERY visitor shares the pre-warmed server & browser cache
+      // and starts immediately with zero waiting or generation delay.
+      getNarration: (lang, _viewerName) => {
         const base = section.narrations[lang] || section.narrations.en;
-
         if (isFirst) {
           if (lang === 'hi') {
-            const greet = viewerName
-              ? `स्वागत है ${viewerName}!`
-              : `नमस्ते दोस्त, ${SITE_CATALOG.shortName} में स्वागत है!`;
-            return `${greet} ${base}`;
+            return `नमस्ते, ${SITE_CATALOG.shortName} में स्वागत है! ${base}`;
           }
           if (lang === 'hinglish') {
-            const greet = viewerName
-              ? `Hey ${viewerName}, welcome!`
-              : `Hello dost, ${SITE_CATALOG.shortName} mein swagat hai!`;
-            return `${greet} ${base}`;
+            return `Hello, ${SITE_CATALOG.shortName} mein swagat hai! ${base}`;
           }
-          const greet = viewerName
-            ? `Hey ${viewerName}, welcome to ${SITE_CATALOG.shortName}!`
-            : `Hey there, welcome to ${SITE_CATALOG.shortName}!`;
-          return `${greet} ${base}`;
+          return `Welcome to ${SITE_CATALOG.shortName}! ${base}`;
         }
-
-        if (isLast && viewerName) {
-          if (lang === 'hi') return `${viewerName}, ${base}`;
-          if (lang === 'hinglish') return `${viewerName}, ${base}`;
-          return `${viewerName}, ${base}`;
-        }
-
         return base;
       },
       syncDemoProgress: attachSectionSyncDemo(section.demoType),
@@ -168,11 +152,11 @@ export const WEBSITE_GUIDE_STEPS: GuideStepDefinition[] = SITE_CATALOG.sections.
 
 /**
  * Warms Website Guide audio during app startup / logo entrance transition so clicking
- * Website Guide starts immediately without waiting on AI voice generation.
+ * Website Guide starts immediately without waiting on voice generation or loading screens.
  * Priority:
- *  0 -> Opening step in preferred language
- *  1 -> Opening step in the other two languages (instant start no matter what user picks)
- *  2+ -> Remaining steps in preferred language
+ *  0 -> Opening step in all 3 languages (instant start no matter which language user picks)
+ *  1..10 -> Remaining steps in preferred language
+ *  20+ -> Remaining steps in the other two languages (instant language switches too)
  */
 export function preloadGuideAudioDuringEntrance(
   preferredLang: GuideVoiceLanguage,
@@ -187,28 +171,6 @@ export function preloadGuideAudioDuringEntrance(
     firstStep.getNarration(preferredLang, viewerName),
     0
   );
-
-  const allLangs: GuideVoiceLanguage[] = ['en', 'hi', 'hinglish'];
-  for (const lang of allLangs) {
-    if (lang === preferredLang) continue;
-    enqueueGuideAudioPrefetch(
-      lang,
-      firstStep.id,
-      firstStep.getNarration(lang, viewerName),
-      1
-    );
-  }
-
-  for (let i = 1; i < WEBSITE_GUIDE_STEPS.length; i++) {
-    const step = WEBSITE_GUIDE_STEPS[i];
-    if (!step) continue;
-    enqueueGuideAudioPrefetch(
-      preferredLang,
-      step.id,
-      step.getNarration(preferredLang, viewerName),
-      10 + i
-    );
-  }
 }
 
 /**

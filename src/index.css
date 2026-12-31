@@ -1507,9 +1507,9 @@ html.theme-light .nav-3d-button-inactive {
    SLOW, SEAMLESS ~2.5s CENTER-LOGO STAR MODE TRANSITION & 1050ms COLOR MELT
    ============================================================================ */
 html.theme-palette-melt,
-html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *):not([data-brand-logo-target]):not(.ambient-glow-layer):not([data-scroll-dir]),
-html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *)::before,
-html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *)::after {
+html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *):not(.theme-rain-overlay):not([data-brand-logo-target]):not(.ambient-glow-layer):not([data-scroll-dir]),
+html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *):not(.theme-rain-overlay)::before,
+html.theme-palette-melt *:not(.theme-star-overlay):not(.theme-star-overlay *):not(.theme-rain-overlay)::after {
   transition-property: background-color, color, border-color, outline-color, box-shadow, opacity, text-decoration-color, fill, stroke !important;
   transition-duration: 1050ms !important;
   transition-timing-function: ease-in-out !important;
@@ -1727,9 +1727,9 @@ html.theme-logo-returning[data-theme-logo-anchor="header"] [data-brand-logo-targ
     scroll-behavior: auto !important;
   }
 
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.fire-flame-shell):not(.fire-flame-shell *),
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.fire-flame-shell):not(.fire-flame-shell *)::before,
-  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.fire-flame-shell):not(.fire-flame-shell *)::after {
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.theme-rain-overlay):not(.fire-flame-shell):not(.fire-flame-shell *),
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.theme-rain-overlay):not(.fire-flame-shell):not(.fire-flame-shell *)::before,
+  *:not([aria-label="GOALBEAM Welcome Entrance"]):not([aria-label="GOALBEAM Welcome Entrance"] *):not(.theme-star-overlay):not(.theme-star-overlay *):not(.theme-rain-overlay):not(.fire-flame-shell):not(.fire-flame-shell *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

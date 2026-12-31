@@ -1072,70 +1072,7 @@ export default function App() {
     }
   }, [transitionState?.isOpen, nextToastUpdate]);
 
-  const measureBrandLogoAnchor = (
-    preferredBaseSize?: number
-  ): {
-    kind: 'hero' | 'header';
-    dx: number;
-    dy: number;
-    scale: number;
-    baseSize: number;
-  } => {
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
-    const cx = vw * 0.5;
-    const cy = vh * 0.5;
-    const defaultBase = Math.min(112, Math.max(84, Math.round(Math.min(vw, vh) * 0.16)));
-
-    if (typeof document === 'undefined') {
-      const base = preferredBaseSize ?? defaultBase;
-      return { kind: 'header', dx: 0, dy: -cy + 36, scale: 36 / base, baseSize: base };
-    }
-
-    const heroEl =
-      document.querySelector<HTMLElement>('#hero-brand-logo-slot') ||
-      document.querySelector<HTMLElement>('[data-brand-logo-target="hero"]');
-    if (heroEl) {
-      const rect = heroEl.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const visW = Math.max(0, Math.min(vw, rect.right) - Math.max(0, rect.left));
-        const visH = Math.max(0, Math.min(vh, rect.bottom) - Math.max(0, rect.top));
-        const visibleRatio = (visW * visH) / (rect.width * rect.height);
-        if (visibleRatio >= 0.45) {
-          const base = preferredBaseSize ?? Math.max(84, Math.round(rect.width));
-          return {
-            kind: 'hero',
-            dx: rect.left + rect.width * 0.5 - cx,
-            dy: rect.top + rect.height * 0.5 - cy,
-            scale: rect.width / base,
-            baseSize: base,
-          };
-        }
-      }
-    }
-
-    const headerEl =
-      document.querySelector<HTMLElement>('#header-brand-logo-slot') ||
-      document.querySelector<HTMLElement>('[data-brand-logo-target="header"]');
-    if (headerEl) {
-      const rect = headerEl.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const base = preferredBaseSize ?? defaultBase;
-        return {
-          kind: 'header',
-          dx: rect.left + rect.width * 0.5 - cx,
-          dy: rect.top + rect.height * 0.5 - cy,
-          scale: rect.width / base,
-          baseSize: base,
-        };
-      }
-    }
-
-    const base = preferredBaseSize ?? defaultBase;
-    return { kind: 'header', dx: 0, dy: -cy + 36, scale: 36 / base, baseSize: base };
-  };
-
-  // Slow, Seamless ~2.5s Center-Logo Star Mode Transition & 1050ms Palette Melt
+  // Simple ~4.5s White Particle Rain Mode Transition (zero floating/blinking logo)
   const runOpticalThemeTransition = (
     newTheme: ThemeMode,
     options?: {
@@ -1180,26 +1117,16 @@ export default function App() {
       playModeSwitchHarmonic(newTheme);
     }
 
+    const TOTAL_MS = 4500;
     const root = document.documentElement;
-    root.classList.remove('theme-logo-returning', 'theme-palette-melt');
-
-    const launchAnchor = measureBrandLogoAnchor();
-    root.setAttribute('data-theme-logo-anchor', launchAnchor.kind);
-    root.classList.add('theme-logo-hidden');
+    root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
+    root.removeAttribute('data-theme-logo-anchor');
 
     setModeTransition({
       key: runToken,
       fromTheme: currentEffective,
       targetTheme: newTheme,
-      phase: 'launching',
-      isCrossFaded: false,
-      baseSize: launchAnchor.baseSize,
-      startDx: launchAnchor.dx,
-      startDy: launchAnchor.dy,
-      startScale: launchAnchor.scale,
-      endDx: launchAnchor.dx,
-      endDy: launchAnchor.dy,
-      endScale: launchAnchor.scale,
+      durationMs: TOTAL_MS,
     });
 
     const schedule = (delayMs: number, fn: () => void) => {
@@ -1210,64 +1137,20 @@ export default function App() {
       modeTransitionTimersRef.current.push(id);
     };
 
-    // Phase 2 (~580ms): Center star shine unfolds (~940ms)
-    schedule(580, () => {
-      setModeTransition((prev) =>
-        prev && prev.key === runToken ? { ...prev, phase: 'shine' } : prev
-      );
-    });
-
-    // Enable 1050ms continuous palette melt right before theme swap
-    schedule(890, () => {
+    // Enable smooth palette cross-fade right before the falling white rain fully covers the screen
+    schedule(1850, () => {
       root.classList.add('theme-palette-melt');
     });
 
-    // Phase 3 (~340ms into star shine = 920ms): Zero-blink theme melt + dual-layer overlay cross-fade (~940ms)
-    schedule(920, () => {
+    // Switch mode cleanly at peak rain cover (~2.15s)
+    schedule(2150, () => {
       applyStateUpdate();
-      setModeTransition((prev) =>
-        prev && prev.key === runToken ? { ...prev, isCrossFaded: true } : prev
-      );
     });
 
-    // Phase 4a (~1520ms): Transformed settle hold (~280ms)
-    schedule(1520, () => {
-      setModeTransition((prev) =>
-        prev && prev.key === runToken ? { ...prev, phase: 'settle' } : prev
-      );
-    });
-
-    // Phase 4b (~1800ms): Smooth return glide (~540ms) to current visible anchor slot
-    schedule(1800, () => {
-      const returnAnchor = measureBrandLogoAnchor(launchAnchor.baseSize);
-      root.setAttribute('data-theme-logo-anchor', returnAnchor.kind);
-      setModeTransition((prev) =>
-        prev && prev.key === runToken
-          ? {
-              ...prev,
-              phase: 'returning',
-              endDx: returnAnchor.dx,
-              endDy: returnAnchor.dy,
-              endScale: returnAnchor.scale,
-            }
-          : prev
-      );
-    });
-
-    // Phase 4c (~2340ms): Cross-dissolve overlay out (~200ms) while fading real page logo back in (~220ms)
-    schedule(2340, () => {
-      root.classList.remove('theme-logo-hidden');
-      root.classList.add('theme-logo-returning');
-      setModeTransition((prev) =>
-        prev && prev.key === runToken ? { ...prev, phase: 'handoff' } : prev
-      );
-    });
-
-    // Final cleanup (~2560ms)
-    schedule(2560, () => {
+    // Clean up once the white rain finishes clearing (~4.5s)
+    schedule(TOTAL_MS + 40, () => {
       setModeTransition(null);
-      root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
-      root.removeAttribute('data-theme-logo-anchor');
+      root.classList.remove('theme-palette-melt');
     });
   };
 

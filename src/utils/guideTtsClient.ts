@@ -1,4 +1,6 @@
-export type GuideVoiceLanguage = 'hi' | 'hinglish' | 'en';
+import { GuideVoiceLanguage, sanitizeGuideSpeechText } from './guideSpeechSanitizer';
+export type { GuideVoiceLanguage };
+export { sanitizeGuideSpeechText };
 
 export interface GuideAudioClipResult {
   kind: 'wav';
@@ -6,8 +8,13 @@ export interface GuideAudioClipResult {
   revoke: () => void;
 }
 
+export interface SyncCachedGuideAudio {
+  blob: Blob;
+  durationMs: number | null;
+}
+
 const GUIDE_AUDIO_CACHE_NAME = 'goalbeam-guide-tts-v8';
-const MEMORY_BLOB_CACHE_MAX = 48;
+const MEMORY_BLOB_CACHE_MAX = 64;
 const SILENT_WARMUP_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 const REMOTE_TTS_ORIGIN = (
@@ -17,6 +24,7 @@ const REMOTE_TTS_ORIGIN = (
 ).replace(/\/+$/, '');
 
 const memoryBlobCache = new Map<string, Blob>();
+const syncMemoryBlobCache = new Map<string, SyncCachedGuideAudio>();
 const inFlightSyntheses = new Map<string, Promise<Blob>>();
 let serverTtsCooldownUntil = 0;
 let localTtsRouteMissing = false;
@@ -182,6 +190,7 @@ export interface WebAudioPlaybackHandle {
   resume: () => boolean;
   stop: () => void;
   isRunning: () => boolean;
+  getElapsedMs: () => number;
 }
 
 export function playDecodedGuideAudio(
@@ -307,55 +316,17 @@ export function playDecodedGuideAudio(
       cleanupSource();
     },
     isRunning: () => !stopped && !finished && !paused,
+    getElapsedMs: () => {
+      if (stopped) return 0;
+      if (finished) return durationMs;
+      if (paused) return Math.round(offsetSec * 1000);
+      const liveElapsed = Math.max(0, ctx.currentTime - startedAtCtxTime);
+      return Math.min(durationMs, Math.round((offsetSec + liveElapsed) * 1000));
+    },
   };
 }
 
-/**
- * Strip emojis, markdown formatting, URLs, and rewrite awkward tokens so the AI voice
- * speaks naturally and smoothly without choppy letter-by-letter pauses.
- */
-export function sanitizeGuideSpeechText(
-  rawText: string,
-  lang: GuideVoiceLanguage
-): string {
-  const andWord = lang === 'hi' ? 'और' : 'aur';
-  const percentWord = lang === 'hi' ? 'प्रतिशत' : 'percent';
-  const markWord = lang === 'hi' ? 'मार्क' : 'mark';
-  const resolvedAndWord = lang === 'en' ? 'and' : andWord;
-
-  return String(rawText || '')
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, ' ')
-    .replace(/https?:\/\/[^\s]+/gi, 'official portal link')
-    .replace(/[*_`~#]+/g, '')
-    .replace(/\bGOALBEAM\b/gi, 'Goalbeam')
-    .replace(/\bDIKSHA\b/gi, 'Diksha')
-    .replace(/\bePathshala\b/gi, 'e-Pathshala')
-    .replace(/\bDSR\b/g, 'Digraj Sir')
-    .replace(/\bSST\b/g, 'Social Science')
-    .replace(/\bPYQs?\b/gi, (m) => (m.endsWith('s') ? 'previous year papers' : 'previous year paper'))
-    .replace(/\bSQPs?\b/gi, (m) => (m.endsWith('s') ? 'sample papers' : 'sample paper'))
-    .replace(/\bMCQs?\b/gi, (m) => (m.endsWith('s') ? 'multiple choice quizzes' : 'multiple choice quiz'))
-    .replace(/\bPWA\b/g, 'offline app')
-    .replace(/\bKPIs?\b/gi, 'key progress targets')
-    .replace(/\bMindDesk\b/gi, 'Mind Desk')
-    .replace(/\bCanvasCraft\b/gi, 'Canvas Craft')
-    .replace(/\bPulseRadar\b/gi, 'Pulse Radar')
-    .replace(/\bScholarCast\b/gi, 'Scholar Cast')
-    .replace(/\bSonicFlow\b/gi, 'Sonic Flow')
-    .replace(/\b3D\b/g, '3 D')
-    .replace(/\b16:9\b/g, '16 by 9 widescreen')
-    .replace(/\b5:00 AM\b/gi, '5 AM')
-    .replace(/\b95\+/g, '95 plus')
-    .replace(/\b80-Mark\b/gi, `80 ${markWord}`)
-    .replace(/(\d+)\s*%/g, `$1 ${percentWord}`)
-    .replace(/\s*&\s*/g, ` ${resolvedAndWord} `)
-    .replace(/\s*[·•|—–]+\s*/g, ', ')
-    .replace(/([A-Za-z\u0900-\u097F])\s*\/\s*([A-Za-z\u0900-\u097F])/g, '$1, $2')
-    .replace(/\s*\/\s*/g, ', ')
-    .replace(/,\s*,+/g, ',')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+// sanitizeGuideSpeechText is imported & re-exported from ./guideSpeechSanitizer
 
 async function hashCacheKey(lang: GuideVoiceLanguage, text: string): Promise<string> {
   const payload = `${lang}::${text}`;
@@ -376,6 +347,48 @@ async function hashCacheKey(lang: GuideVoiceLanguage, text: string): Promise<str
     h1 = Math.imul(h1, 16777619);
   }
   return `${lang}-fnv-${(h1 >>> 0).toString(16)}-${payload.length}`;
+}
+
+function saveToSyncCache(
+  lang: GuideVoiceLanguage,
+  spokenText: string,
+  blob: Blob,
+  durationMs: number | null = null
+): void {
+  const syncKey = `${lang}::${spokenText}`;
+  const existing = syncMemoryBlobCache.get(syncKey);
+  if (existing) {
+    syncMemoryBlobCache.delete(syncKey);
+  } else if (syncMemoryBlobCache.size >= MEMORY_BLOB_CACHE_MAX) {
+    const oldest = syncMemoryBlobCache.keys().next().value;
+    if (oldest) syncMemoryBlobCache.delete(oldest);
+  }
+  const entry: SyncCachedGuideAudio = {
+    blob,
+    durationMs: durationMs ?? existing?.durationMs ?? null,
+  };
+  syncMemoryBlobCache.set(syncKey, entry);
+  if (entry.durationMs === null) {
+    void readWavBlobDurationMs(blob).then((ms) => {
+      if (ms !== null && syncMemoryBlobCache.get(syncKey)?.blob === blob) {
+        syncMemoryBlobCache.set(syncKey, { blob, durationMs: ms });
+      }
+    });
+  }
+}
+
+export function getSyncCachedGuideSpeech(
+  lang: GuideVoiceLanguage,
+  rawText: string
+): SyncCachedGuideAudio | null {
+  const spokenText = sanitizeGuideSpeechText(rawText, lang);
+  if (!spokenText) return null;
+  const syncKey = `${lang}::${spokenText}`;
+  const hit = syncMemoryBlobCache.get(syncKey);
+  if (!hit) return null;
+  syncMemoryBlobCache.delete(syncKey);
+  syncMemoryBlobCache.set(syncKey, hit);
+  return hit;
 }
 
 function saveToMemoryCache(key: string, blob: Blob): void {
@@ -540,12 +553,19 @@ export async function fetchGuideSpeechBlob(
     throw new Error('Empty narration text');
   }
 
+  const syncHit = syncMemoryBlobCache.get(`${lang}::${spokenText}`);
+  if (syncHit) {
+    lastFetchWasCacheHit = true;
+    return syncHit.blob;
+  }
+
   const key = await hashCacheKey(lang, spokenText);
 
   const memBlob = memoryBlobCache.get(key);
   if (memBlob) {
     lastFetchWasCacheHit = true;
     saveToMemoryCache(key, memBlob);
+    saveToSyncCache(lang, spokenText, memBlob);
     return memBlob;
   }
 
@@ -553,6 +573,7 @@ export async function fetchGuideSpeechBlob(
   if (persistentBlob) {
     lastFetchWasCacheHit = true;
     saveToMemoryCache(key, persistentBlob);
+    saveToSyncCache(lang, spokenText, persistentBlob);
     return persistentBlob;
   }
 
@@ -612,6 +633,7 @@ export async function fetchGuideSpeechBlob(
             if (result.blob) {
               lastFetchWasCacheHit = Boolean(result.cacheHit);
               saveToMemoryCache(key, result.blob);
+              saveToSyncCache(lang, spokenText, result.blob);
               void writeToBrowserCacheStorage(key, result.blob);
               return result.blob;
             }
@@ -692,8 +714,8 @@ async function pumpPrefetchQueue(): Promise<void> {
         // Ignore background prefetch errors silently
       }
 
-      // Cache hits advance almost instantly; fresh upstream synthesis waits ~520ms
-      const paceMs = lastFetchWasCacheHit ? 45 : 520;
+      // Cache hits advance almost instantly; fresh upstream synthesis waits ~650ms
+      const paceMs = lastFetchWasCacheHit ? 45 : 650;
       await new Promise((resolve) => setTimeout(resolve, paceMs));
     }
   } finally {
@@ -727,8 +749,14 @@ export function enqueueGuideAudioPrefetch(
   const spokenText = sanitizeGuideSpeechText(rawText, lang);
   if (!spokenText) return;
 
+  if (syncMemoryBlobCache.has(`${lang}::${spokenText}`)) return;
+
   void hashCacheKey(lang, spokenText).then(async (key) => {
-    if (memoryBlobCache.has(key)) return;
+    const existingMem = memoryBlobCache.get(key);
+    if (existingMem) {
+      saveToSyncCache(lang, spokenText, existingMem);
+      return;
+    }
     if (queuedKeys.has(key)) {
       // Promote priority if already queued
       const existing = prefetchQueue.find((item) => item.key === key);
@@ -740,6 +768,7 @@ export function enqueueGuideAudioPrefetch(
     const cached = await readFromBrowserCacheStorage(key);
     if (cached) {
       saveToMemoryCache(key, cached);
+      saveToSyncCache(lang, spokenText, cached);
       return;
     }
     queuedKeys.add(key);

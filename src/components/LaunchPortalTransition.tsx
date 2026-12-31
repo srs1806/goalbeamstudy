@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef, useId } from 'react';
 import logoImg256 from '../assets/logo-256.png';
-import { playSoftStartupChime } from '../utils/audio';
 import { getAppAssetUrl } from '../utils/seoMetadata';
 
 export type LaunchTransitionMode = 'welcome-launch' | 'onboarding-complete' | 'tour-complete';
@@ -102,14 +101,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
     const TRANSFORM_HOLD_MS = 480;
     const GLIDE_DURATION_MS = 820;
 
-    const safeChime = () => {
-      try {
-        playSoftStartupChime();
-      } catch {
-        // Ignore browser autoplay guard prior to user gesture
-      }
-    };
-
     const resolveTargetSlot = (): { el: HTMLElement | null; kind: BrandLogoTargetKind } => {
       if (typeof document === 'undefined') return { el: null, kind: 'header' };
       const heroEl = document.querySelector<HTMLElement>('[data-brand-logo-target="hero"]');
@@ -151,7 +142,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
         if (!startEl || !targetEl) {
           cancelled = true;
-          safeChime();
           onCompleteRef.current(targetKind);
           return;
         }
@@ -161,7 +151,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
 
         if (startRect.width <= 0 || targetRect.width <= 0) {
           cancelled = true;
-          safeChime();
           onCompleteRef.current(targetKind);
           return;
         }
@@ -175,7 +164,6 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         const dy = targetCy - startCy;
         const scale = targetRect.width / startRect.width;
 
-        safeChime();
         onGlideStartRef.current?.(targetKind);
         setStage('gliding');
 
@@ -227,23 +215,15 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
       const v = videoRef.current;
       if (!v || cancelled || videoFailedRef.current) return;
 
-      // Always default to muted so browsers autoplay reliably without blocking;
-      // allow unmuted attempt only on interactive replays with instant muted fallback.
-      const allowSoundAttempt = mode !== 'welcome-launch';
-      v.muted = !allowSoundAttempt;
-      v.defaultMuted = !allowSoundAttempt;
+      // Entrance video & transition are strictly silent in every mode.
+      v.muted = true;
+      v.defaultMuted = true;
+      v.volume = 0;
 
       try {
         await v.play();
       } catch {
-        if (cancelled) return;
-        v.muted = true;
-        v.defaultMuted = true;
-        try {
-          await v.play();
-        } catch {
-          // Wait for canplay event or stall check instead of immediately aborting
-        }
+        // Wait for canplay event or stall check instead of immediately aborting
       }
     };
 
@@ -256,6 +236,8 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
         }
         if (v.paused && !v.ended && v.readyState >= 2) {
           v.muted = true;
+          v.defaultMuted = true;
+          v.volume = 0;
           v.play().catch(() => {});
         }
         const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
@@ -346,9 +328,13 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
   const handleVideoReady = () => {
     setVideoReady(true);
     const v = videoRef.current;
-    if (v && v.paused && !v.ended && !videoFailedRef.current) {
+    if (v) {
       v.muted = true;
-      v.play().catch(() => {});
+      v.defaultMuted = true;
+      v.volume = 0;
+      if (v.paused && !v.ended && !videoFailedRef.current) {
+        v.play().catch(() => {});
+      }
     }
   };
 
@@ -486,6 +472,14 @@ export const LaunchPortalTransition: React.FC<LaunchPortalTransitionProps> = ({
                 onCanPlay={handleVideoReady}
                 onCanPlayThrough={handleVideoReady}
                 onPlaying={handleVideoReady}
+                onVolumeChange={(e) => {
+                  const el = e.currentTarget;
+                  if (!el.muted || el.volume !== 0) {
+                    el.muted = true;
+                    el.defaultMuted = true;
+                    el.volume = 0;
+                  }
+                }}
                 onError={handleVideoError}
                 className="relative z-10 w-full h-full object-cover object-center block pointer-events-none select-none"
                 style={{
