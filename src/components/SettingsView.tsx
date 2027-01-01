@@ -23,10 +23,7 @@ import {
   Square,
   Search,
   Globe,
-  Bell,
-  BellRing,
   User,
-  Film,
   Save,
   FileText,
   X,
@@ -58,15 +55,6 @@ import {
   getLocalizedChapterPrefix,
 } from '../utils/chapterTranslations';
 import { DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
-import {
-  requestNotificationPermission,
-  getNotificationPermission,
-  sendMorningStudyReminder,
-  setDeviceDailyNotifConfirmed,
-  syncDailyNotificationScheduleToSW,
-  ensurePushSubscription,
-  unsubscribePushNotifications,
-} from '../utils/notifications';
 import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls';
 import { InfoTooltip } from './InfoTooltip';
 import { LockedFeatureOverlay } from './LockedFeatureOverlay';
@@ -91,7 +79,6 @@ interface SettingsViewProps {
   onResetTracker: () => void;
   onLogoutThisDeviceOnly?: () => void;
   onResetActivities?: () => void;
-  onOpenVideoTour?: () => void;
   onSimulateAutoReset?: () => void;
   onUpdatePomodoroMinutes?: (minutes: number) => void;
   onUpdateSelectedSubjects?: (subjectIds: string[]) => void;
@@ -109,7 +96,7 @@ interface SettingsViewProps {
   onCloudAccountLogout?: () => Promise<void> | void;
   cloudAuthSessionTick?: number;
   isCloudSessionVerified?: boolean;
-  initialOpenSection?: 'cloud' | 'goals' | 'alerts' | null;
+  initialOpenSection?: 'cloud' | 'goals' | null;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -124,7 +111,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetTracker,
   onLogoutThisDeviceOnly,
   onResetActivities,
-  onOpenVideoTour,
   onSimulateAutoReset,
   onUpdateSelectedSubjects,
   onUpdateProfile,
@@ -163,16 +149,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Sub-tab organization & profile menu state
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [activeSettingsTab, setActiveSettingsTab] = useState<'account' | 'syllabus' | 'preferences'>(() => {
-    if (initialOpenSection === 'alerts') return 'preferences';
-    return 'account';
-  });
+  const [activeSettingsTab, setActiveSettingsTab] = useState<'account' | 'syllabus' | 'preferences'>('account');
   const [openPrefAccordion, setOpenPrefAccordion] = useState<'medium' | 'font' | null>(null);
 
   useEffect(() => {
-    if (initialOpenSection === 'alerts') {
-      setActiveSettingsTab('preferences');
-    } else if (initialOpenSection === 'cloud' || initialOpenSection === 'goals') {
+    if (initialOpenSection === 'cloud' || initialOpenSection === 'goals') {
       setActiveSettingsTab('account');
     }
   }, [initialOpenSection]);
@@ -339,92 +320,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   // ========================================================
-  // 2. Daily Exam Countdown Notifications (Default Device Sound Only)
-  // ========================================================
-  const [reminderEnabled, setReminderEnabled] = useState(
-    profile.notificationSettings?.enabled !== false
-  );
-
-  useEffect(() => {
-    setReminderEnabled(profile.notificationSettings?.enabled !== false);
-  }, [profile.notificationSettings?.enabled]);
-
-  const handleToggleReminder = async (newEnabled: boolean) => {
-    setReminderEnabled(newEnabled);
-    setDeviceDailyNotifConfirmed(newEnabled);
-    const updatedProfile: Profile = {
-      ...profile,
-      notificationSettings: {
-        ...profile.notificationSettings,
-        enabled: newEnabled,
-        morningReminderTime: profile.notificationSettings?.morningReminderTime || '05:00',
-      },
-    };
-
-    if (newEnabled) {
-      try {
-        localStorage.removeItem('zenith_notifs_paused_inactivity');
-        localStorage.setItem('zenith_last_visit_timestamp', String(Date.now()));
-      } catch {}
-      // Request permission synchronously first so browser keeps the user-gesture token
-      const perm = await requestNotificationPermission();
-      if (perm === 'granted') {
-        void ensurePushSubscription(updatedProfile, { forceSync: true });
-        const result = await sendMorningStudyReminder(
-          updatedProfile,
-          currentLanguage,
-          false,
-          'targets',
-          { bypassInactivityPause: true }
-        );
-        if (result.sentToDevice) {
-          showToast('Daily alerts active for 5 AM, 12 PM, 4 PM & 8 PM 🔔');
-        } else {
-          showToast('Notifications allowed — open in your main browser tab if preview blocks alerts.');
-        }
-      } else if (perm === 'denied') {
-        showToast('Blocked in browser settings — allow notifications for this site to receive device alerts.');
-      } else {
-        showToast('Tap "Allow" on your browser popup to send notifications to your device.');
-      }
-    } else {
-      void unsubscribePushNotifications();
-      void syncDailyNotificationScheduleToSW(updatedProfile, currentLanguage);
-      showToast('Exam countdown notifications turned off.');
-    }
-
-    if (onUpdateProfile) {
-      onUpdateProfile(updatedProfile);
-    }
-  };
-
-  const handleTestMorningReminder = async () => {
-    await sendMorningStudyReminder(profile, currentLanguage, true, 'screens');
-    showToast('Notification preview launched 🔔');
-  };
-
-  const handleSendLiveCountdownNotification = async () => {
-    // Request permission FIRST before any other await so browser shows the prompt
-    const perm = await requestNotificationPermission();
-    if (perm === 'granted') {
-      void ensurePushSubscription(profile, { forceSync: true });
-    }
-    const result = await sendMorningStudyReminder(profile, currentLanguage, false, 'targets', {
-      bypassInactivityPause: true,
-    });
-    if (result.sentToDevice) {
-      showToast('Sent to your device notification bar (default sound) 🔔');
-    } else if (perm === 'denied') {
-      showToast('Blocked in browser settings — allow notifications in your browser lock icon.');
-    } else if (typeof window !== 'undefined' && window.self !== window.top) {
-      showToast('Open Goalbeam in a standalone browser tab to receive device notifications.');
-    } else {
-      showToast('Allow browser notification permission to send alerts to your device.');
-    }
-  };
-
-  // ========================================================
-  // 3. Enrolled CBSE Subjects & Chapter Checkbox Picker
+  // 2. Enrolled CBSE Subjects & Chapter Checkbox Picker
   // ========================================================
   const enrolledSubjectIds = Array.isArray(profile.selectedSubjectIds)
     ? profile.selectedSubjectIds
@@ -658,7 +554,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const activeLanguageObj =
     SUPPORTED_LANGUAGES.find((l) => l.code === currentLanguage) || SUPPORTED_LANGUAGES[0];
   const activeFontObj = fontOptions.find((f) => f.key === currentFont) || fontOptions[0];
-  const activeSoundName = 'Default Device Sound';
 
   return (
     <div className="space-y-3 pb-16 animate-in fade-in min-w-0 max-w-5xl mx-auto">
@@ -688,7 +583,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h1 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] truncate leading-tight">
                   {isGuestLocked ? 'Edit Profile' : profile.name}
                 </h1>
-                <InfoTooltip text="Switch scholar profiles, add a new profile, or open any dropdown below to update your goals, subjects, study medium & alerts." />
+                <InfoTooltip text="Switch scholar profiles, add a new profile, or open any dropdown below to update your goals, subjects & study medium." />
               </div>
               <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
                 {isGuestLocked ? (
@@ -906,7 +801,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           tabs={[
             { id: 'account', label: 'Account & Targets', icon: Cloud },
             { id: 'syllabus', label: 'Subjects & Stages', icon: BookOpen, badge: enrolledSubjectIds.length },
-            { id: 'preferences', label: 'Appearance & Alerts', icon: Bell },
+            { id: 'preferences', label: 'Appearance', icon: Type },
           ]}
         />
 
@@ -1461,103 +1356,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         )}
 
-        {/* TAB 3: APPEARANCE & ALERTS */}
+        {/* TAB 3: APPEARANCE */}
         {activeSettingsTab === 'preferences' && (
           <div className="space-y-3 animate-in fade-in">
-            {/* Study Notifications & Sound Chime */}
-            <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                    {reminderEnabled ? <BellRing className="w-4 h-4 text-emerald-500" /> : <Bell className="w-4 h-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">
-                      Study Notifications (Default Device Sound)
-                    </h2>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                      {reminderEnabled ? 'Active · Exam Days Alert' : 'Paused'} · {activeSoundName}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isGuestLocked) {
-                      triggerCompleteProfile();
-                      return;
-                    }
-                    void handleToggleReminder(!reminderEnabled);
-                  }}
-                  className={`w-9 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors duration-200 shrink-0 ${
-                    reminderEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-600 justify-start'
-                  }`}
-                  title={reminderEnabled ? 'Turn notifications off' : 'Turn notifications on'}
-                  aria-label="Toggle study notifications"
-                >
-                  <div className="bg-white w-4 h-4 rounded-full shadow-sm" />
-                </button>
-              </div>
-
-              {(() => {
-                const alertsPanel = (
-                  <div className="space-y-2.5 pt-1">
-                    <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs flex-wrap">
-                      <span className="font-bold text-[var(--text-secondary)]">
-                        Daily Schedule
-                      </span>
-                      <span className="font-bold text-emerald-400">
-                        5:00 AM · 12:00 PM · 4:00 PM · 8:00 PM
-                      </span>
-                    </div>
-
-                    <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-[var(--text-secondary)]">
-                        Notification Sound
-                      </span>
-                      <span className="font-bold text-emerald-400">
-                        Default Device Notification Sound
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] px-3 py-2 rounded-lg border border-[var(--border-color)] flex-wrap">
-                      <span className="text-[11px] text-[var(--text-secondary)]">
-                        Sends automatically even when the app is closed (allow once per device).
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={handleSendLiveCountdownNotification}
-                          className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span>Send Test Alert</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleTestMorningReminder}
-                          className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-opacity whitespace-nowrap shrink-0"
-                        >
-                          <span>Preview Alert</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-
-                return isGuestLocked ? (
-                  <LockedFeatureOverlay
-                    variant="compact"
-                    featureLabel="Notifications"
-                    onCompleteProfile={triggerCompleteProfile}
-                  >
-                    {alertsPanel}
-                  </LockedFeatureOverlay>
-                ) : (
-                  alertsPanel
-                );
-              })()}
-            </div>
 
             {/* Study Medium (Textbook Language) */}
             <div
@@ -1782,54 +1583,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Interactive Guide, Entrance Video & Offline App Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">
-              {onOpenVideoTour && (
-                <button
-                  type="button"
-                  onClick={onOpenVideoTour}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-blue-500/65 hover:border-blue-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-[var(--accent-primary)] border border-[var(--border-color)] flex items-center justify-center shrink-0">
-                      <Film className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        Interactive Website Guide
-                      </p>
-                      <p className="text-[10px] text-[var(--text-muted)] truncate">
-                        Guided voice-first walkthrough in Hindi, English &amp; Hinglish
-                      </p>
-                    </div>
+            {/* Entrance Video Replay Card */}
+            {onTriggerLaunchTransition && (
+              <button
+                type="button"
+                onClick={onTriggerLaunchTransition}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-cyan-500/65 hover:border-cyan-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-cyan-400 border border-[var(--border-color)] flex items-center justify-center shrink-0">
+                    <Play className="w-4 h-4" />
                   </div>
-                  <span className="text-[11px] font-bold text-[var(--accent-primary)] whitespace-nowrap shrink-0">Start</span>
-                </button>
-              )}
-
-              {onTriggerLaunchTransition && (
-                <button
-                  type="button"
-                  onClick={onTriggerLaunchTransition}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-cyan-500/65 hover:border-cyan-400 text-left cursor-pointer transition-colors flex items-center justify-between gap-2.5 shadow-sm"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-cyan-400 border border-[var(--border-color)] flex items-center justify-center shrink-0">
-                      <Play className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        Replay Entrance Video
-                      </p>
-                      <p className="text-[10px] text-[var(--text-muted)] truncate">
-                        Watch the GOALBEAM logo reveal entrance again
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                      Replay Entrance Video
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)] truncate">
+                      Watch the GOALBEAM logo reveal entrance again
+                    </p>
                   </div>
-                  <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Play</span>
-                </button>
-              )}
-            </div>
+                </div>
+                <span className="text-[11px] font-bold text-cyan-400 whitespace-nowrap shrink-0">Play</span>
+              </button>
+            )}
 
             {/* Academic Session Strip */}
             <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-between flex-wrap gap-2 text-xs shadow-sm">

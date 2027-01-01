@@ -42,17 +42,9 @@ import {
   LaunchTransitionMode,
   BrandLogoTargetKind,
 } from './components/LaunchPortalTransition';
-import { MorningNotificationModal } from './components/MorningNotificationModal';
 import { UpdateHistoryDrawer } from './components/UpdateHistoryDrawer';
 import { WhatsNewToaster } from './components/WhatsNewToaster';
 import { ThemeTransitionOverlay, ActiveModeTransition } from './components/ThemeTransitionOverlay';
-import { LiveOnScreenGuide, hasActiveGuideSession } from './components/LiveOnScreenGuide';
-import {
-  WEBSITE_GUIDE_STEPS,
-  preloadGuideAudioDuringEntrance,
-  resolveGuideViewerName,
-} from './data/websiteGuideSteps';
-import { preloadScreenChunk } from './utils/pagePreloader';
 import { attachScrollChoreography } from './utils/scrollChoreography';
 import { useFeatureUpdates } from './hooks/useFeatureUpdates';
 import { FEATURE_UPDATES, type FeatureUpdateEntry } from './data/featureUpdates';
@@ -105,33 +97,8 @@ import {
   getScreenHref,
   SCREEN_SEO_MAP,
 } from './utils/seoMetadata';
-import { BellRing, Sunrise, ArrowLeft, PartyPopper, Check, X } from 'lucide-react';
+import { ArrowLeft, PartyPopper, Check, X } from 'lucide-react';
 import { IconFrame } from './components/ui/IconFrame';
-import {
-  checkAndTriggerMorningReminder,
-  DAILY_COUNTDOWN_TOAST_EVENT,
-  MORNING_NOTIFICATION_EVENT,
-  MorningNotificationPayload,
-  sendMorningStudyReminder,
-  showStudyNotification,
-  recordUserVisit,
-  isNotificationsPausedForInactivity,
-  resumeNotificationsAfterInactivity,
-  pauseNotificationsAfterInactivity,
-  buildSectionWiseMorningPayload,
-  recordAndIncrementUserVisit,
-  shouldPromptMorningNotification,
-  dismissMorningNotificationPrompt,
-  requestNotificationPermission,
-  getNotificationPermission,
-  isNotificationSupported,
-  setDeviceDailyNotifConfirmed,
-  syncDailyNotificationScheduleToSW,
-  warmUpNotificationServiceWorker,
-  markNotificationSlotFired,
-  ensurePushSubscription,
-  getActiveDailySlotKey,
-} from './utils/notifications';
 import { playSoftStartupChime, playModeSwitchHarmonic } from './utils/audio';
 
 const GUEST_DEFAULT_SUBJECT_IDS = ['maths', 'science', 'sst', 'english', 'hindi_b', 'it_402'];
@@ -194,11 +161,6 @@ export default function App() {
   const [firebaseAuthReady, setFirebaseAuthReady] = useState<boolean>(false);
   const [firebaseUid, setFirebaseUid] = useState<string | null>(() => auth.currentUser?.uid || null);
   const hasNormalizedInitialPathRef = useRef<boolean>(false);
-  const initialNotificationActionRef = useRef<string | null>(
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('action')
-      : null
-  );
   const hasVerifiedCookieSessionRef = useRef<boolean>(Boolean(auth.currentUser?.uid || getInMemoryAuthToken()));
   const lastSyncedSignatureRef = useRef<string>('');
   const lastCloudAckSignatureRef = useRef<string>('');
@@ -231,7 +193,7 @@ export default function App() {
     setCurrentScreen('practice');
   };
 
-  // Launch & Onboarding transition state (always opens with the GOALBEAM entrance video unless an active Website Guide session is resuming)
+  // Launch & Onboarding transition state (always opens with the GOALBEAM entrance video)
   const [transitionState, setTransitionState] = useState<{
     isOpen: boolean;
     mode: LaunchTransitionMode;
@@ -242,10 +204,6 @@ export default function App() {
     selectedSubjectsCount: number;
     force?: boolean;
   } | null>(() => {
-    const isNotifDeepLink =
-      initialNotificationActionRef.current === 'open-targets' ||
-      initialNotificationActionRef.current === 'mark_done';
-    if (hasActiveGuideSession() || isNotifDeepLink) return null;
     const prof =
       trackerState.profiles.find((p) => p.id === trackerState.activeProfileId) ||
       trackerState.profiles[0] ||
@@ -261,12 +219,7 @@ export default function App() {
     };
   });
 
-  const [entrancePhase, setEntrancePhase] = useState<'pending' | 'gliding' | 'revealing' | 'ready'>(() => {
-    const isNotifDeepLink =
-      initialNotificationActionRef.current === 'open-targets' ||
-      initialNotificationActionRef.current === 'mark_done';
-    return hasActiveGuideSession() || isNotifDeepLink ? 'ready' : 'pending';
-  });
+  const [entrancePhase, setEntrancePhase] = useState<'pending' | 'gliding' | 'revealing' | 'ready'>('pending');
   const [forceTargetsTabNonce, setForceTargetsTabNonce] = useState<number>(0);
   const [isFallingSnowActive, setIsFallingSnowActive] = useState<boolean>(
     () => ENABLE_FALLING_SNOW && isFallingSnowWindowActive()
@@ -338,74 +291,8 @@ export default function App() {
   }, []);
 
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(CLASS_10_SUBJECTS[0].id);
-  const [isLiveGuideOpen, setIsLiveGuideOpen] = useState<boolean>(() => hasActiveGuideSession());
-  const [guideExpandExtras, setGuideExpandExtras] = useState<boolean>(false);
-  const [guidePreviewTheme, setGuidePreviewTheme] = useState<ThemeMode | null>(null);
-
-  const handleGuideNavigateScreen = useCallback((screen: ActiveScreen) => {
-    setCurrentScreen(screen);
-  }, []);
-
-  const handleGuideExpandExtras = useCallback((expanded: boolean) => {
-    setGuideExpandExtras(expanded);
-  }, []);
-
-  const guideThemeMeltTimerRef = useRef<number | null>(null);
-
-  const handleGuidePreviewTheme = useCallback((theme: ThemeMode) => {
-    if (guideThemeMeltTimerRef.current) {
-      window.clearTimeout(guideThemeMeltTimerRef.current);
-      guideThemeMeltTimerRef.current = null;
-    }
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.add('theme-palette-melt');
-    }
-    applyThemeToDOM(theme);
-    setGuidePreviewTheme(theme);
-  }, []);
-
-  const handleGuideRestoreTheme = useCallback(() => {
-    if (guideThemeMeltTimerRef.current) {
-      window.clearTimeout(guideThemeMeltTimerRef.current);
-      guideThemeMeltTimerRef.current = null;
-    }
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.add('theme-palette-melt');
-    }
-    applyThemeToDOM(trackerState.theme);
-    setGuidePreviewTheme(null);
-    if (typeof window !== 'undefined') {
-      guideThemeMeltTimerRef.current = window.setTimeout(() => {
-        document.documentElement.classList.remove('theme-palette-melt');
-        guideThemeMeltTimerRef.current = null;
-      }, 1100);
-    }
-  }, [trackerState.theme]);
-
-  const handleGuideClose = useCallback(() => {
-    if (guideThemeMeltTimerRef.current) {
-      window.clearTimeout(guideThemeMeltTimerRef.current);
-      guideThemeMeltTimerRef.current = null;
-    }
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.remove('theme-palette-melt');
-    }
-    setIsLiveGuideOpen(false);
-    setGuideExpandExtras(false);
-    setGuidePreviewTheme(null);
-  }, []);
   const [autoResetNotification, setAutoResetNotification] = useState<string | null>(null);
-  const [morningNotificationPayload, setMorningNotificationPayload] =
-    useState<MorningNotificationPayload | null>(null);
-  const [showInactivityModal, setShowInactivityModal] = useState<boolean>(false);
-  const [showSecondVisitPromptModal, setShowSecondVisitPromptModal] = useState<boolean>(false);
   const [activeLegalModal, setActiveLegalModal] = useState<'about' | 'privacy' | 'disclaimer' | null>(null);
-  const [dailyCountdownToast, setDailyCountdownToast] = useState<{
-    slotKey: string;
-    daysLeft: number;
-    title: string;
-    body: string;
-  } | null>(null);
   const [isUpdateHistoryOpen, setIsUpdateHistoryOpen] = useState<boolean>(false);
   const {
     historyUpdates: featureHistoryUpdates,
@@ -419,12 +306,13 @@ export default function App() {
     snoozeMany: snoozeManyFeatureUpdates,
     refreshLiveUpdates,
   } = useFeatureUpdates();
-  const [settingsInitialSection, setSettingsInitialSection] = useState<'cloud' | 'goals' | 'alerts' | null>(null);
+  const [settingsInitialSection, setSettingsInitialSection] = useState<'cloud' | 'goals' | null>(null);
   const [isUpdatingFormInPlace, setIsUpdatingFormInPlace] = useState<boolean>(false);
   const [resetNonce, setResetNonce] = useState<number>(0);
   const [modeTransition, setModeTransition] = useState<ActiveModeTransition | null>(null);
   const modeTransitionTimersRef = useRef<number[]>([]);
   const modeTransitionTokenRef = useRef<number>(0);
+  const activeViewTransitionRef = useRef<{ skipTransition?: () => void } | null>(null);
 
   const clearModeTransitionTimers = useCallback(() => {
     modeTransitionTimersRef.current.forEach((id) => window.clearTimeout(id));
@@ -435,9 +323,12 @@ export default function App() {
     return () => {
       clearModeTransitionTimers();
       if (typeof document !== 'undefined') {
-        const root = document.documentElement;
-        root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
-        root.removeAttribute('data-theme-logo-anchor');
+        document.documentElement.classList.remove(
+          'theme-palette-melt',
+          'theme-iris-vt',
+          'theme-logo-iris-dark',
+          'theme-logo-iris-light'
+        );
       }
     };
   }, [clearModeTransitionTimers]);
@@ -502,14 +393,12 @@ export default function App() {
         window.history.scrollRestoration = 'manual';
       }
     } catch {}
-    if (!initialNotificationActionRef.current) {
-      resetScrollToTop();
-    }
+    resetScrollToTop();
   }, []);
 
-  // Ensure landing on Home after launch transition finishes is always at top unless deep-linked from a notification
+  // Ensure landing on Home after launch transition finishes is always at top
   useEffect(() => {
-    if (entrancePhase === 'ready' && !initialNotificationActionRef.current && currentScreen === 'dashboard') {
+    if (entrancePhase === 'ready' && currentScreen === 'dashboard') {
       resetScrollToTop();
       const rafId = window.requestAnimationFrame(() => resetScrollToTop());
       return () => window.cancelAnimationFrame(rafId);
@@ -579,10 +468,10 @@ export default function App() {
     setAutoResetNotification(result.message);
   };
 
-  // Apply theme whenever it changes (supports temporary non-destructive guide theme demos)
+  // Apply theme whenever it changes
   useEffect(() => {
-    applyThemeToDOM(guidePreviewTheme ?? trackerState.theme);
-  }, [trackerState.theme, guidePreviewTheme]);
+    applyThemeToDOM(trackerState.theme);
+  }, [trackerState.theme]);
 
   // Apply font whenever it changes
   useEffect(() => {
@@ -593,23 +482,6 @@ export default function App() {
   const activeProfile = trackerState.profiles.find(
     (p) => p.id === trackerState.activeProfileId
   ) || trackerState.profiles[0] || null;
-
-  // Preload Website Guide voice clips & screen chunks right during the logo loading / entrance transition
-  // so clicking Website Guide starts speaking immediately without any generation wait screen.
-  const guidePreloadKeyRef = useRef<string>('');
-  useEffect(() => {
-    const rawLang = trackerState.language || 'en';
-    const preferredGuideLang = rawLang === 'hi' ? 'hi' : 'en';
-    const viewerName = resolveGuideViewerName(activeProfile);
-    const preloadKey = `${preferredGuideLang}::${viewerName || ''}`;
-    if (guidePreloadKeyRef.current === preloadKey) return;
-    guidePreloadKeyRef.current = preloadKey;
-
-    preloadGuideAudioDuringEntrance(preferredGuideLang, viewerName);
-    WEBSITE_GUIDE_STEPS.forEach((step) => {
-      void preloadScreenChunk(step.screen);
-    });
-  }, [trackerState.language, activeProfile?.name, activeProfile?.username, activeProfile?.id]);
 
   // Bidirectional staggered one-by-one scroll choreography (left, right, bottom, fade; entrance & exit up/down)
   useEffect(() => {
@@ -710,15 +582,6 @@ export default function App() {
             };
           });
           setCloudAuthSessionTick((t) => t + 1);
-          void syncDailyNotificationScheduleToSW(incoming, trackerState.language || 'en');
-          if (
-            incoming.notificationSettings?.enabled === true &&
-            isNotificationSupported() &&
-            getNotificationPermission() === 'default' &&
-            !isNotificationsPausedForInactivity()
-          ) {
-            setShowSecondVisitPromptModal(true);
-          }
         } else if (serverUpdatedAt) {
           lastKnownServerSyncAtRef.current = serverUpdatedAt;
         }
@@ -805,252 +668,7 @@ export default function App() {
     };
   }, []);
 
-  // Check 3-day inactivity: If student ignored website for 3 days continuously, notifications are stopped.
-  // Next time they open the website, ask them with a Yes or No dialog to resume or keep off.
-  useEffect(() => {
-    if (activeProfile) {
-      const visitResult = recordUserVisit();
-      if (visitResult.wasAwayFor3Days || isNotificationsPausedForInactivity()) {
-        setShowInactivityModal(true);
-      }
-    }
-  }, [activeProfile?.id]);
-
-  // User Visit Tracking: Record session visits & trigger 5:00 AM notification prompt strictly on 2nd visit
-  useEffect(() => {
-    if (activeProfile) {
-      recordAndIncrementUserVisit();
-      if (shouldPromptMorningNotification()) {
-        setShowSecondVisitPromptModal(true);
-      }
-    }
-  }, [activeProfile?.id]);
-
-  const navigateToTodaysTargets = useCallback(() => {
-    if (entranceRevealTimerRef.current) {
-      window.clearTimeout(entranceRevealTimerRef.current);
-      entranceRevealTimerRef.current = null;
-    }
-    setTransitionState(null);
-    setEntrancePhase('ready');
-    setMorningNotificationPayload(null);
-    setShowSecondVisitPromptModal(false);
-    setShowInactivityModal(false);
-    setActiveLegalModal(null);
-    setIsLiveGuideOpen(false);
-    setGuideExpandExtras(false);
-    setCurrentScreen('dashboard');
-    setForceTargetsTabNonce((n) => n + 1);
-
-    if (typeof window !== 'undefined') {
-      const homeHref = getScreenHref('dashboard');
-      const currentFull = `${window.location.pathname}${window.location.search}`;
-      if (currentFull !== homeHref) {
-        window.history.replaceState({ screen: 'dashboard' }, '', homeHref);
-      }
-      window.dispatchEvent(new CustomEvent('goalbeam:force-targets-tab'));
-
-      const scrollToTargets = (attempt = 0) => {
-        const el = document.querySelector('[data-guide-target="today-targets"]');
-        if (el && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          return;
-        }
-        if (attempt < 6) {
-          window.setTimeout(() => scrollToTargets(attempt + 1), 150);
-        } else {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-      };
-      window.setTimeout(() => scrollToTargets(0), 120);
-    }
-  }, []);
-
-  // Handle quick notification action (?action=open-targets&slot=...) so clicking a notification opens the Home Screen & Today's Targets WITHOUT re-firing the notification
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const checkActionParam = () => {
-      const params = new URLSearchParams(window.location.search);
-      const liveAction = params.get('action');
-      const slotParam = params.get('slot');
-      const action = liveAction || initialNotificationActionRef.current;
-      if (action === 'open-targets' || action === 'mark_done') {
-        initialNotificationActionRef.current = null;
-        const slotToMark = slotParam || getActiveDailySlotKey(activeProfile?.notificationSettings?.morningReminderTime);
-        if (slotToMark) {
-          void markNotificationSlotFired(slotToMark);
-        }
-        navigateToTodaysTargets();
-      }
-    };
-    checkActionParam();
-    window.addEventListener('pageshow', checkActionParam);
-    window.addEventListener('popstate', checkActionParam);
-    document.addEventListener('visibilitychange', checkActionParam);
-    return () => {
-      window.removeEventListener('pageshow', checkActionParam);
-      window.removeEventListener('popstate', checkActionParam);
-      document.removeEventListener('visibilitychange', checkActionParam);
-    };
-  }, [navigateToTodaysTargets, activeProfile?.notificationSettings?.morningReminderTime]);
-
-  // Listen for global Morning Notification events & Service Worker / BroadcastChannel notification clicks across Mobile, Tablet & Laptop
-  useEffect(() => {
-    const handleMorningEvent = (e: Event) => {
-      const customEvt = e as CustomEvent<MorningNotificationPayload>;
-      if (customEvt.detail) {
-        setMorningNotificationPayload(customEvt.detail);
-      }
-    };
-
-    const handleOpenTargetsEvent = (e: Event) => {
-      const detail = (e as CustomEvent<{ slotKey?: string }>).detail;
-      if (detail?.slotKey) {
-        void markNotificationSlotFired(detail.slotKey);
-      }
-      try {
-        window.focus();
-      } catch {}
-      navigateToTodaysTargets();
-    };
-
-    const handleSwMessage = (event: MessageEvent) => {
-      if (!event.data) return;
-      if (event.data.type === 'GOALBEAM_SLOT_DELIVERED' && typeof event.data.slotKey === 'string') {
-        void markNotificationSlotFired(event.data.slotKey);
-        return;
-      }
-      if (
-        event.data.type === 'AURA_NOTIFICATION_CLICKED' ||
-        event.data.type === 'ZENITH_NOTIFICATION_CLICKED'
-      ) {
-        if (typeof event.data.slotKey === 'string' && event.data.slotKey) {
-          void markNotificationSlotFired(event.data.slotKey);
-        }
-        try {
-          window.focus();
-        } catch {}
-        if (event.data.action === 'open-update') {
-          return;
-        }
-        navigateToTodaysTargets();
-      }
-    };
-
-    window.addEventListener(MORNING_NOTIFICATION_EVENT, handleMorningEvent);
-    window.addEventListener('goalbeam:open-targets', handleOpenTargetsEvent);
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('message', handleSwMessage);
-    }
-
-    let notifBroadcastChannel: BroadcastChannel | null = null;
-    try {
-      if (typeof BroadcastChannel !== 'undefined') {
-        notifBroadcastChannel = new BroadcastChannel('goalbeam-notif-channel');
-        notifBroadcastChannel.onmessage = handleSwMessage;
-      }
-    } catch {
-      notifBroadcastChannel = null;
-    }
-
-    return () => {
-      window.removeEventListener(MORNING_NOTIFICATION_EVENT, handleMorningEvent);
-      window.removeEventListener('goalbeam:open-targets', handleOpenTargetsEvent);
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
-      }
-      if (notifBroadcastChannel) {
-        try {
-          notifBroadcastChannel.close();
-        } catch {}
-      }
-    };
-  }, [navigateToTodaysTargets]);
-
-  // Eagerly register/activate notification Service Worker on mount even before profile creation
-  useEffect(() => {
-    warmUpNotificationServiceWorker();
-  }, []);
-
-  // Check and trigger daily scheduled study notifications (including on device wake-up / focus across Laptop, Mobile, Tablet)
-  useEffect(() => {
-    if (!activeProfile) return;
-
-    const handleDailyCountdownToast = (e: Event) => {
-      const detail = (e as CustomEvent<{
-        slotKey: string;
-        daysLeft: number;
-        title: string;
-        body: string;
-      }>).detail;
-      if (detail && detail.title) {
-        setDailyCountdownToast(detail);
-      }
-    };
-    window.addEventListener(DAILY_COUNTDOWN_TOAST_EVENT, handleDailyCountdownToast);
-
-    const triggerReminder = async () => {
-      // If opened straight from a notification tap, mark that slot first so it NEVER re-fires in a loop
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const liveAction = params.get('action');
-        if (liveAction === 'open-targets' || liveAction === 'mark_done') {
-          const clickedSlot =
-            params.get('slot') ||
-            getActiveDailySlotKey(activeProfile.notificationSettings?.morningReminderTime);
-          if (clickedSlot) {
-            await markNotificationSlotFired(clickedSlot);
-          }
-          void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
-          return;
-        }
-      } catch {}
-
-      // Check & fire daily reminder first so the updated lastFiredSlotKey is synced right after
-      await checkAndTriggerMorningReminder(
-        activeProfile,
-        () => {
-          // Per-device slot tracking stays in localStorage/SW/server push ledger
-        },
-        trackerState.language || 'en'
-      );
-      void syncDailyNotificationScheduleToSW(activeProfile, trackerState.language || 'en');
-      if (getNotificationPermission() === 'granted' && activeProfile.notificationSettings?.enabled !== false) {
-        void ensurePushSubscription(activeProfile);
-      }
-    };
-
-    void triggerReminder();
-    const interval = setInterval(() => {
-      void triggerReminder();
-    }, 20000);
-
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        void triggerReminder();
-      }
-    };
-
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    window.addEventListener('pageshow', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener(DAILY_COUNTDOWN_TOAST_EVENT, handleDailyCountdownToast);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      window.removeEventListener('pageshow', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-    };
-  }, [
-    activeProfile?.id,
-    activeProfile?.firstPaperDate,
-    activeProfile?.notificationSettings?.enabled,
-    activeProfile?.notificationSettings?.morningReminderTime,
-    trackerState.language,
-  ]);
-
-  // Notify once if a brand-new post-publish update arrives within the last 48 hours
+  // Play a subtle chime once when a brand-new post-publish update arrives within 48 hours
   useEffect(() => {
     if (typeof window === 'undefined' || transitionState?.isOpen) return;
     const latest = nextToastUpdate;
@@ -1061,50 +679,63 @@ export default function App() {
       if (alreadyNotified !== latest.id && !FEATURE_UPDATES.some((u) => u.id === latest.id)) {
         localStorage.setItem(notifiedKey, latest.id);
         playSoftStartupChime();
-        void showStudyNotification(`✨ Goalbeam Updated: ${latest.title}`, {
-          body: latest.description || "Open What's New in the header to explore the latest update.",
-          tag: `goalbeam-update-${latest.id}`,
-          actions: [{ action: 'open-update', title: '✨ View Changes' }],
-        } as any);
       }
     } catch {
       // ignore storage errors
     }
   }, [transitionState?.isOpen, nextToastUpdate]);
 
-  // Simple ~4.5s White Particle Rain Mode Transition (zero floating/blinking logo)
+  // Measure the currently visible GOALBEAM logo center so the radial iris bursts cleanly out of it
+  const resolveLogoOrigin = (fallback?: { x: number; y: number }) => {
+    if (typeof document !== 'undefined') {
+      const candidates = [
+        document.getElementById('header-brand-logo-slot'),
+        document.getElementById('hero-brand-logo-slot'),
+      ];
+      for (const el of candidates) {
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 8 && rect.height > 8) {
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }
+      }
+    }
+    if (fallback && (fallback.x > 0 || fallback.y > 0)) return fallback;
+    return {
+      x: typeof window !== 'undefined' ? window.innerWidth * 0.5 : 0,
+      y: typeof window !== 'undefined' ? window.innerHeight * 0.12 : 0,
+    };
+  };
+
+  // Smooth ~900ms GPU-composited Radial Eclipse/Dawn Iris Mode Transition anchored to the GOALBEAM logo
   const runOpticalThemeTransition = (
     newTheme: ThemeMode,
     options?: {
       origin?: { x: number; y: number };
       persist?: boolean;
       silent?: boolean;
-      isGuidePreview?: boolean;
     }
   ) => {
     const persist = options?.persist ?? true;
     const silent = options?.silent ?? false;
-    const isGuidePreview = options?.isGuidePreview ?? false;
-
-    const currentEffective = isGuidePreview
-      ? guidePreviewTheme ?? trackerState.theme
-      : trackerState.theme;
+    const currentEffective = trackerState.theme;
     if (newTheme === currentEffective && persist) return;
 
     clearModeTransitionTimers();
+    try {
+      activeViewTransitionRef.current?.skipTransition?.();
+    } catch {
+      // Ignore if previous transition already completed
+    }
+    activeViewTransitionRef.current = null;
+
     modeTransitionTokenRef.current += 1;
     const runToken = modeTransitionTokenRef.current;
 
     const applyStateUpdate = () => {
-      if (isGuidePreview) {
-        applyThemeToDOM(newTheme);
-        setGuidePreviewTheme(newTheme);
-      } else {
-        setGuidePreviewTheme(null);
-        if (persist) saveTheme(newTheme);
-        else applyThemeToDOM(newTheme);
-        setTrackerState((prev) => ({ ...prev, theme: newTheme }));
-      }
+      if (persist) saveTheme(newTheme);
+      else applyThemeToDOM(newTheme);
+      setTrackerState((prev) => ({ ...prev, theme: newTheme }));
     };
 
     if (typeof document === 'undefined') {
@@ -1117,17 +748,26 @@ export default function App() {
       playModeSwitchHarmonic(newTheme);
     }
 
-    const TOTAL_MS = 4500;
+    const origin = resolveLogoOrigin(options?.origin);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const maxRadius = Math.hypot(
+      Math.max(origin.x, vw - origin.x),
+      Math.max(origin.y, vh - origin.y)
+    );
+    const reducedMotion = Boolean(
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+    const TOTAL_MS = reducedMotion ? 180 : 900;
     const root = document.documentElement;
-    root.classList.remove('theme-logo-hidden', 'theme-logo-returning', 'theme-palette-melt');
-    root.removeAttribute('data-theme-logo-anchor');
+    const logoPulseClass = newTheme === 'light' ? 'theme-logo-iris-light' : 'theme-logo-iris-dark';
 
-    setModeTransition({
-      key: runToken,
-      fromTheme: currentEffective,
-      targetTheme: newTheme,
-      durationMs: TOTAL_MS,
-    });
+    root.classList.remove(
+      'theme-palette-melt',
+      'theme-iris-vt',
+      'theme-logo-iris-dark',
+      'theme-logo-iris-light'
+    );
 
     const schedule = (delayMs: number, fn: () => void) => {
       const id = window.setTimeout(() => {
@@ -1137,21 +777,97 @@ export default function App() {
       modeTransitionTimersRef.current.push(id);
     };
 
-    // Enable smooth palette cross-fade right before the falling white rain fully covers the screen
-    schedule(1850, () => {
-      root.classList.add('theme-palette-melt');
-    });
-
-    // Switch mode cleanly at peak rain cover (~2.15s)
-    schedule(2150, () => {
-      applyStateUpdate();
-    });
-
-    // Clean up once the white rain finishes clearing (~4.5s)
-    schedule(TOTAL_MS + 40, () => {
+    const cleanup = () => {
+      if (modeTransitionTokenRef.current !== runToken) return;
+      activeViewTransitionRef.current = null;
       setModeTransition(null);
-      root.classList.remove('theme-palette-melt');
-    });
+      root.classList.remove(
+        'theme-iris-vt',
+        'theme-palette-melt',
+        'theme-logo-iris-dark',
+        'theme-logo-iris-light'
+      );
+    };
+
+    if (!reducedMotion) {
+      void root.offsetWidth;
+      root.classList.add(logoPulseClass);
+    }
+
+    const startVT = (document as Document & {
+      startViewTransition?: (cb: () => void) => {
+        ready?: Promise<void>;
+        finished: Promise<void>;
+        skipTransition?: () => void;
+      };
+    }).startViewTransition;
+
+    if (!reducedMotion && typeof startVT === 'function') {
+      root.classList.add('theme-iris-vt');
+      try {
+        const vt = startVT.call(document, () => {
+          flushSync(() => {
+            applyStateUpdate();
+            setModeTransition({
+              key: runToken,
+              fromTheme: currentEffective,
+              targetTheme: newTheme,
+              originX: origin.x,
+              originY: origin.y,
+              maxRadius,
+              durationMs: TOTAL_MS,
+            });
+          });
+        });
+        activeViewTransitionRef.current = vt;
+
+        if (vt.ready && typeof vt.ready.then === 'function') {
+          vt.ready
+            .then(() => {
+              if (modeTransitionTokenRef.current !== runToken) return;
+              root.animate(
+                {
+                  clipPath: [
+                    `circle(0px at ${origin.x}px ${origin.y}px)`,
+                    `circle(${Math.ceil(maxRadius * 1.04)}px at ${origin.x}px ${origin.y}px)`,
+                  ],
+                },
+                {
+                  duration: TOTAL_MS,
+                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  pseudoElement: '::view-transition-new(root)',
+                  fill: 'forwards',
+                } as KeyframeAnimationOptions
+              );
+            })
+            .catch(() => {
+              // Ignore if transition skipped
+            });
+        }
+
+        vt.finished.then(cleanup, cleanup);
+        schedule(TOTAL_MS + 220, cleanup);
+        return;
+      } catch {
+        root.classList.remove('theme-iris-vt');
+      }
+    }
+
+    // Smooth fallback for reduced motion or browsers without View Transitions API
+    if (!reducedMotion) {
+      setModeTransition({
+        key: runToken,
+        fromTheme: currentEffective,
+        targetTheme: newTheme,
+        originX: origin.x,
+        originY: origin.y,
+        maxRadius,
+        durationMs: TOTAL_MS,
+      });
+      root.classList.add('theme-palette-melt');
+    }
+    applyStateUpdate();
+    schedule(TOTAL_MS + 60, cleanup);
   };
 
   const handleThemeChange = (newTheme: ThemeMode, origin?: { x: number; y: number }) => {
@@ -1198,23 +914,15 @@ export default function App() {
         break;
       }
       case 'toggle-theme': {
-        const effective = guidePreviewTheme ?? trackerState.theme;
-        const next: ThemeMode = effective === 'light' ? 'dark' : 'light';
+        const next: ThemeMode = trackerState.theme === 'light' ? 'dark' : 'light';
         runOpticalThemeTransition(next, { persist: true, silent: false });
         break;
       }
       case 'open-modal': {
-        if (action.modal === 'guide') {
-          setCurrentScreen('dashboard');
-          resetScrollToTop();
-          setIsLiveGuideOpen(true);
-        } else if (action.modal === 'share') {
+        if (action.modal === 'share') {
           window.dispatchEvent(new CustomEvent('goalbeam:open-share-modal'));
         } else if (action.modal === 'cloud-sync') {
           setSettingsInitialSection('cloud');
-          setCurrentScreen('settings');
-        } else if (action.modal === 'notifications') {
-          setSettingsInitialSection('alerts');
           setCurrentScreen('settings');
         } else if (action.modal === 'certificate') {
           setCurrentScreen('dashboard');
@@ -1222,7 +930,9 @@ export default function App() {
         break;
       }
       case 'navigate': {
-        if (action.settingsSection) setSettingsInitialSection(action.settingsSection);
+        if (action.settingsSection === 'cloud' || action.settingsSection === 'goals') {
+          setSettingsInitialSection(action.settingsSection);
+        }
         setCurrentScreen(action.screen);
         break;
       }
@@ -1237,7 +947,7 @@ export default function App() {
         break;
       }
     }
-  }, [guidePreviewTheme, trackerState.theme]);
+  }, [trackerState.theme]);
 
   // Font change handler
   const handleFontChange = (newFont: FontMode) => {
@@ -1357,15 +1067,6 @@ export default function App() {
     setCloudAuthSessionTick((t) => t + 1);
     setIsUpdatingFormInPlace(false);
     setOnboardingInitialSignIn(false);
-    void syncDailyNotificationScheduleToSW(mergedProfile, trackerState.language || 'en');
-    if (
-      mergedProfile.notificationSettings?.enabled === true &&
-      isNotificationSupported() &&
-      getNotificationPermission() === 'default' &&
-      !isNotificationsPausedForInactivity()
-    ) {
-      setShowSecondVisitPromptModal(true);
-    }
     if (options?.navigateToDashboard) {
       setCurrentScreen('dashboard');
     }
@@ -1403,8 +1104,6 @@ export default function App() {
     setCurrentScreen('onboarding');
     setTransitionState(null);
     setEntrancePhase('ready');
-    setIsLiveGuideOpen(false);
-    setGuideExpandExtras(false);
   };
 
   // Option 3: Logout from this device only (clears local device session & storage while preserving cloud account)
@@ -1428,8 +1127,6 @@ export default function App() {
     setCurrentScreen('onboarding');
     setTransitionState(null);
     setEntrancePhase('ready');
-    setIsLiveGuideOpen(false);
-    setGuideExpandExtras(false);
     if (loggedOutUser) {
       setAutoResetNotification(
         `Logged out from this device only. Your Google-synced data (${loggedOutUser}) is safe — sign in with Google anytime on any device.`
@@ -1744,7 +1441,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Center-Logo Star Mode Transition Overlay */}
+      {/* Logo-Anchored Radial Eclipse/Dawn Iris Mode Transition Overlay */}
       <ThemeTransitionOverlay transition={modeTransition} />
 
       {/* Crawlable Semantic SEO Directory & Internal Anchor Links */}
@@ -1752,17 +1449,12 @@ export default function App() {
 
       {/* Permanently Pinned Top Header */}
       <Header
-        currentTheme={guidePreviewTheme ?? trackerState.theme}
+        currentTheme={trackerState.theme}
         onThemeChange={handleThemeChange}
         onResetTracker={handleResetTracker}
         onBrandClick={() => {
           setCurrentScreen('dashboard');
           resetScrollToTop();
-        }}
-        onOpenVideoTour={() => {
-          setCurrentScreen('dashboard');
-          resetScrollToTop();
-          setIsLiveGuideOpen(true);
         }}
         onOpenUpdateHistory={() => {
           refreshLiveUpdates();
@@ -1830,16 +1522,6 @@ export default function App() {
                   setOnboardingInitialSignIn(false);
                   setCurrentScreen('dashboard');
                 }}
-                onStartGuide={(prof) => {
-                  if (prof) {
-                    handleOnboardingComplete(prof);
-                  } else {
-                    setIsUpdatingFormInPlace(false);
-                    setCurrentScreen('dashboard');
-                  }
-                  resetScrollToTop();
-                  setIsLiveGuideOpen(true);
-                }}
                 initialSignInMode={onboardingInitialSignIn}
                 existingProfile={activeProfile}
                 preserveProgress={isUpdatingFormInPlace}
@@ -1880,12 +1562,6 @@ export default function App() {
                   handleUpdateStage(subId, chId, stg, 'done');
                 }}
                 onUpdateProfile={handleUpdateProfile}
-                onOpenGuide={() => {
-                  setCurrentScreen('dashboard');
-                  resetScrollToTop();
-                  setIsLiveGuideOpen(true);
-                }}
-                forceExpandExtras={guideExpandExtras}
                 forceTargetsTabNonce={forceTargetsTabNonce}
                 language={trackerState.language || 'en'}
               />
@@ -2010,11 +1686,6 @@ export default function App() {
                 onResetTracker={handleResetTracker}
                 onLogoutThisDeviceOnly={handleLogoutThisDeviceOnly}
                 onResetActivities={handleResetActivities}
-                onOpenVideoTour={() => {
-                  setCurrentScreen('dashboard');
-                  resetScrollToTop();
-                  setIsLiveGuideOpen(true);
-                }}
                 onSimulateAutoReset={handleSimulateAutoReset}
                 onUpdateSelectedSubjects={handleUpdateSelectedSubjects}
                 onUpdateProfile={handleUpdateProfile}
@@ -2136,18 +1807,6 @@ export default function App() {
         />
       )}
 
-      {/* Voice-First Interactive AI Website Guide */}
-      <LiveOnScreenGuide
-        isOpen={isLiveGuideOpen}
-        currentScreen={currentScreen}
-        profile={activeProfile || GUEST_PREVIEW_PROFILE}
-        onNavigateScreen={handleGuideNavigateScreen}
-        onExpandExtras={handleGuideExpandExtras}
-        onPreviewTheme={handleGuidePreviewTheme}
-        onRestoreTheme={handleGuideRestoreTheme}
-        onClose={handleGuideClose}
-      />
-
       {/* Full-Screen Launch & Entry Portal Transition */}
       {transitionState && transitionState.isOpen && (
         <LaunchPortalTransition
@@ -2180,223 +1839,6 @@ export default function App() {
             }, 640);
           }}
         />
-      )}
-
-      {/* Mood-Adaptive Exam Countdown Notification & Device Preview Modal */}
-      <MorningNotificationModal
-        payload={morningNotificationPayload}
-        onClose={() => setMorningNotificationPayload(null)}
-        onStartNotification={async () => {
-          if (!activeProfile) {
-            setMorningNotificationPayload(null);
-            return;
-          }
-          const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
-          dismissMorningNotificationPrompt();
-          setShowSecondVisitPromptModal(false);
-          setShowInactivityModal(false);
-          if (perm !== 'denied') {
-            setDeviceDailyNotifConfirmed(true);
-          }
-          const updatedProfile: Profile = {
-            ...activeProfile,
-            notificationSettings: {
-              ...activeProfile.notificationSettings,
-              enabled: true,
-              morningReminderTime:
-                activeProfile.notificationSettings?.morningReminderTime || '05:00',
-              studyStartTime:
-                activeProfile.notificationSettings?.studyStartTime || '05:00',
-              studyEndTime:
-                activeProfile.notificationSettings?.studyEndTime || '22:00',
-            },
-          };
-          handleUpdateProfile(updatedProfile);
-          await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en', false, 'targets', {
-            bypassInactivityPause: true,
-          });
-          setMorningNotificationPayload(null);
-        }}
-        onViewYourTarget={navigateToTodaysTargets}
-      />
-
-      {/* 3-Day Inactivity Notification Resume / Pause Confirmation Prompt */}
-      {entrancePhase === 'ready' && !transitionState?.isOpen && showInactivityModal && activeProfile && (
-        <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150">
-          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
-            <div className="sm:hidden flex justify-center -mt-1 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
-            </div>
-            <div className="flex items-center gap-3">
-              <IconFrame icon={BellRing} size="md" tone="amber" />
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight">
-                  Resume Daily Target Notifications?
-                </h3>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Welcome back, {activeProfile.name}!
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Daily target notifications were paused after 3+ days away. Resume?
-            </p>
-
-            <div className="space-y-2.5 pt-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resumeNotificationsAfterInactivity(activeProfile, trackerState.language || 'en');
-                    const updatedProfile: Profile = {
-                      ...activeProfile,
-                      notificationSettings: {
-                        ...activeProfile.notificationSettings,
-                        enabled: true,
-                        morningReminderTime: activeProfile.notificationSettings?.morningReminderTime || '05:00',
-                      },
-                    };
-                    handleUpdateProfile(updatedProfile);
-                    setShowInactivityModal(false);
-                  }}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 transition-opacity cursor-pointer text-center"
-                >
-                  <Check className="w-4 h-4 shrink-0" strokeWidth={2} />
-                  <span>Yes, Resume Notifications</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    pauseNotificationsAfterInactivity();
-                    const updatedProfile: Profile = {
-                      ...activeProfile,
-                      notificationSettings: {
-                        ...activeProfile.notificationSettings,
-                        morningReminderTime: activeProfile.notificationSettings?.morningReminderTime || '05:00',
-                        enabled: false,
-                      },
-                    };
-                    handleUpdateProfile(updatedProfile);
-                    setShowInactivityModal(false);
-                  }}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 border border-[var(--border-color)] transition-colors cursor-pointer text-center"
-                >
-                  <X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                  <span>No, Keep Notifications Off</span>
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  await sendMorningStudyReminder(
-                    activeProfile,
-                    trackerState.language || 'en',
-                    true,
-                    'screens'
-                  );
-                }}
-                className="w-full min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <Sunrise className="w-4 h-4 text-[var(--accent-primary)] shrink-0" strokeWidth={1.75} />
-                <span>Preview Notification</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 2nd Visit Notification Opt-in Prompt Modal (Not shown on 1st visit) */}
-      {entrancePhase === 'ready' &&
-        !transitionState?.isOpen &&
-        showSecondVisitPromptModal &&
-        activeProfile &&
-        !showInactivityModal && (
-        <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
-          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--bg-card)] border-t sm:border border-[var(--border-color)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
-            <div className="sm:hidden flex justify-center -mt-1 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
-            </div>
-            <div className="flex items-center gap-3">
-              <IconFrame icon={Sunrise} size="md" tone="amber" />
-              <div className="min-w-0">
-                <div className="text-[11px] font-mono font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                  Visit 2 Prompt
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] mt-0.5 tracking-tight">
-                  Enable Daily Study Notifications?
-                </h3>
-              </div>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Activate exam countdown notifications for <strong className="text-[var(--text-primary)]">{activeProfile.name}</strong> with 1-tap &ldquo;View Your Target&rdquo;?
-            </p>
-
-            <div className="space-y-2.5 pt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const perm = await requestNotificationPermission().catch(() => 'default' as NotificationPermission);
-                    dismissMorningNotificationPrompt();
-                    setShowSecondVisitPromptModal(false);
-                    if (perm !== 'denied') {
-                      setDeviceDailyNotifConfirmed(true);
-                    }
-                    const updatedProfile: Profile = {
-                      ...activeProfile,
-                      notificationSettings: {
-                        ...activeProfile.notificationSettings,
-                        enabled: true,
-                        morningReminderTime: activeProfile.notificationSettings?.morningReminderTime || '05:00',
-                        studyStartTime: activeProfile.notificationSettings?.studyStartTime || '05:00',
-                        studyEndTime: activeProfile.notificationSettings?.studyEndTime || '22:00',
-                      },
-                    };
-                    handleUpdateProfile(updatedProfile);
-                    await sendMorningStudyReminder(updatedProfile, trackerState.language || 'en', false, 'targets', {
-                      bypassInactivityPause: true,
-                    });
-                  }}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 transition-opacity cursor-pointer text-center"
-                >
-                  <Sunrise className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                  <span>Enable Notifications</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    dismissMorningNotificationPrompt();
-                    setShowSecondVisitPromptModal(false);
-                  }}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 border border-[var(--border-color)] transition-colors cursor-pointer text-center"
-                >
-                  <span>Not Now / Dismiss</span>
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  await sendMorningStudyReminder(
-                    activeProfile,
-                    trackerState.language || 'en',
-                    true,
-                    'screens'
-                  );
-                }}
-                className="w-full min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <Sunrise className="w-4 h-4 text-[var(--accent-primary)] shrink-0" strokeWidth={1.75} />
-                <span>Preview Notification</span>
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Trust, Privacy & Disclaimer Modal */}
@@ -2447,7 +1889,7 @@ export default function App() {
                   <strong className="text-[var(--text-primary)]">Local-First &amp; Optional Google Cloud Sync:</strong> Your study profiles, chapter progress, revision notes, and exam date-sheet stay saved locally inside your browser storage unless you connect your Google account to sync live across devices.
                 </p>
                 <p>
-                  <strong className="text-[var(--text-primary)]">No Hidden Tracking:</strong> We do not sell personal student data. Notifications require your explicit browser permission and can be paused or reset anytime in Settings.
+                  <strong className="text-[var(--text-primary)]">No Hidden Tracking:</strong> We do not sell personal student data. Your progress stays private in your browser unless you opt into Google Cloud Sync.
                 </p>
               </div>
             )}
@@ -2465,51 +1907,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-blocking Daily Exam Countdown Reminder Toast */}
-      {dailyCountdownToast &&
-        entrancePhase === 'ready' &&
-        !transitionState?.isOpen &&
-        currentScreen !== 'onboarding' && (
-          <aside
-            role="status"
-            aria-live="polite"
-            className="fixed top-[68px] right-3 left-3 sm:left-auto sm:right-5 z-[124] sm:w-[360px] pointer-events-none"
-          >
-            <div className="pointer-events-auto rounded-2xl bg-[var(--bg-card)]/95 backdrop-blur-xl border border-amber-400/55 shadow-[0_14px_38px_-10px_rgba(0,0,0,0.55)] p-3 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-3 duration-300">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
-                <BellRing className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-xs font-extrabold text-[var(--text-primary)] leading-snug">
-                  {dailyCountdownToast.title}
-                </p>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                  {dailyCountdownToast.body}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss daily countdown reminder"
-                onClick={() => setDailyCountdownToast(null)}
-                className="min-w-[30px] min-h-[30px] rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </aside>
-        )}
-
       {/* Bottom-Right "What's New" Feature Dispatch Toaster (major separate, minor grouped) */}
       <WhatsNewToaster
         payload={nextToastPayload}
         isPageReady={entrancePhase === 'ready' && !transitionState?.isOpen}
         isSuppressed={
           isUpdateHistoryOpen ||
-          isLiveGuideOpen ||
-          showInactivityModal ||
-          showSecondVisitPromptModal ||
           Boolean(activeLegalModal) ||
-          Boolean(morningNotificationPayload) ||
           Boolean(modeTransition) ||
           currentScreen === 'onboarding'
         }

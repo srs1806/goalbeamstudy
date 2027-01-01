@@ -38,12 +38,12 @@ export type FeatureUpdateAction =
   | { type: 'toggle-theme' }
   | {
       type: 'open-modal';
-      modal: 'guide' | 'share' | 'certificate' | 'cloud-sync' | 'notifications';
+      modal: 'share' | 'certificate' | 'cloud-sync';
     }
   | {
       type: 'navigate';
       screen: ActiveScreen;
-      settingsSection?: 'cloud' | 'goals' | 'alerts';
+      settingsSection?: 'cloud' | 'goals';
     }
   | { type: 'open-url'; url: string };
 
@@ -83,26 +83,15 @@ export const FEATURE_UPDATE_TOAST_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
   {
-    id: 'white-rain-mode-toggle-2026-12-31',
-    addedAt: '2026-12-31T10:33:00.000Z',
+    id: 'radial-iris-mode-transition-2027-01-01',
+    addedAt: '2027-01-01T01:30:00.000Z',
     icon: 'sun-moon',
-    title: 'White Particle Rain Mode Switch',
+    title: 'Enhanced Modes & Logo Iris Transition',
     description:
-      'Header mode switch now shows a clean toggle only, and switching triggers a smooth 4.5-second white particle rain sweep across the screen.',
+      'Deeper contrast dark and crisp daylight modes now switch via a silky, GPU-accelerated Radial Iris wave blooming directly out of the GOALBEAM emblem.',
     tryLabel: 'Try Toggle',
-    importance: 'minor',
+    importance: 'major',
     action: { type: 'toggle-theme' },
-  },
-  {
-    id: 'guide-preload-sync-2026-12-30',
-    addedAt: '2026-12-30T10:58:00.000Z',
-    icon: 'compass',
-    title: 'Instant Synced Website Guide',
-    description:
-      'Guide voice clips preload during startup and lock every scroll, spotlight, and live preview directly to playback.',
-    tryLabel: 'Open Guide',
-    importance: 'minor',
-    action: { type: 'open-modal', modal: 'guide' },
   },
   {
     id: 'desktop-streak-flame-fix-2026-12-30',
@@ -148,16 +137,6 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     action: { type: 'highlight', selector: '#hero-brand-logo-slot', screen: 'dashboard' },
   },
   {
-    id: 'star-blink-theme-transition-2026-12-28',
-    addedAt: '2026-12-28T05:45:00.000Z',
-    icon: 'sun-moon',
-    title: 'Dusk ↔ Pearl Star-Blink Transition',
-    description:
-      'Switching between Dusk and Pearl now floats the brand emblem to center stage with a luminous starburst flash and smooth surface cross-fade.',
-    tryLabel: 'Switch Mode',
-    action: { type: 'toggle-theme' },
-  },
-  {
     id: 'whats-new-drawer-and-toaster-2026-12-28',
     addedAt: '2026-12-28T05:30:00.000Z',
     icon: 'sparkles',
@@ -188,16 +167,6 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     action: { type: 'highlight', selector: '.dash-streak-pill', screen: 'dashboard' },
   },
   {
-    id: 'daily-countdown-alerts-2026-12-26',
-    addedAt: '2026-12-26T00:15:00.000Z',
-    icon: 'bell',
-    title: 'Upgraded Daily Countdown Alerts',
-    description:
-      'Daily exam countdown alerts recalculate live every day, respect your chosen reminder time, and support rich OS previews.',
-    tryLabel: 'Alert Settings',
-    action: { type: 'open-modal', modal: 'notifications' },
-  },
-  {
     id: 'smart-single-row-chapter-stages-2026-12-26',
     addedAt: '2026-12-26T00:10:00.000Z',
     icon: 'layers',
@@ -216,16 +185,6 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
       'Every enrolled subject gets its own daily target—moving smoothly from NCERT to the next priority stage automatically.',
     tryLabel: 'View Targets',
     action: { type: 'scroll', selector: '[data-guide-target="kpi-strip"]', screen: 'dashboard' },
-  },
-  {
-    id: 'ai-voice-website-guide-2026-12-26',
-    addedAt: '2026-12-26T00:00:00.000Z',
-    icon: 'book-open',
-    title: 'Interactive Voice Website Guide',
-    description:
-      'Launch a guided walkthrough with live on-screen spotlights in English, Hindi, or Hinglish across every study workspace.',
-    tryLabel: 'Open Guide',
-    action: { type: 'open-modal', modal: 'guide' },
   },
   {
     id: 'winter-snow-lights-2026-12-24',

@@ -100,10 +100,6 @@ export function createInitialProfile(
       count: 0,
       lastActiveDate: '',
     },
-    notificationSettings: {
-      enabled: true,
-      morningReminderTime: '05:00',
-    },
     createdAt: new Date().toISOString(),
   };
 }

@@ -2,12 +2,20 @@ import { CLASS_10_SUBJECTS } from '../data/chaptersData';
 import { getChapterPriorityZone, getPriorityZoneWeight } from '../data/priorityZones';
 import { getStagesForSubject } from '../data/stagesCatalog';
 import {
+  LanguageMode,
   PriorityZone,
   Profile,
   StageDefinition,
   SubjectPaceCalculation,
   StageKey,
 } from '../types/tracker';
+import {
+  getLocalizedSubjectName,
+  getLocalizedGroupName,
+  getLocalizedChapterName,
+  getLocalizedChapterPrefix,
+} from './chapterTranslations';
+import { getSubjectColorTheme } from './subjectColors';
 
 export function parseDDMMYYYY(str: string): Date | null {
   if (!str) return null;
@@ -381,4 +389,66 @@ export function getTodaysFocus(profile: Profile, limit?: number): FocusTargetIte
   }
 
   return typeof limit === 'number' ? perSubjectTargets.slice(0, limit) : perSubjectTargets;
+}
+
+export interface SectionTargetCard {
+  subjectId: string;
+  subjectCode: string;
+  subjectName: string;
+  sectionName: string;
+  chapterId: string;
+  chapterNo: number;
+  chapterPrefix: string;
+  chapterName: string;
+  nextStageKey: StageKey;
+  nextStageLabel: string;
+  completedStagesCount: number;
+  totalStagesCount: number;
+  highYield: boolean;
+  priorityZone?: PriorityZone;
+  subjectPercentComplete: number;
+  stagesPerDayNeeded: number;
+  colorName: string;
+  colorEmoji: string;
+  hexPrimary: string;
+  hexSecondary: string;
+  gradientClass: string;
+  borderClass: string;
+  badgeBgClass: string;
+  textAccentClass: string;
+}
+
+export function buildSectionTargetCards(
+  profile: Profile,
+  language: LanguageMode = 'en'
+): SectionTargetCard[] {
+  const stats = getOverallStats(profile);
+  const focusItems = getTodaysFocus(profile);
+  const chPrefix = getLocalizedChapterPrefix(language);
+
+  return focusItems.map((item) => {
+    const colorTheme = getSubjectColorTheme(item.subjectId);
+    const subjectPace = stats.paces.find((p) => p.subjectId === item.subjectId);
+    return {
+      ...colorTheme,
+      subjectId: item.subjectId,
+      subjectCode: item.subjectCode,
+      subjectName: getLocalizedSubjectName(item.subjectId, item.subjectName, language),
+      sectionName: getLocalizedGroupName(item.groupName, language) || 'Core Syllabus Section',
+      chapterId: item.chapterId,
+      chapterNo: item.chapterNo,
+      chapterPrefix: chPrefix,
+      chapterName: getLocalizedChapterName(item.chapterId, item.chapterName, language),
+      nextStageKey: item.nextStage,
+      nextStageLabel: item.stageLabel,
+      completedStagesCount: item.completedStagesCount,
+      totalStagesCount: item.totalStagesCount,
+      highYield: Boolean(item.highYield),
+      priorityZone: item.priorityZone,
+      subjectPercentComplete: subjectPace?.percentComplete || 0,
+      stagesPerDayNeeded: subjectPace?.stagesPerDayNeeded || 0.5,
+      hexPrimary: colorTheme.color,
+      hexSecondary: colorTheme.secondaryHex,
+    };
+  });
 }

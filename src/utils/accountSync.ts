@@ -115,7 +115,6 @@ const ALLOWED_PROFILE_KEYS = new Set([
   'subjectiveAttempts',
   'mockPaperAttempts',
   'activeMockDraft',
-  'notificationSettings',
   'createdAt',
 ]);
 
@@ -296,9 +295,6 @@ function sanitizeProfileForFirestore(
   if (rawProfile.activeMockDraft !== undefined) {
     sanitizedBase.activeMockDraft =
       rawProfile.activeMockDraft === null ? null : stripUndefinedDeep(rawProfile.activeMockDraft);
-  }
-  if (rawProfile.notificationSettings && typeof rawProfile.notificationSettings === 'object') {
-    sanitizedBase.notificationSettings = stripUndefinedDeep(rawProfile.notificationSettings);
   }
 
   const finalProfile: Record<string, any> = {};

@@ -19,7 +19,6 @@ import { getStagesForSubject } from '../data/stagesCatalog';
 import { DEFAULT_SELECTED_SUBJECT_IDS, updateStreak } from '../utils/storage';
 import { fireCelebrationConfetti } from '../utils/winterSeason';
 import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
-import { playGentleStudyChime } from '../utils/notifications';
 import {
   ChevronDown,
   ChevronUp,
@@ -580,7 +579,6 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
         origin: { y: 0.65 },
         colors: ['#10b981', '#06b6d4', '#6366f1', '#f59e0b', '#ec4899'],
       });
-      playGentleStudyChime();
     } catch {
       // ignore
     }
@@ -712,10 +710,6 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
     const chapterSummary =
       distinctSubjectChapters.length === 1 ? '1 chapter' : `${distinctSubjectChapters.length} chapters`;
     setQuietToast(`✓ ${stageSummary} marked complete across ${chapterSummary}!`);
-
-    try {
-      playGentleStudyChime();
-    } catch {}
   };
 
   const hasActiveSearch = searchQuery.trim() !== '';

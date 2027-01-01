@@ -81,7 +81,7 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Profile',
     title: 'Edit Profile, CBSE Study Mediums, Themes & Offline Backup — Goalbeam',
     description:
-      'Edit your Goalbeam scholar profile, switch profiles, manage CBSE Class 10 subjects, official CBSE study mediums, themes, study reminders, and offline backups.',
+      'Edit your Goalbeam scholar profile, switch profiles, manage CBSE Class 10 subjects, official CBSE study mediums, display modes, and offline backups.',
     keywords: 'edit profile, profile settings, cbse study mediums, cbse class 10, offline backup, goalbeam',
   },
   onboarding: {

@@ -12,7 +12,6 @@ interface HeaderProps {
   onThemeChange: (theme: ThemeMode, origin?: { x: number; y: number }) => void;
   onResetTracker?: () => void;
   onBrandClick: () => void;
-  onOpenVideoTour?: () => void;
   onOpenUpdateHistory?: () => void;
   unreadUpdatesCount?: number;
   currentLanguage?: LanguageMode;

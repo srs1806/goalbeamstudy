@@ -4,13 +4,13 @@ import {
   getOverallStats,
   getMsUntilNext5am,
   getCurrentStagePriorityPhase,
+  buildSectionTargetCards,
 } from '../utils/planner';
 import {
   getLocalStudyDateKey,
   STREAK_PULSE_EVENT,
   STREAK_PULSE_STORAGE_KEY,
 } from '../utils/storage';
-import { buildSectionWiseMorningPayload } from '../utils/notifications';
 import { Logo } from './Logo';
 import { FloatingHeroLogo } from './FloatingHeroLogo';
 import { InfoTooltip } from './InfoTooltip';
@@ -24,7 +24,6 @@ import {
   CheckCircle2,
   Award,
   Lock,
-  Film,
   Cloud,
   Wrench,
 } from 'lucide-react';
@@ -47,7 +46,6 @@ interface DashboardProps {
   onNavigateToResources?: (subjectId: string) => void;
   onQuickMarkStageDone: (subjectId: string, chapterId: string, stageKey: any) => void;
   onUpdateProfile?: (profile: Profile) => void;
-  onOpenGuide?: () => void;
   onOpenSignIn?: () => void;
   forceExpandExtras?: boolean;
   forceTargetsTabNonce?: number;
@@ -61,7 +59,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onSelectSubject,
   onNavigateToChapterTarget,
   onNavigateToResources,
-  onOpenGuide,
   onOpenSignIn,
   forceExpandExtras = false,
   forceTargetsTabNonce = 0,
@@ -215,8 +212,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [overallPercent]);
 
-  const morningPayload = buildSectionWiseMorningPayload(profile, language);
-  const sectionTargets = morningPayload.sectionTargets;
+  const sectionTargets = useMemo(
+    () => buildSectionTargetCards(profile, language),
+    [profile, language]
+  );
   const stagePriorityPhase = useMemo(
     () => getCurrentStagePriorityPhase(profile),
     [profile]
@@ -472,7 +471,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Core Daily Actions (Day Streak + Website Guide) */}
+          {/* Core Daily Action (Day Streak) */}
           <div className="entrance-reveal-node entrance-delay-2 flex flex-col gap-2 self-stretch sm:self-auto shrink-0 w-full sm:w-56">
             <div
               key={streakCelebrateKey}
@@ -500,19 +499,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Day Streak
               </span>
             </div>
-
-            {onOpenGuide && (
-              <button
-                type="button"
-                onClick={onOpenGuide}
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-opacity"
-                title="AI Voice-First Guided Tour in Hindi, English & Hinglish with Live Spotlight across every study workspace."
-              >
-                <Film className="w-4 h-4 shrink-0" />
-                <span>Website Guide</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-            )}
           </div>
         </div>
       </div>

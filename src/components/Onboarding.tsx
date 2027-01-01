@@ -8,7 +8,6 @@ import { Profile, Subject, LanguageMode, StageDefinition } from '../types/tracke
 import { DEFAULT_STAGES_CONFIG, CATALOG_STAGES_OPTIONS, STAGE_EMOJI_OPTIONS, getProfileStages, sortStagesByPriority } from '../data/stagesCatalog';
 import { createInitialProfile, DEFAULT_SELECTED_SUBJECT_IDS } from '../utils/storage';
 import { parseDDMMYYYY, isoToDDMMYYYY, ddmmyyyyToIso, formatToDDMMYYYY } from '../utils/planner';
-import { requestNotificationPermission, sendMorningStudyReminder, recordUserVisit } from '../utils/notifications';
 import { 
   ArrowRight, 
   Calendar, 
@@ -33,7 +32,6 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { ManualVideoTour } from './ManualVideoTour';
 import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
 import {
@@ -58,7 +56,6 @@ import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
 interface OnboardingProps {
   onComplete: (profile: Profile) => void;
   onSkipToExplore?: () => void;
-  onStartGuide?: (profile?: Profile) => void;
   onRestoreCloudProfile?: (
     profile: Profile,
     authInfo?: { token: string; username: string }
@@ -106,7 +103,6 @@ function generateStepLogos(stepKey: string, count = 36) {
 export const Onboarding: React.FC<OnboardingProps> = ({ 
   onComplete, 
   onSkipToExplore,
-  onStartGuide,
   onRestoreCloudProfile,
   initialSignInMode = false,
   existingProfile,
@@ -121,8 +117,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   // 4. 'syllabus' (Select chapters only for chosen subjects)
   // 5. 'stages' (Select Study References & Milestones - NCERT compulsory, min 4, custom additions)
   // 6. 'finished' (Record prior completed work)
-  // 7. 'videotour' (Interactive Video Guide)
-  const [phase, setPhase] = useState<'details' | 'date' | 'subjects' | 'syllabus' | 'stages' | 'finished' | 'videotour'>('details');
+  const [phase, setPhase] = useState<'details' | 'date' | 'subjects' | 'syllabus' | 'stages' | 'finished'>('details');
   const [syllabusSubjectIndex, setSyllabusSubjectIndex] = useState<number>(0);
 
   // Returning-user Cross-Device Google Sign-In & Restore State
@@ -398,9 +393,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   };
 
   const handleFinish = async () => {
-    // Request system notification permission and record active visit
-    await requestNotificationPermission().catch(() => {});
-    recordUserVisit();
 
     if (studentName && studentName.trim()) {
       try {
@@ -439,11 +431,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         flashcardProgress: existingProfile.flashcardProgress,
         customFlashcards: existingProfile.customFlashcards,
         quizHistory: existingProfile.quizHistory,
-        notificationSettings: existingProfile.notificationSettings || {
-          enabled: true,
-          morningReminderTime: '05:00',
-          soundType: 'zenith-symphony',
-        },
       });
       // Preserve existing chapter progress while adding any new subjects/chapters
       Object.keys(existingProfile.progress || {}).forEach((subId) => {
@@ -452,12 +439,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
           ...existingProfile.progress[subId],
         };
       });
-    } else {
-      profile.notificationSettings = {
-        enabled: true,
-        morningReminderTime: '05:00',
-        soundType: 'zenith-symphony',
-      };
     }
 
     // Apply backfilled finished chapters
@@ -476,9 +457,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     if (googleConnectedEmail) {
       profile.username = googleConnectedEmail;
     }
-
-    // Automatically dispatch today's target to mobile & desktop notification tray
-    sendMorningStudyReminder(profile, currentLanguage).catch(() => {});
 
     onComplete(profile);
   };
@@ -514,11 +492,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
         flashcardProgress: existingProfile.flashcardProgress,
         customFlashcards: existingProfile.customFlashcards,
         quizHistory: existingProfile.quizHistory,
-        notificationSettings: existingProfile.notificationSettings || {
-          enabled: true,
-          morningReminderTime: '05:00',
-          soundType: 'zenith-symphony',
-        },
       });
       Object.keys(existingProfile.progress || {}).forEach((subId) => {
         profile.progress[subId] = {
@@ -526,12 +499,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
           ...existingProfile.progress[subId],
         };
       });
-    } else {
-      profile.notificationSettings = {
-        enabled: true,
-        morningReminderTime: '05:00',
-        soundType: 'zenith-symphony',
-      };
     }
     Object.keys(finishedChapters).forEach((key) => {
       if (finishedChapters[key]) {
@@ -673,7 +640,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               {phase === 'syllabus' && `STEP 4 OF 6: Syllabus (${syllabusSubjectIndex + 1}/${enrolledSubjects.length}: ${currentSyllabusSubject.name})`}
               {phase === 'stages' && `STEP 5 OF 6: References (${selectedStages.length} Selected · #1 NCERT & #2 Ref Book)`}
               {phase === 'finished' && 'STEP 6 OF 6: Record Completed Work'}
-              {phase === 'videotour' && 'Interactive Video Manual & Guide'}
             </span>
             <span className="text-[var(--accent-primary)] font-mono shrink-0">
               {phase === 'stages' ? `${selectedStages.length} Active` : `${totalSelectedChapters} Ch`}
@@ -686,7 +652,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             <div className={`h-1.5 flex-1 rounded-full ${['details', 'date'].includes(phase) ? 'bg-[var(--bg-elevated)]' : phase === 'subjects' ? 'bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]' : 'bg-emerald-500'}`} />
             <div className={`h-1.5 flex-1 rounded-full ${['details', 'date', 'subjects'].includes(phase) ? 'bg-[var(--bg-elevated)]' : phase === 'syllabus' ? 'bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]' : 'bg-emerald-500'}`} />
             <div className={`h-1.5 flex-1 rounded-full ${['details', 'date', 'subjects', 'syllabus'].includes(phase) ? 'bg-[var(--bg-elevated)]' : phase === 'stages' ? 'bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]' : 'bg-emerald-500'}`} />
-            <div className={`h-1.5 flex-1 rounded-full ${phase === 'finished' ? 'bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]' : phase === 'videotour' ? 'bg-emerald-500' : 'bg-[var(--bg-elevated)]'}`} />
+            <div className={`h-1.5 flex-1 rounded-full ${phase === 'finished' ? 'bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]' : 'bg-[var(--bg-elevated)]'}`} />
           </div>
         </div>
 
@@ -2236,20 +2202,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (onStartGuide) {
-                    onStartGuide();
-                  } else {
-                    setPhase('videotour');
-                  }
-                }}
-                className="px-3 py-2.5 sm:py-3 rounded-xl bg-cyan-500/15 border border-blue-500/65 text-cyan-300 hover:bg-cyan-500/25 text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0"
-              >
-                <Play className="w-3.5 h-3.5 fill-cyan-300" />
-                <span>Guide</span>
-              </button>
-              <button
-                type="button"
                 disabled={googleSyncBusy}
                 onClick={handleFinish}
                 className="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-emerald-500/70 hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
@@ -2257,15 +2209,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 <span>Launch Dashboard 🚀</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 7: Interactive Video Tour */}
-        {phase === 'videotour' && (
-          <div className="relative z-10 flex-1 min-h-[420px] sm:min-h-0 flex flex-col sm:overflow-hidden animate-in fade-in">
-            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
-              <ManualVideoTour onProceedToDashboard={handleFinish} />
             </div>
           </div>
         )}

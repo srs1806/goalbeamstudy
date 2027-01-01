@@ -75,12 +75,6 @@ export const EXAM_NAME_OPTIONS = [
 
 export type ExamNameType = typeof EXAM_NAME_OPTIONS[number];
 
-export type MorningSoundType =
-  | 'zenith-symphony'
-  | 'himalayan-chimes'
-  | 'marimba-sunrise'
-  | 'cyber-awakening';
-
 export interface Profile {
   id: string;
   name: string;
@@ -116,14 +110,6 @@ export interface Profile {
   subjectiveAttempts?: SubjectiveAttempt[];
   mockPaperAttempts?: MockPaperAttempt[];
   activeMockDraft?: MockPaperDraft | null;
-  notificationSettings?: {
-    enabled: boolean;
-    morningReminderTime: string;
-    studyStartTime?: string;
-    studyEndTime?: string;
-    lastNotifiedDate?: string;
-    soundType?: MorningSoundType;
-  };
   createdAt: string;
 }
 

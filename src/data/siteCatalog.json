@@ -71,7 +71,6 @@
     "Official CBSE Portals",
     "Local-First Privacy",
     "Exam Date-Sheet Countdown",
-    "4× Daily Alerts (5 AM–8 PM)",
     "Auto Exam Pace Sync",
     "Cross-Device Sync",
     "Fast Catch-Up Wizard",
@@ -129,9 +128,9 @@
         "hinglish": "Themes & Share Bar"
       },
       "narrations": {
-        "en": "From the top bar, switch between Dusk and Pearl themes, install Goalbeam on your device, or share the banner and link together.",
-        "hi": "ऊपर हेडर से, डस्क और पर्ल थीम बदलें, ऐप को अपने फोन या कंप्यूटर में इंस्टॉल करें, या बैनर और लिंक एक साथ शेयर करें।",
-        "hinglish": "Upar header se aap Dusk aur Pearl theme badal sakte hain, app ko device mein install kar sakte hain, aur banner ke saath link bhi share kar sakte hain."
+        "en": "From the top bar, switch smoothly between Dark and Light mode, install Goalbeam on your device, or share the banner and link together.",
+        "hi": "ऊपर हेडर से, डार्क और लाइट मोड स्मूथली बदलें, ऐप को अपने फोन या कंप्यूटर में इंस्टॉल करें, या बैनर और लिंक एक साथ शेयर करें।",
+        "hinglish": "Upar header se aap Dark aur Light mode smoothly badal sakte hain, app ko device mein install kar sakte hain, aur banner ke saath link bhi share kar sakte hain."
       }
     },
     {
