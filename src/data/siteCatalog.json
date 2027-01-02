@@ -5,7 +5,7 @@
   "emojiBadge": "CLASS 10 CBSE",
   "statusBadge": "FREE · OFFICIAL LINKS",
   "tagline": "CBSE Class 10 Board Study Companion · 100% Free & Offline-Ready",
-  "description": "Goalbeam: Free CBSE Class 10 course & syllabus tracker with direct official CBSE, NCERT & DIKSHA links, PYQs, sample papers, SST map atlas inside Social Science & Digraj Sir SST tests.",
+  "description": "Goalbeam: Free CBSE Class 10 course & syllabus tracker with 7-Subject Red/Yellow/Green Priority Zones, English Mastery Vault (73-slide Character Sketches, Grammar Guide, Reading/Writing Notes & Poetic Devices), SST Map Atlas, Digraj Sir SST tests & Google Account Sync (Restore or Create New).",
   "creator": "by Shahid Shaikh",
   "fallbackUrl": "https://ais-pre-6w7glvhulcqoh47lsmotwo-231466351973.asia-east1.run.app",
   "srsHubUrl": "https://srshub.ai.studio/",
@@ -20,17 +20,17 @@
   "featureCards": [
     {
       "id": "chapters",
-      "title": "54 CBSE Subjects & Custom Stages",
-      "line1": "Per-subject stages & Red/Yellow/Green zones",
-      "line2": "plus auto-numbered Sample Papers & PYQs",
+      "title": "54 Subjects & 7-Subject Priority Zones",
+      "line1": "Red, Yellow & Green Zone chapter filters",
+      "line2": "custom per-subject stages & 7-page zone PDF",
       "accent": "#38bdf8",
       "border": "rgba(56, 189, 248, 0.38)"
     },
     {
-      "id": "digraj-sst",
-      "title": "DIGRAJ SINGH RAJPUT SST Test",
-      "line1": "Chapter-wise & Book-wise Social Science",
-      "line2": "for History, Geography, Civics & Economics",
+      "id": "english-vault",
+      "title": "English Mastery Vault & SST Tests",
+      "line1": "73-slide Character Sketches, Grammar & Notes",
+      "line2": "Poetic Devices + Digraj Sir SST test bank",
       "accent": "#10b981",
       "border": "rgba(16, 185, 129, 0.38)"
     },
@@ -38,325 +38,46 @@
       "id": "resources-maps",
       "title": "Official Portals, PYQs & SST Maps",
       "line1": "Direct CBSE, NCERT & DIKSHA Links, SQPs",
-      "line2": "plus India Map Atlas inside Social Science",
+      "line2": "plus in-app PDF viewer & India Map Atlas",
       "accent": "#f59e0b",
       "border": "rgba(245, 158, 11, 0.38)"
     },
     {
       "id": "planner-sync",
-      "title": "Date-Sheet, Streaks & Cloud Sync",
-      "line1": "Live Board Countdown, 3 CBSE Mediums",
-      "line2": "Insights analytics & cross-device backup",
+      "title": "Google Sync, Date-Sheet & Streaks",
+      "line1": "Restore from Google or Create New from ID",
+      "line2": "live countdown, analytics & dark/light iris",
       "accent": "#a855f7",
       "border": "rgba(168, 85, 247, 0.40)"
     }
   ],
   "shareHighlights": [
-    "54 CBSE Subjects & Chapters with custom chapter stages and auto-numbered subject-specific stages",
-    "DIGRAJ SINGH RAJPUT SST Tests (Chapter-wise & Book-wise History, Geography, Civics & Economics)",
-    "Direct Official CBSE, NCERT & DIKSHA Portals, 2026-27 SQPs, Topper Copies, 10-Yr PYQs & SST Map Atlas inside Social Science",
-    "Exam Date-Sheet Countdown, 3 Official CBSE Mediums (English, Hindi, Urdu), Direct App Install, Feedback Form & Cloud Sync",
+    "54 CBSE Subjects with Red, Yellow & Green Priority Zones (7-page PDF for Science, Maths, SST, English, Hindi B, Marathi & IT 402)",
+    "English Mastery Vault: Interactive 73-slide Character Sketches deck, 17-page Grammar Guide, 30-page Reading/Writing Notes & First Flight Poetic Devices",
+    "DIGRAJ SINGH RAJPUT SST Tests, Visual India Map Atlas & Direct Official CBSE, NCERT & DIKSHA Portals",
+    "Smart Google Account Sync: Restore from Google Account or Create New Google Account directly from your open ID",
+    "Enhanced Dark & Light Modes with silky Radial Iris logo transition, Date-Sheet Countdown & Daily Streaks",
     "Feedback & Contact Us: https://forms.gle/eewfQ26Tv169FLrQ9",
     "Explore more websites by Shahid Shaikh on SRS Hub (https://srshub.ai.studio/)"
   ],
   "showcasePhrases": [
     "54 CBSE Subjects",
+    "7-Subject Priority Zones",
+    "English Mastery Vault",
+    "73-Slide Character Sketches",
+    "Poetic Devices Explorer",
+    "Dual Google Account Sync",
     "100% Free Forever",
     "Direct Official Links",
-    "Zero Login Friction",
     "Verified PYQ & SQPs",
     "Real Study Streaks",
     "DIGRAJ SST Tests",
     "Visual SST Map Atlas",
-    "Official CBSE Portals",
-    "Local-First Privacy",
+    "In-App PDF Viewer",
     "Exam Date-Sheet Countdown",
-    "Auto Exam Pace Sync",
-    "Cross-Device Sync",
-    "Fast Catch-Up Wizard",
-    "Mobile & Desktop App",
     "3 CBSE Study Mediums",
     "Full Offline PWA App",
-    "Priority Zone Blueprint",
     "Per-Subject Custom Stages",
-    "Auto-Numbered Practice Sets",
-    "Chapter Study Notes"
-  ],
-  "sections": [
-    {
-      "id": "welcome-hero",
-      "screen": "dashboard",
-      "path": "/",
-      "navLabel": "Home",
-      "targetSelector": "[data-guide-target=\"hero-welcome\"]",
-      "minStayMs": 4500,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Command Center & Live Progress",
-        "hi": "होम कमांड सेंटर और लाइव प्रोग्रेस",
-        "hinglish": "Home Command Center & Streak"
-      },
-      "spotlightLabel": {
-        "en": "Hero Command Center",
-        "hi": "होम डैशबोर्ड",
-        "hinglish": "Hero Dashboard"
-      },
-      "narrations": {
-        "en": "Here is your Command Center, with your live syllabus ring, daily study streak, and quick section navigation.",
-        "hi": "यह आपका होम कमांड सेंटर है। यहाँ लाइव प्रोग्रेस रिंग, डेली स्ट्रीक, और तेज़ नेविगेशन सब तैयार हैं।",
-        "hinglish": "Yeh hai aapka Home Command Center. Yahan aap apni live progress ring, daily streak, aur sabhi sections ek tap mein dekh sakte hain."
-      }
-    },
-    {
-      "id": "header-themes-share",
-      "screen": "dashboard",
-      "path": "/",
-      "navLabel": "Share & Themes",
-      "targetSelector": "[data-guide-target=\"header-controls\"]",
-      "minStayMs": 5200,
-      "demoType": "themes",
-      "isFinale": false,
-      "title": {
-        "en": "Themes, Offline Install & Banner Share",
-        "hi": "थीम, ऑफलाइन ऐप और बैनर शेयर",
-        "hinglish": "Themes, PWA Install & Share"
-      },
-      "spotlightLabel": {
-        "en": "Header Controls",
-        "hi": "थीम और शेयर बार",
-        "hinglish": "Themes & Share Bar"
-      },
-      "narrations": {
-        "en": "From the top bar, switch smoothly between Dark and Light mode, install Goalbeam on your device, or share the banner and link together.",
-        "hi": "ऊपर हेडर से, डार्क और लाइट मोड स्मूथली बदलें, ऐप को अपने फोन या कंप्यूटर में इंस्टॉल करें, या बैनर और लिंक एक साथ शेयर करें।",
-        "hinglish": "Upar header se aap Dark aur Light mode smoothly badal sakte hain, app ko device mein install kar sakte hain, aur banner ke saath link bhi share kar sakte hain."
-      }
-    },
-    {
-      "id": "extras-vault",
-      "screen": "dashboard",
-      "path": "/",
-      "navLabel": "Extras Vault",
-      "targetSelector": "[data-guide-target=\"extras-vault\"]",
-      "minStayMs": 4600,
-      "demoType": "extras",
-      "isFinale": false,
-      "title": {
-        "en": "Scholar Certificate & Live Student Activity",
-        "hi": "स्कॉलर सर्टिफिकेट और लाइव एक्टिविटी",
-        "hinglish": "Certificate & Extras Vault"
-      },
-      "spotlightLabel": {
-        "en": "Extras Vault",
-        "hi": "एक्स्ट्रा वॉल्ट",
-        "hinglish": "Extras Vault"
-      },
-      "narrations": {
-        "en": "Open your Extras Vault anytime to view your scholar certificate, and check live student study activity.",
-        "hi": "एक्स्ट्रा वॉल्ट खोलकर, कभी भी अपना अकादमिक सर्टिफिकेट, और लाइव स्टूडेंट रफ्तार देखें।",
-        "hinglish": "Extras Vault kholkar aap kabhi bhi apna scholar certificate, aur live student study activity dekh sakte hain."
-      }
-    },
-    {
-      "id": "kpi-targets",
-      "screen": "dashboard",
-      "path": "/",
-      "navLabel": "Daily Targets",
-      "targetSelector": "[data-guide-target=\"kpi-strip\"]",
-      "minStayMs": 4600,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Board Countdown & Stage-Wise Target",
-        "hi": "बोर्ड काउंटडाउन और डेली टारगेट",
-        "hinglish": "Countdown & Daily Target"
-      },
-      "spotlightLabel": {
-        "en": "Stage Priority Strip",
-        "hi": "डेली टारगेट पैनल",
-        "hinglish": "Stage Priority Strip"
-      },
-      "narrations": {
-        "en": "This strip tracks your exam countdown and smart Daily Target. Every subject gets one goal daily, moving smoothly from NCERT to your next stages.",
-        "hi": "यह पैनल आपका सटीक बोर्ड काउंटडाउन, और स्मार्ट डेली टारगेट दिखाता है। हर विषय का रोज़ एक टारगेट मिलता है, जो एनसीईआरटी के बाद खुद अगले स्टेज पर बढ़ता है।",
-        "hinglish": "Yeh strip aapka board countdown aur smart Daily Target dikhati hai. Har subject ka roz ek goal milta hai, jo NCERT ke baad apne aap agle stage par badhta hai."
-      }
-    },
-    {
-      "id": "chapters-matrix",
-      "screen": "chapters",
-      "path": "/chapters",
-      "navLabel": "Chapters",
-      "targetSelector": "[data-guide-target=\"chapters-controls\"]",
-      "minStayMs": 5000,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Chapters, Custom & Subject-Specific Stages",
-        "hi": "अध्याय, कस्टम और सब्जेक्ट-स्पेसिफिक स्टेज",
-        "hinglish": "Chapters & Subject-Specific Stages"
-      },
-      "spotlightLabel": {
-        "en": "Chapters & Stages",
-        "hi": "अध्याय और स्टेज",
-        "hinglish": "Chapters & Stages"
-      },
-      "narrations": {
-        "en": "In Chapters, customize chapter stages separately for every subject. You can also add subject-specific extras like Sample Papers, PYQs, or Mock Tests, type how many you want, and track them automatically.",
-        "hi": "चैप्टर्स में, हर विषय के लिए अलग स्टडी स्टेज सेट करें। साथ ही सैंपल पेपर, पीवाईक्यू, या मॉक टेस्ट जैसे सब्जेक्ट-स्पेसिफिक स्टेज जोड़ें, बस गिनती लिखें, और ऑटो-नंबर से आसानी से ट्रैक करें।",
-        "hinglish": "Chapters mein har subject ke liye alag stages set kar sakte hain. Saath hi Sample Paper, PYQ, ya Mock Test jaise subject-specific stages add karein, sirf count likhein, aur auto-numbered chips se track karein."
-      }
-    },
-    {
-      "id": "practice-digraj",
-      "screen": "practice",
-      "path": "/practice",
-      "navLabel": "Digraj SST Test",
-      "targetSelector": "[data-guide-target=\"practice-controls\"]",
-      "minStayMs": 5000,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Digraj Singh Rajput SST Test Arena",
-        "hi": "दिगराज सिंह राजपूत एसएसटी टेस्ट",
-        "hinglish": "Digraj Singh Rajput SST Test"
-      },
-      "spotlightLabel": {
-        "en": "Digraj SST Test",
-        "hi": "दिगराज एसएसटी टेस्ट",
-        "hinglish": "Digraj SST Test"
-      },
-      "narrations": {
-        "en": "Test Social Science chapter-wise, or across History, Geography, Civics, and Economics, in the Digraj Singh Rajput SST Test.",
-        "hi": "यहाँ दिगराज सिंह राजपूत एसएसटी टेस्ट में, चैप्टर या बुक चुनकर इतिहास, भूगोल, नागरिक शास्त्र, और अर्थशास्त्र का अभ्यास करें।",
-        "hinglish": "Yahan Digraj Singh Rajput SST Test mein aap chapter-wise, ya History, Geography, Civics, aur Economics ke book-wise test de sakte hain."
-      }
-    },
-    {
-      "id": "resources-inapp",
-      "screen": "resources",
-      "path": "/resources",
-      "navLabel": "Resources",
-      "targetSelector": "[data-guide-target=\"resources-wizard\"]",
-      "minStayMs": 5000,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Official Portals & Visual SST Map Atlas",
-        "hi": "आधिकारिक पोर्टल और एसएसटी मैप एटलस",
-        "hinglish": "Official Portals & SST Maps"
-      },
-      "spotlightLabel": {
-        "en": "Resources & Map Atlas",
-        "hi": "रिसोर्स और मैप एटलस",
-        "hinglish": "Resources & SST Maps"
-      },
-      "narrations": {
-        "en": "Resource Finder links directly to official CBSE, NCERT, and Diksha portals, sample papers, and past papers. Inside Social Science, you also get the India Map Atlas.",
-        "hi": "रिसोर्स फाइंडर में आधिकारिक सीबीएसई, एनसीईआरटी, और दीक्षा पोर्टल के असली लिंक, सैंपल पेपर, और पिछले वर्षों के पेपर मिलते हैं। सोशल साइंस में इंडिया मैप एटलस भी है।",
-        "hinglish": "Resource Finder mein aapko CBSE, NCERT, aur Diksha ke official links, sample papers, aur past papers milte hain. Social Science ke andar India Map Atlas bhi hai."
-      }
-    },
-    {
-      "id": "planner-datesheet",
-      "screen": "planner",
-      "path": "/planner",
-      "navLabel": "Date-Sheet",
-      "targetSelector": "[data-guide-target=\"planner-workspace\"]",
-      "minStayMs": 4500,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Board Exam Date-Sheet & Countdown",
-        "hi": "बोर्ड एग्जाम डेट-शीट और काउंटडाउन",
-        "hinglish": "Exam Date-Sheet & Countdown"
-      },
-      "spotlightLabel": {
-        "en": "Exam Date-Sheet",
-        "hi": "एग्जाम डेट-शीट",
-        "hinglish": "Exam Date-Sheet"
-      },
-      "narrations": {
-        "en": "Inside Exam Date-Sheet, keep every board exam date organized, with live countdown badges and readiness tracking.",
-        "hi": "एग्जाम डेट-शीट में, अपनी सभी बोर्ड परीक्षाओं की तारीखें, और लाइव काउंटडाउन साफ-साफ व्यवस्थित रखें।",
-        "hinglish": "Exam Date-Sheet mein apni sabhi board exam dates aur live countdown ko ek jagah neatly manage karein."
-      }
-    },
-    {
-      "id": "insights-analytics",
-      "screen": "insights",
-      "path": "/insights",
-      "navLabel": "Insights",
-      "targetSelector": "[data-guide-target=\"insights-panels\"]",
-      "minStayMs": 4800,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "Trajectory Graph, Priority Zones & Topics",
-        "hi": "प्रोग्रेस ग्राफ, ज़ोन और फोकस टॉपिक्स",
-        "hinglish": "Trajectory Graph & Zones"
-      },
-      "spotlightLabel": {
-        "en": "Insights Analytics",
-        "hi": "इंसाइट्स पैनल",
-        "hinglish": "Insights Analytics"
-      },
-      "narrations": {
-        "en": "Overview and Graph brings together your subject chart, stage pipeline, and Priority Zones. Focus Topics shows which chapters need attention next.",
-        "hi": "ओवरव्यू और ग्राफ में सब्जेक्ट चार्ट, स्टेज पाइपलाइन, और ज़ोन एक साथ दिखते हैं। फोकस टॉपिक्स बताता है कि अगले किस अध्याय पर ध्यान देना है।",
-        "hinglish": "Overview aur Graph mein aapko subject chart, stage pipeline, aur Priority Zones ek saath milte hain. Focus Topics batata hai ki agle kaun se chapters par dhyaan dena hai."
-      }
-    },
-    {
-      "id": "settings-mediums",
-      "screen": "settings",
-      "path": "/settings",
-      "navLabel": "Profile & Sync",
-      "targetSelector": "[data-guide-target=\"settings-sections\"]",
-      "minStayMs": 4800,
-      "demoType": null,
-      "isFinale": false,
-      "title": {
-        "en": "CBSE Mediums, Feedback Form & Cloud Sync",
-        "hi": "सीबीएसई माध्यम, फीडबैक फॉर्म और क्लाउड सिंक",
-        "hinglish": "CBSE Mediums, Feedback & Sync"
-      },
-      "spotlightLabel": {
-        "en": "Profile & Cloud Sync",
-        "hi": "प्रोफाइल और क्लाउड सिंक",
-        "hinglish": "Settings & Sync"
-      },
-      "narrations": {
-        "en": "In Profile Settings, choose English, Hindi, or Urdu medium, turn on cloud sync, or send suggestions through the Feedback form.",
-        "hi": "प्रोफाइल सेटिंग्स में अंग्रेज़ी, हिंदी, या उर्दू माध्यम चुनें, क्लाउड सिंक जोड़ें, और फीडबैक फॉर्म से अपने सुझाव भेजें।",
-        "hinglish": "Profile Settings mein aap English, Hindi, ya Urdu medium chun sakte hain, cloud sync on kar sakte hain, aur Feedback form se apne suggestions bhej sakte hain."
-      }
-    },
-    {
-      "id": "tour-finale",
-      "screen": "dashboard",
-      "path": "/",
-      "navLabel": "Ready",
-      "targetSelector": "[data-guide-target=\"hero-welcome\"]",
-      "minStayMs": 4500,
-      "demoType": null,
-      "isFinale": true,
-      "title": {
-        "en": "You Are All Set for Your Class 10 Boards!",
-        "hi": "बोर्ड परीक्षा में सफलता के लिए तैयार!",
-        "hinglish": "Ready for Your Class 10 Boards!"
-      },
-      "spotlightLabel": {
-        "en": "Ready to Begin!",
-        "hi": "शुरू करने के लिए तैयार",
-        "hinglish": "Ready to Start!"
-      },
-      "narrations": {
-        "en": "You are all set. Close this card anytime, and start preparing for your Class 10 boards with full confidence.",
-        "hi": "बस, अब आप पूरी तरह तैयार हैं। पूरे आत्मविश्वास के साथ कक्षा 10 बोर्ड की पढ़ाई शुरू करें।",
-        "hinglish": "Bas, ab aap bilkul taiyaar hain. Is card ko close karein, aur poore confidence ke saath apni Class 10 board taiyaari shuru karein."
-      }
-    }
+    "Smooth Radial Iris Modes"
   ]
 }

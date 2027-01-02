@@ -43,10 +43,11 @@ import {
 import {
   getInMemoryAuthToken,
   getInMemoryAuthUsername,
-  signInWithGoogleAccount,
   saveAccountProfile,
   fetchAccountProfile,
 } from '../utils/accountSync';
+import { GoogleAccountActionModal } from './GoogleAccountActionModal';
+import { getEffectiveChapterZone, PRIORITY_ZONE_META } from '../data/priorityZones';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
 import {
   getLocalizedSubjectName,
@@ -163,6 +164,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // ========================================================
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState<boolean>(false);
 
   const activeCloudToken = getInMemoryAuthToken();
   const activeCloudUsername = getInMemoryAuthUsername() || profile.username || '';
@@ -172,30 +174,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudError(null);
   }, [profile.username, cloudAuthSessionTick]);
 
-  const handleCloudGoogleSignIn = async () => {
+  const handleCloudGoogleSignIn = () => {
     if (isGuestLocked || cloudBusy) return;
     setCloudError(null);
-    setCloudBusy(true);
-    try {
-      const res = await signInWithGoogleAccount(profile);
-      if (!res.ok || !res.profile || !res.token || !res.username) {
-        setCloudError(res.error || 'Google sign-in failed. Please try again.');
-        return;
-      }
-      onCloudAccountConnected?.(res.profile, {
-        token: res.token,
-        username: res.username,
-      });
-      showToast(
-        res.action === 'restored'
-          ? `Signed in & restored ${res.username} ✓`
-          : `Google live sync enabled for ${res.username} ✓`
-      );
-    } catch (err: any) {
-      setCloudError(err?.message || 'Google sign-in failed. Please try again.');
-    } finally {
-      setCloudBusy(false);
-    }
+    setIsGoogleModalOpen(true);
   };
 
   const handleManualCloudPush = async () => {
@@ -1755,11 +1737,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              {ch.highYield && (
-                                <span className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] text-rose-400 text-[9px] font-extrabold shrink-0 border border-rose-500/30">
-                                  High-Yield
-                                </span>
-                              )}
+                              {(() => {
+                                const chZone = getEffectiveChapterZone(ch);
+                                if (!chZone) return null;
+                                const zMeta = PRIORITY_ZONE_META[chZone];
+                                return (
+                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold shrink-0 ${zMeta.badgeClass}`}>
+                                    {zMeta.shortLabel}
+                                  </span>
+                                );
+                              })()}
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1806,6 +1793,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <InAppDocumentReaderModal
         document={inAppSyllabusDoc}
         onClose={() => setInAppSyllabusDoc(null)}
+      />
+
+      <GoogleAccountActionModal
+        isOpen={isGoogleModalOpen}
+        onClose={() => setIsGoogleModalOpen(false)}
+        currentProfile={profile}
+        onSuccess={(res) => {
+          onCloudAccountConnected?.(res.profile, {
+            token: res.token,
+            username: res.username,
+          });
+          showToast(
+            res.action === 'restored'
+              ? `Restored progress from ${res.username} ✓`
+              : `Created & synced current ID with ${res.username} ✓`
+          );
+        }}
       />
     </div>
   );

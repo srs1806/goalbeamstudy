@@ -29,8 +29,6 @@ import {
   Plus,
   Bookmark,
   Cloud,
-  Loader2,
-  AlertCircle,
 } from 'lucide-react';
 import { CardSnowCap, CardSectionSnowfall } from './seasonal/CardSnowOverlay';
 import { SUPPORTED_LANGUAGES } from '../utils/translations';
@@ -44,8 +42,9 @@ import { AutoGrowPromptInput, ExpandableText } from './ui/ResponsiveTextControls
 import {
   getInMemoryAuthToken,
   getInMemoryAuthUsername,
-  signInWithGoogleAccount,
 } from '../utils/accountSync';
+import { GoogleAccountActionModal } from './GoogleAccountActionModal';
+import { getEffectiveChapterZone, PRIORITY_ZONE_META } from '../data/priorityZones';
 import {
   buildSubjectSyllabusDocument,
   IN_APP_OFFICIAL_PORTALS,
@@ -126,8 +125,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     const token = getInMemoryAuthToken();
     return token ? getInMemoryAuthUsername() : existingProfile?.username || null;
   });
-  const [googleSyncBusy, setGoogleSyncBusy] = useState<boolean>(false);
-  const [googleSyncError, setGoogleSyncError] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (initialSignInMode) {
@@ -219,7 +216,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({
 
   // Sync / reset form state when profile changes (e.g. after reset tracker)
   React.useEffect(() => {
-    setGoogleSyncError(null);
     if (!existingProfile) {
       setPhase('details');
       setStudentName('');
@@ -514,45 +510,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     return profile;
   };
 
-  const handleGoogleSignInOnboarding = async (target: 'restore' | 'step1' | 'finish') => {
-    if (googleSyncBusy) return;
-    setGoogleSyncError(null);
-    setGoogleSyncBusy(true);
-    try {
-      const isFinishing = target === 'finish';
-      const res = await signInWithGoogleAccount(
-        isFinishing ? buildCurrentOnboardingProfile() : undefined,
-        { createIfMissing: isFinishing }
-      );
-      if (!res.ok) {
-        setGoogleSyncError(res.error || 'Google sign-in failed. Please try again.');
-        return;
-      }
+  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
 
-      if (res.action === 'available') {
-        setGoogleConnectedEmail(res.username || null);
-        if (res.displayName && !studentName.trim()) {
-          setStudentName(res.displayName);
-        }
-        setShowSignInRestore(false);
-        return;
-      }
-
-      if (res.profile && res.token && res.username) {
-        if (onRestoreCloudProfile) {
-          onRestoreCloudProfile(res.profile, {
-            token: res.token,
-            username: res.username,
-          });
-        } else {
-          onComplete(res.profile);
-        }
-      }
-    } catch (err: any) {
-      setGoogleSyncError(err?.message || 'Google sign-in failed. Please try again.');
-    } finally {
-      setGoogleSyncBusy(false);
-    }
+  const openGoogleAccountModal = () => {
+    setIsGoogleModalOpen(true);
   };
 
   const totalSelectedChapters = Object.values(syllabusSelection).reduce(
@@ -679,24 +640,12 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       Any changes you make on one device automatically update in real time on every other device opened with this same Google account.
                     </p>
 
-                    {googleSyncError && (
-                      <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{googleSyncError}</span>
-                      </div>
-                    )}
-
                     <button
                       type="button"
-                      disabled={googleSyncBusy}
-                      onClick={() => handleGoogleSignInOnboarding('restore')}
-                      className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all"
+                      onClick={openGoogleAccountModal}
+                      className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all"
                     >
-                      {googleSyncBusy ? (
-                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                      ) : (
-                        <Globe className="w-4 h-4 shrink-0" />
-                      )}
+                      <Globe className="w-4 h-4 shrink-0" />
                       <span>Continue with Google</span>
                     </button>
                   </div>
@@ -705,10 +654,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 <div className="shrink-0 flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowSignInRestore(false);
-                      setGoogleSyncError(null);
-                    }}
+                    onClick={() => setShowSignInRestore(false)}
                     className="w-full py-2.5 sm:py-3 rounded-xl bg-[var(--bg-elevated)] border border-blue-500/65 hover:border-blue-400 text-[var(--text-primary)] font-bold text-xs sm:text-sm cursor-pointer transition-colors"
                   >
                     Back to New Setup
@@ -730,10 +676,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setGoogleSyncError(null);
-                    setShowSignInRestore(true);
-                  }}
+                  onClick={() => setShowSignInRestore(true)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer transition-colors shrink-0"
                 >
                   <Cloud className="w-3.5 h-3.5 shrink-0" />
@@ -781,24 +724,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                     </div>
                     <button
                       type="button"
-                      disabled={googleSyncBusy}
-                      onClick={() => handleGoogleSignInOnboarding('step1')}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                      onClick={openGoogleAccountModal}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                     >
-                      {googleSyncBusy ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                      ) : (
-                        <Globe className="w-3.5 h-3.5 shrink-0" />
-                      )}
+                      <Globe className="w-3.5 h-3.5 shrink-0" />
                       <span>Continue with Google</span>
                     </button>
                   </div>
-                  {googleSyncError && (
-                    <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{googleSyncError}</span>
-                    </div>
-                  )}
                 </div>
                 )}
               </div>
@@ -925,10 +857,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setGoogleSyncError(null);
-                  setPhase('date');
-                }}
+                onClick={() => setPhase('date')}
                 className="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-blue-500/70 hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-2 transition-all"
               >
                 <span>Next: Target Exam Date</span>
@@ -1546,11 +1475,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                                     {getLocalizedChapterPrefix(currentLanguage)} {ch.no}: {getLocalizedChapterName(ch.id, ch.name, currentLanguage)}
                                   </span>
                                 </div>
-                                {ch.highYield && (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold shrink-0">
-                                    High-Yield
-                                  </span>
-                                )}
+                                {(() => {
+                                  const chZone = getEffectiveChapterZone(ch);
+                                  if (!chZone) return null;
+                                  const zMeta = PRIORITY_ZONE_META[chZone];
+                                  return (
+                                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${zMeta.badgeClass}`}>
+                                      {zMeta.shortLabel}
+                                    </span>
+                                  );
+                                })()}
                               </label>
                             );
                           })}
@@ -1747,11 +1681,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {ch.highYield && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-extrabold shrink-0">
-                                High-Yield
-                              </span>
-                            )}
+                            {(() => {
+                              const chZone = getEffectiveChapterZone(ch);
+                              if (!chZone) return null;
+                              const zMeta = PRIORITY_ZONE_META[chZone];
+                              return (
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-extrabold shrink-0 ${zMeta.badgeClass}`}>
+                                  {zMeta.shortLabel}
+                                </span>
+                              );
+                            })()}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -2169,24 +2108,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                       </span>
                       <button
                         type="button"
-                        disabled={googleSyncBusy}
-                        onClick={() => handleGoogleSignInOnboarding('finish')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        onClick={openGoogleAccountModal}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
-                        {googleSyncBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                        ) : (
-                          <Globe className="w-3.5 h-3.5 shrink-0" />
-                        )}
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
                         <span>Continue with Google</span>
                       </button>
                     </div>
-                    {googleSyncError && (
-                      <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{googleSyncError}</span>
-                      </div>
-                    )}
                   </>
                 )}
               </div>
@@ -2202,9 +2130,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({
               </button>
               <button
                 type="button"
-                disabled={googleSyncBusy}
                 onClick={handleFinish}
-                className="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-emerald-500/70 hover:opacity-95 disabled:opacity-60 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
+                className="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl bg-[var(--accent-primary)] border border-emerald-500/70 hover:opacity-95 text-[var(--text-inverse)] font-black text-xs sm:text-sm cursor-pointer shadow-lg flex items-center justify-center gap-1.5"
               >
                 <span>Launch Dashboard 🚀</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -2217,6 +2144,24 @@ export const Onboarding: React.FC<OnboardingProps> = ({
       <InAppDocumentReaderModal
         document={inAppSyllabusDoc}
         onClose={() => setInAppSyllabusDoc(null)}
+      />
+
+      <GoogleAccountActionModal
+        isOpen={isGoogleModalOpen}
+        onClose={() => setIsGoogleModalOpen(false)}
+        currentProfile={buildCurrentOnboardingProfile()}
+        onSuccess={(res) => {
+          setGoogleConnectedEmail(res.username);
+          setShowSignInRestore(false);
+          if (onRestoreCloudProfile) {
+            onRestoreCloudProfile(res.profile, {
+              token: res.token,
+              username: res.username,
+            });
+          } else {
+            onComplete(res.profile);
+          }
+        }}
       />
     </div>
   );

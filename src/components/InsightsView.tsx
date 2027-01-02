@@ -296,16 +296,16 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         let score = 40 + zoneW * 6 - cand.chapterNo * 0.2;
 
         if (isLagging && cand.isHighYield) {
-          focusTag = 'Lagging · High-Yield';
-          reasonLabel = `Low attention (${cand.chapterPct}% vs ${referencePace}% pace) · Most-tested board chapter`;
+          focusTag = 'Lagging · Red Zone';
+          reasonLabel = `Low attention (${cand.chapterPct}% vs ${referencePace}% pace) · Red Zone board chapter`;
           score = 140 + Math.max(0, lagGap) + zoneW * 8;
         } else if (isLagging) {
           focusTag = 'Low Attention';
           reasonLabel = `Lagging behind other chapters (${cand.chapterPct}% vs ${referencePace}% pace)`;
           score = 118 + Math.max(0, lagGap) + zoneW * 4;
         } else if (cand.isHighYield) {
-          focusTag = 'High-Yield';
-          reasonLabel = 'Most-important & frequently tested CBSE board topic';
+          focusTag = 'Red Zone';
+          reasonLabel = 'Red Zone priority & frequently tested CBSE board topic';
           score = 96 + zoneW * 8 + (cand.doneStages > 0 ? 8 : 0);
         }
 
@@ -356,7 +356,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         statusParts.push(`${laggingCount} lagging behind pace`);
       }
       if (highYieldCount > 0) {
-        statusParts.push(`${highYieldCount} high-yield priority`);
+        statusParts.push(`${highYieldCount} Red Zone priority`);
       }
       if (flaggedQuizTopicsCount > 0) {
         statusParts.push(`${flaggedQuizTopicsCount} quiz gap${flaggedQuizTopicsCount > 1 ? 's' : ''}`);
@@ -1247,10 +1247,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                       <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
-                        Lagging &amp; High-Yield Focus Topics
+                        Lagging &amp; Red Zone Focus Topics
                       </h2>
                       <InfoTooltip
-                        text="Highlights topics where your attention is lagging behind other chapters/overall pace, alongside high-yield CBSE board-important chapters and quiz gaps."
+                        text="Highlights topics where your attention is lagging behind other chapters/overall pace, alongside Red Zone CBSE priority chapters and quiz gaps."
                         label="Focus topics info"
                       />
                     </div>
@@ -1325,7 +1325,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                                         t.focusTag === 'Quiz Gap' ||
                                         t.focusTag === 'Mock Loss'
                                           ? 'text-rose-400'
-                                          : t.focusTag === 'High-Yield'
+                                          : t.focusTag === 'Red Zone'
                                           ? 'text-amber-400'
                                           : 'text-[var(--accent-primary)]'
                                       }`}

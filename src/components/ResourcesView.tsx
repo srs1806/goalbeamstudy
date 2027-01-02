@@ -59,7 +59,36 @@ import {
   buildInAppDocumentFromResource,
 } from '../data/inAppResourceReader';
 import { InAppDocumentReaderModal } from './InAppDocumentReaderModal';
+import { DocumentPreviewModal, type DocumentPreviewTarget } from './DocumentPreviewModal';
+import { EnglishStudyHub } from './EnglishStudyHub';
 import { SstMapAtlasWidget } from './SstMapAtlasWidget';
+import { getEffectiveChapterZone, PRIORITY_ZONE_META } from '../data/priorityZones';
+
+function buildLocalAssetPreview(res: ResourceItem): DocumentPreviewTarget | null {
+  const url = (res.url || '').trim();
+  if (!url || !url.includes('assets/aistudio/')) return null;
+  const lower = url.toLowerCase();
+  if (lower.endsWith('.html')) {
+    return {
+      title: res.title,
+      subtitle: res.source,
+      badge: res.badge,
+      url,
+      fileType: 'html',
+    };
+  }
+  if (lower.endsWith('.pdf')) {
+    return {
+      title: res.title,
+      subtitle: res.source,
+      badge: res.badge,
+      url,
+      fileType: 'pdf',
+      downloadFilename: `${res.id}.pdf`,
+    };
+  }
+  return null;
+}
 
 interface ResourcesViewProps {
   profile?: Profile;
@@ -341,6 +370,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   const [selectedRequirement, setSelectedRequirement] = useState<string>('all');
   const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>(initialSearchQuery);
+  const [activePreviewDoc, setActivePreviewDoc] = useState<DocumentPreviewTarget | null>(null);
 
   // SST Sub-Section Filter & Interactive Map Work / Study Sheet State (strictly inside /resources)
   const [selectedSstSection, setSelectedSstSection] = useState<'all' | SstSectionKey>('all');
@@ -1723,16 +1753,36 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             </a>
                           ))
                         ) : hasRealPrimaryUrl ? (
-                          <a
-                            href={res.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => onRecordStudyActivity?.()}
-                            className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] items-center gap-1 hover:opacity-90 cursor-pointer"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            <span>{primaryActionLabel}</span>
-                          </a>
+                          (() => {
+                            const localPreview = buildLocalAssetPreview(res);
+                            if (localPreview) {
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onRecordStudyActivity?.();
+                                    setActivePreviewDoc(localPreview);
+                                  }}
+                                  className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] items-center gap-1 hover:opacity-90 cursor-pointer"
+                                >
+                                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{primaryActionLabel}</span>
+                                </button>
+                              );
+                            }
+                            return (
+                              <a
+                                href={res.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => onRecordStudyActivity?.()}
+                                className="inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-[11px] items-center gap-1 hover:opacity-90 cursor-pointer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                <span>{primaryActionLabel}</span>
+                              </a>
+                            );
+                          })()
                         ) : (
                           <button
                             type="button"
@@ -1962,16 +2012,36 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                                   </a>
                                 ))
                               ) : hasRealPrimaryUrl ? (
-                                <a
-                                  href={res.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => onRecordStudyActivity?.()}
-                                  className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{primaryActionLabel}</span>
-                                </a>
+                                (() => {
+                                  const localPreview = buildLocalAssetPreview(res);
+                                  if (localPreview) {
+                                    return (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onRecordStudyActivity?.();
+                                          setActivePreviewDoc(localPreview);
+                                        }}
+                                        className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
+                                      >
+                                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                                        <span>{primaryActionLabel}</span>
+                                      </button>
+                                    );
+                                  }
+                                  return (
+                                    <a
+                                      href={res.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() => onRecordStudyActivity?.()}
+                                      className="inline-flex px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-slate-950 font-extrabold text-xs items-center gap-1 hover:opacity-90 transition-opacity cursor-pointer"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{primaryActionLabel}</span>
+                                    </a>
+                                  );
+                                })()
                               ) : (
                                 <button
                                   type="button"
@@ -2131,6 +2201,18 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             onRecordStudyActivity={onRecordStudyActivity}
           />
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ENGLISH MASTERY VAULT (Character Sketches, Grammar, Writing & Poems)      */}
+      {/* ========================================================================= */}
+      {(selectedSubject === 'english' || selectedSubject === 'communicative_english') && (
+        <EnglishStudyHub
+          onOpenPreview={(doc) => {
+            onRecordStudyActivity?.();
+            setActivePreviewDoc(doc);
+          }}
+        />
       )}
 
       {/* ========================================================================= */}
@@ -2642,11 +2724,16 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                                     </span>
                                   </div>
 
-                                  {ch.highYield && (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-extrabold shrink-0">
-                                      High-Yield
-                                    </span>
-                                  )}
+                                  {(() => {
+                                    const chZone = getEffectiveChapterZone(ch);
+                                    if (!chZone) return null;
+                                    const zMeta = PRIORITY_ZONE_META[chZone];
+                                    return (
+                                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-extrabold shrink-0 ${zMeta.badgeClass}`}>
+                                        {zMeta.shortLabel}
+                                      </span>
+                                    );
+                                  })()}
                                 </div>
                               );
                             })}
@@ -2925,6 +3012,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
           </div>
         </div>
       )}
+      <DocumentPreviewModal
+        doc={activePreviewDoc}
+        onClose={() => setActivePreviewDoc(null)}
+      />
     </div>
   );
 };

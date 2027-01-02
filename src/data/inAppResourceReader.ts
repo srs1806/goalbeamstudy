@@ -370,7 +370,7 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
       id: 'portal-pyq-10yr',
       title: '10-Year CBSE Class 10 Previous Year Board Papers (PYQ Digest)',
       subtitle: 'Most Repeated Board Questions (2016–2026) With Crisp Key Points',
-      badge: '10-Yr High-Yield PYQs',
+      badge: '10-Yr Red Zone PYQs',
       sourceLabel: 'Goalbeam In-App PYQ Digest',
       year: '2016-2026',
       summary:
@@ -478,23 +478,24 @@ export const IN_APP_OFFICIAL_PORTALS: InAppOfficialPortalCard[] = [
 ];
 
 export function buildPriorityZoneBlueprintDocument(): InAppReaderDocument {
-  const targetSubjects = ['maths', 'science', 'sst'];
+  const targetSubjects = ['science', 'maths', 'sst', 'english', 'hindi_b', 'marathi', 'it_402'];
   const sections: InAppReaderSection[] = [];
 
   for (const subId of targetSubjects) {
     const sub = CLASS_10_SUBJECTS.find((s) => s.id === subId);
     if (!sub) continue;
     const allChapters = sub.groups.flatMap((g) => g.chapters);
-    const red = allChapters.filter((c) => ZONE_CHAPTER_MAP[c.id] === 'red');
-    const yellow = allChapters.filter((c) => ZONE_CHAPTER_MAP[c.id] === 'yellow');
-    const green = allChapters.filter((c) => ZONE_CHAPTER_MAP[c.id] === 'green');
+    const red = allChapters.filter((c) => (c.priorityZone || ZONE_CHAPTER_MAP[c.id]) === 'red');
+    const yellow = allChapters.filter((c) => (c.priorityZone || ZONE_CHAPTER_MAP[c.id]) === 'yellow');
+    const green = allChapters.filter((c) => (c.priorityZone || ZONE_CHAPTER_MAP[c.id]) === 'green');
+    if (red.length + yellow.length + green.length === 0) continue;
 
     sections.push({
       heading: `${sub.name} (Code ${sub.code}) — Priority Zone Split`,
       bullets: [
-        `RED ZONE (${PRIORITY_ZONE_META.red.weightageLabel}): ${red.map((c) => `Ch ${c.no} ${c.name}`).join(' · ')}`,
-        `YELLOW ZONE (${PRIORITY_ZONE_META.yellow.weightageLabel}): ${yellow.map((c) => `Ch ${c.no} ${c.name}`).join(' · ')}`,
-        `GREEN ZONE (${PRIORITY_ZONE_META.green.weightageLabel}): ${green.map((c) => `Ch ${c.no} ${c.name}`).join(' · ')}`,
+        `RED ZONE (${PRIORITY_ZONE_META.red.weightageLabel}): ${red.length ? red.map((c) => `Ch ${c.no} ${c.name}`).join(' · ') : 'Mapped in PDF sheet'}`,
+        `YELLOW ZONE (${PRIORITY_ZONE_META.yellow.weightageLabel}): ${yellow.length ? yellow.map((c) => `Ch ${c.no} ${c.name}`).join(' · ') : 'Mapped in PDF sheet'}`,
+        `GREEN ZONE (${PRIORITY_ZONE_META.green.weightageLabel}): ${green.length ? green.map((c) => `Ch ${c.no} ${c.name}`).join(' · ') : 'Mapped in PDF sheet'}`,
       ],
     });
   }
@@ -502,15 +503,15 @@ export function buildPriorityZoneBlueprintDocument(): InAppReaderDocument {
   return {
     id: 'priority-zone-blueprint',
     title: 'Class 10 Priority Zone Blueprint (Red · Yellow · Green)',
-    subtitle: 'High-Weightage Revision Order Across Mathematics, Science & Social Science',
+    subtitle: '7-Subject Revision Order: Science, Maths, SST, English, Hindi B, Marathi & IT 402',
     badge: 'Board Strategy Blueprint',
     sourceLabel: 'Goalbeam In-App Strategy Reader',
     year: '2026-27',
     summary:
-      'Complete weightage & difficulty matrix organizing Class 10 chapters into Red (finish + revise deeply first), Yellow (steady board score builders), and Green (quick scoring wins).',
+      'Complete 7-subject chapter matrix organizing Class 10 chapters strictly into Red Zone (core priority), Yellow Zone (steady priority), and Green Zone (quick wins).',
     sections,
     markingTips: [
-      'Start every subject by finishing Red Zone NCERT + 10-Year PYQs first — they anchor over 55% of board marks.',
+      'Start every subject by finishing Red Zone NCERT + 10-Year PYQs first — they anchor the core board weightage.',
       'Use Green Zone chapters during lighter evening sessions to lock guaranteed full marks rapidly.',
     ],
   };
@@ -520,8 +521,8 @@ export function buildSubjectSyllabusDocument(subject: Subject): InAppReaderDocum
   const sections: InAppReaderSection[] = subject.groups.map((grp) => ({
     heading: grp.name || `${subject.name} Chapters`,
     bullets: grp.chapters.map((ch) => {
-      const zone = ZONE_CHAPTER_MAP[ch.id];
-      const zoneTag = zone ? ` [${PRIORITY_ZONE_META[zone].label}]` : ch.highYield ? ' [High-Yield]' : '';
+      const zone = ch.priorityZone || ZONE_CHAPTER_MAP[ch.id] || (ch.highYield ? 'red' : undefined);
+      const zoneTag = zone ? ` [${PRIORITY_ZONE_META[zone].shortLabel}]` : '';
       return `Chapter ${ch.no}: ${ch.name}${zoneTag}`;
     }),
   }));
@@ -540,7 +541,7 @@ export function buildSubjectSyllabusDocument(subject: Subject): InAppReaderDocum
     sections,
     markingTips: [
       'Complete compulsory NCERT exercises and back-questions for every chapter first before moving to PYQs.',
-      'Focus extra revision time on chapters tagged [Red Zone] or [High-Yield] before full sample paper practice.',
+      'Focus extra revision time on chapters tagged [Red Zone] before full sample paper practice.',
     ],
   };
 }
@@ -608,7 +609,10 @@ export function buildInAppDocumentFromResource(
           : []),
         ...subChapters
           .slice(0, 8)
-          .map((c) => `Ch ${c.no}: ${c.name}${c.highYield ? ' (High-Yield Board Focus)' : ''}`),
+          .map((c) => {
+            const z = c.priorityZone || ZONE_CHAPTER_MAP[c.id] || (c.highYield ? 'red' : undefined);
+            return `Ch ${c.no}: ${c.name}${z ? ` (${PRIORITY_ZONE_META[z].shortLabel})` : ''}`;
+          }),
         ...(otherChapters.length > 8
           ? [`+ ${subChapters.length - 8} additional chapters included in complete curriculum coverage.`]
           : []),

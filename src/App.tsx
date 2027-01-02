@@ -63,6 +63,7 @@ import { auth } from './firebase';
 import {
   getInMemoryAuthToken,
   getInMemoryAuthUsername,
+  isCloudAuthDecisionPending,
   saveAccountProfile,
   subscribeCloudProfile,
   logoutAccount,
@@ -556,6 +557,7 @@ export default function App() {
     const unsubscribe = subscribeCloudProfile(
       firebaseUid,
       ({ profile: incoming, lastSyncedAt: serverUpdatedAt }) => {
+        if (isCloudAuthDecisionPending()) return;
         const wasFirstHydration = hydratedUidRef.current !== firebaseUid;
         hydratedUidRef.current = firebaseUid;
 

@@ -357,7 +357,7 @@ export const SST_STUDY_SHEETS: Record<string, SstStudySheet> = {
     title: 'The Rise of Nationalism in Europe — One-Shot Notes & Mind Map',
     subtitle: 'Complete timeline from 1789 French Revolution to German/Italian Unification & Imperialism',
     readTimeMinutes: 12,
-    weightageLabel: 'High-Yield (5–6 Marks)',
+    weightageLabel: 'Red Zone (5–6 Marks)',
     oneShotPoints: [
       {
         heading: '1. French Revolution & The Idea of the Nation (1789)',

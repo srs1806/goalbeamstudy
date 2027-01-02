@@ -603,7 +603,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
               id: 'tools',
               label: 'Tools & Community',
               icon: Wrench,
-              dataGuideTarget: 'extras-vault',
             },
           ]}
         />
@@ -676,22 +675,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           />
                           <span>{item.subjectName}</span>
                         </span>
-                        {item.priorityZone ? (
-                          <span
-                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                              PRIORITY_ZONE_META[item.priorityZone].badgeClass
-                            }`}
-                          >
-                            {PRIORITY_ZONE_META[item.priorityZone].emoji}{' '}
-                            {PRIORITY_ZONE_META[item.priorityZone].shortLabel}
-                          </span>
-                        ) : (
-                          item.highYield && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-rose-500/35 text-rose-400 shrink-0">
-                              High-Yield
+                        {(() => {
+                          const effZone = item.priorityZone || (item.highYield ? 'red' : undefined);
+                          if (!effZone) return null;
+                          const zMeta = PRIORITY_ZONE_META[effZone];
+                          return (
+                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${zMeta.badgeClass}`}>
+                              {zMeta.emoji} {zMeta.shortLabel}
                             </span>
-                          )
-                        )}
+                          );
+                        })()}
                       </div>
 
                       <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)] break-words">

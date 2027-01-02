@@ -54,6 +54,8 @@ service cloud.firestore {
           'dailyHourGoal',
           'selectedSubjectIds',
           'selectedStages',
+          'subjectStages',
+          'subjectOnlyStages',
           'examSyllabus',
           'progress',
           'streak',
@@ -97,6 +99,8 @@ service cloud.firestore {
         && (!('totalFocusMinutes' in p) || p.totalFocusMinutes is number)
         && (!('treesGrown' in p) || p.treesGrown is number)
         && (!('examDateSheet' in p) || (p.examDateSheet is map && p.examDateSheet.size() <= 80))
+        && (!('subjectStages' in p) || (p.subjectStages is map && p.subjectStages.size() <= 30))
+        && (!('subjectOnlyStages' in p) || (p.subjectOnlyStages is map && p.subjectOnlyStages.size() <= 30))
         && (!('flashcardProgress' in p) || (p.flashcardProgress is map && p.flashcardProgress.size() <= 500))
         && (!('notificationSettings' in p) || p.notificationSettings is map)
         && (!('activeMockDraft' in p) || p.activeMockDraft == null || p.activeMockDraft is map)

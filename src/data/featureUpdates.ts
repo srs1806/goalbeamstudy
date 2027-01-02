@@ -83,6 +83,28 @@ export const FEATURE_UPDATE_TOAST_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
   {
+    id: 'dual-google-account-sync-2027-01-02',
+    addedAt: '2027-01-02T01:10:00.000Z',
+    icon: 'cloud',
+    title: 'Restore or Create New Google Account',
+    description:
+      'Clicking Continue with Google now lets you choose between Restoring from an existing Google account or Creating a New Google Account directly from your currently open ID so all changes stay synced.',
+    tryLabel: 'Open Sync',
+    importance: 'major',
+    action: { type: 'navigate', screen: 'settings', settingsSection: 'cloud' },
+  },
+  {
+    id: 'english-vault-priority-zones-2027-01-02',
+    addedAt: '2027-01-02T01:05:00.000Z',
+    icon: 'book-open',
+    title: 'English Mastery Vault & 7-Subject Zones',
+    description:
+      'Added the 73-slide Character Sketches deck, Grammar Guide PDF, Reading/Writing Notes PDF, Poetic Devices Explorer, 7-subject Priority Zones PDF, and pure Red/Yellow/Green Zone labels.',
+    tryLabel: 'Open Resources',
+    importance: 'major',
+    action: { type: 'navigate', screen: 'resources' },
+  },
+  {
     id: 'radial-iris-mode-transition-2027-01-01',
     addedAt: '2027-01-01T01:30:00.000Z',
     icon: 'sun-moon',
@@ -223,7 +245,7 @@ export const FEATURE_UPDATES: FeatureUpdateEntry[] = [
     icon: 'layers',
     title: 'Smarter Insights & Focus Topics',
     description:
-      'Track today completion, lagging high-yield chapters, and Priority Zone filters inside Insights.',
+      'Track today completion, lagging Red Zone chapters, and Priority Zone filters inside Insights.',
     tryLabel: 'Open Insights',
     action: { type: 'navigate', screen: 'insights' },
   },

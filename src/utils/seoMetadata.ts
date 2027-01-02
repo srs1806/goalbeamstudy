@@ -27,8 +27,8 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Home',
     title: 'Goalbeam — CBSE Class 10 Course, Syllabus Tracker, Official Links, PYQs & SST Tests',
     description:
-      'Goalbeam: Free CBSE Class 10 course & syllabus tracker with direct official CBSE, NCERT & DIKSHA links, PYQs, sample papers, SST map atlas inside Social Science & Digraj Sir SST tests.',
-    keywords: 'goalbeam, cbse class 10 course, syllabus tracker, official cbse links, pyq, sample papers, sst maps, ncert, diksha',
+      'Goalbeam: Free CBSE Class 10 study tracker with 7-subject Red/Yellow/Green Priority Zones, English Mastery Vault (Character Sketches, Grammar, Notes & Poetic Devices), SST Map Atlas, Digraj Sir SST tests & Google Account Sync.',
+    keywords: 'goalbeam, cbse class 10, priority zones, english character sketches, grammar guide, poetic devices, sst maps, digraj sst test, official cbse links',
   },
   chapters: {
     path: '/chapters',
@@ -63,8 +63,8 @@ export const SCREEN_SEO_MAP: Record<ActiveScreen, RouteSEOConfig> = {
     shortName: 'Resources',
     title: 'Class 10 Official CBSE, NCERT & DIKSHA Links, PYQs & SQPs — Goalbeam',
     description:
-      'Access real official CBSE, NCERT, and DIKSHA portal links, sample question papers, marking schemes, PYQs, and quick reference sheets. Visual India SST Map Atlas lives inside Social Science.',
-    keywords: 'cbse official links, ncert textbooks, diksha portal, class 10 pyq, sample papers sqp, sst map atlas, goalbeam',
+      'Access official CBSE, NCERT, and DIKSHA portal links, 7-subject Priority Zone PDF, English Mastery Vault (73-slide Character Sketches, Grammar Guide, Notes & Poetic Devices), PYQs & SST Map Atlas.',
+    keywords: 'cbse official links, english character sketches class 10, grammar mastery guide, poetic devices first flight, priority zones pdf, sst map atlas, goalbeam',
   },
   insights: {
     path: '/insights',

@@ -4,20 +4,29 @@ import { getStagesForSubject } from './stagesCatalog';
 import { getAppAssetUrl } from '../utils/seoMetadata';
 
 export const PRIORITY_ZONE_PDF_URL = getAppAssetUrl(
-  'assets/aistudio/LAST_90_corrected_e4fda53e.pdf'
+  'assets/aistudio/Chapter_Priority_Zones_5ecfe0c2.pdf'
 );
 
-export const PRIORITY_ZONE_SUBJECT_IDS = ['science', 'maths', 'sst'] as const;
+export const PRIORITY_ZONE_SUBJECT_IDS = [
+  'science',
+  'maths',
+  'sst',
+  'english',
+  'hindi_b',
+  'marathi',
+  'it_402',
+] as const;
 
 /**
- * Exact chapter-to-zone mapping from LAST_90_corrected_e4fda53e.pdf
- * Covers Class 10 Science, Mathematics, and Social Science (SST).
- * - Red Zone: High weightage & high difficulty — more practice required
+ * Exact chapter-to-zone mapping from Chapter_Priority_Zones_5ecfe0c2.pdf (7 Pages)
+ * Covers Class 10 Science, Mathematics, Social Science (SST), English (184),
+ * Hindi Course B (085), Marathi (009), and Information Technology (402).
+ * - Red Zone: High weightage & tough — extra practice required
  * - Yellow Zone: Medium weightage & moderate difficulty
- * - Green Zone: Normal / easy chapters with lighter board exam weightage
+ * - Green Zone: Easy chapters & lighter board exam weightage
  */
 export const ZONE_CHAPTER_MAP: Record<string, PriorityZone> = {
-  // Science (13 Chapters: 6 Red, 4 Yellow, 3 Green)
+  // Page 1: Science (13 Chapters: 6 Red, 4 Yellow, 3 Green)
   sci_ch1: 'red',
   sci_ch2: 'yellow',
   sci_ch3: 'yellow',
@@ -32,7 +41,7 @@ export const ZONE_CHAPTER_MAP: Record<string, PriorityZone> = {
   sci_ch12: 'yellow',
   sci_ch13: 'green',
 
-  // Mathematics (14 Chapters: 6 Red, 5 Yellow, 3 Green)
+  // Page 2: Mathematics (14 Chapters: 6 Red, 5 Yellow, 3 Green)
   math_ch1: 'green',
   math_ch2: 'green',
   math_ch3: 'red',
@@ -48,7 +57,7 @@ export const ZONE_CHAPTER_MAP: Record<string, PriorityZone> = {
   math_ch13: 'red',
   math_ch14: 'green',
 
-  // Social Science / SST (20 Board Chapters: 9 Red, 8 Yellow, 3 Green)
+  // Page 3: Social Science / SST (20 Board Chapters: 9 Red, 8 Yellow, 3 Green)
   sst_hist_1: 'red',
   sst_hist_2: 'red',
   sst_hist_3: 'yellow',
@@ -69,6 +78,102 @@ export const ZONE_CHAPTER_MAP: Record<string, PriorityZone> = {
   sst_eco_2: 'red',
   sst_eco_3: 'red',
   sst_eco_4: 'yellow',
+
+  // Page 4: English Code 184 (First Flight, Poetry, Footprints & Grammar/Writing)
+  eng_ff_p1: 'red',
+  eng_ff_p2: 'red',
+  eng_ff_p3: 'yellow',
+  eng_ff_p4: 'red',
+  eng_ff_p5: 'red',
+  eng_ff_p6: 'yellow',
+  eng_ff_p7: 'red',
+  eng_ff_p8: 'yellow',
+  eng_ff_p9: 'red',
+  eng_poem_1: 'green',
+  eng_poem_2: 'green',
+  eng_poem_3: 'green',
+  eng_poem_4: 'yellow',
+  eng_poem_5: 'yellow',
+  eng_poem_6: 'yellow',
+  eng_poem_7: 'green',
+  eng_poem_8: 'green',
+  eng_poem_9: 'green',
+  eng_fp_1: 'green',
+  eng_fp_2: 'yellow',
+  eng_fp_3: 'yellow',
+  eng_fp_4: 'green',
+  eng_fp_5: 'yellow',
+  eng_fp_6: 'yellow',
+  eng_fp_7: 'red',
+  eng_fp_8: 'red', // Bholi
+  eng_fp_9: 'yellow',
+  eng_gw_1: 'red',
+  eng_gw_2: 'red',
+  eng_gw_3: 'red',
+  eng_gw_4: 'red',
+  eng_gw_5: 'red',
+
+  // Page 5: Hindi Course B Code 085
+  hin_g1: 'red',
+  hin_g2: 'red',
+  hin_g3: 'yellow',
+  hin_g4: 'yellow',
+  hin_g5: 'yellow',
+  hin_g6: 'green',
+  hin_g7: 'green',
+  hin_k1: 'red',
+  hin_k2: 'red',
+  hin_k3: 'red',
+  hin_k4: 'yellow',
+  hin_k5: 'green',
+  hin_k6: 'yellow',
+  hin_k7: 'green',
+  hin_s1: 'red',
+  hin_s2: 'yellow',
+  hin_s3: 'yellow',
+  hin_v1: 'red',
+  hin_v2: 'red',
+  hin_v3: 'red',
+  hin_v4: 'red',
+  hin_v5: 'red',
+  hin_v6: 'yellow',
+  hin_v7: 'green',
+
+  // Page 6: Marathi Code 009
+  mar_g1: 'red',
+  mar_g2: 'red',
+  mar_g3: 'yellow',
+  mar_g4: 'red',
+  mar_g5: 'yellow',
+  mar_g6: 'green',
+  mar_g7: 'yellow',
+  mar_p1: 'yellow',
+  mar_p2: 'yellow',
+  mar_p3: 'yellow',
+  mar_p4: 'green',
+  mar_s1: 'green',
+  mar_s2: 'green',
+  mar_v1: 'red',
+  mar_v2: 'red',
+  mar_v3: 'red',
+  mar_v4: 'yellow',
+  mar_v5: 'green',
+  mar_v6: 'red',
+  mar_v7: 'yellow',
+  mar_v8: 'red',
+  mar_v9: 'yellow',
+  mar_v10: 'red',
+
+  // Page 7: IT Code 402 (Part A & Part B Units)
+  it_pa_1: 'green',
+  it_pa_2: 'yellow',
+  it_pa_3: 'yellow',
+  it_pa_4: 'yellow',
+  it_pa_5: 'green',
+  it_pb_1: 'red',
+  it_pb_2: 'red',
+  it_pb_3: 'red',
+  it_pb_4: 'red',
 };
 
 export interface PriorityZoneMeta {
@@ -91,9 +196,9 @@ export const PRIORITY_ZONE_META: Record<PriorityZone, PriorityZoneMeta> = {
     key: 'red',
     order: 0,
     label: 'Red Zone',
-    shortLabel: 'Red · Hard',
+    shortLabel: 'Red Zone',
     emoji: '●',
-    weightageLabel: 'High Weightage & Tough',
+    weightageLabel: 'Red Zone · Core Priority',
     actionHint: 'More practice, PYQs & revision required',
     badgeClass: 'bg-[var(--bg-elevated)] text-rose-400 border border-rose-500/35',
     filterActiveClass: 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)] font-bold',
@@ -105,11 +210,11 @@ export const PRIORITY_ZONE_META: Record<PriorityZone, PriorityZoneMeta> = {
     key: 'yellow',
     order: 1,
     label: 'Yellow Zone',
-    shortLabel: 'Yellow · Med',
+    shortLabel: 'Yellow Zone',
     emoji: '●',
-    weightageLabel: 'Medium Weightage',
+    weightageLabel: 'Yellow Zone · Steady Priority',
     actionHint: 'Moderate difficulty — steady NCERT & examples',
-    badgeClass: 'bg-[var(--bg-elevated)] text-amber-400 border border-amber-500/35',
+    badgeClass: 'bg-[var(--bg-elevated)] text-amber-400 border border-amber-400/35',
     filterActiveClass: 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)] font-bold',
     barClass: 'bg-amber-400',
     cardSurfaceClass: 'bg-[var(--bg-elevated)] border-amber-400/50',
@@ -119,10 +224,10 @@ export const PRIORITY_ZONE_META: Record<PriorityZone, PriorityZoneMeta> = {
     key: 'green',
     order: 2,
     label: 'Green Zone',
-    shortLabel: 'Green · Easy',
+    shortLabel: 'Green Zone',
     emoji: '●',
-    weightageLabel: 'Low Weightage & Easy',
-    actionHint: 'Normal chapter — quick win for easy board marks',
+    weightageLabel: 'Green Zone · Quick Win',
+    actionHint: 'Easy chapter — quick win for reliable board marks',
     badgeClass: 'bg-[var(--bg-elevated)] text-emerald-400 border border-emerald-500/35',
     filterActiveClass: 'bg-[var(--accent-primary)] text-[var(--text-inverse)] border-[var(--accent-primary)] font-bold',
     barClass: 'bg-emerald-400',
@@ -133,6 +238,22 @@ export const PRIORITY_ZONE_META: Record<PriorityZone, PriorityZoneMeta> = {
 
 export function getChapterPriorityZone(chapterId: string): PriorityZone | undefined {
   return ZONE_CHAPTER_MAP[chapterId];
+}
+
+/**
+ * Single unified resolver so EVERY chapter across all 54 subjects displays
+ * strictly Red Zone, Yellow Zone, or Green Zone (never "High-Yield" / "Low-Yield").
+ */
+export function getEffectiveChapterZone(ch: {
+  id: string;
+  priorityZone?: PriorityZone;
+  highYield?: boolean;
+}): PriorityZone | undefined {
+  if (ch.priorityZone) return ch.priorityZone;
+  const mapped = ZONE_CHAPTER_MAP[ch.id];
+  if (mapped) return mapped;
+  if (ch.highYield) return 'red';
+  return undefined;
 }
 
 export function getPriorityZoneWeight(zone?: PriorityZone): number {
@@ -193,7 +314,6 @@ export function computeZoneSummary(
       : ['maths', 'science', 'sst'];
 
   const targetSubjects = CLASS_10_SUBJECTS.filter((sub) => {
-    if (!(PRIORITY_ZONE_SUBJECT_IDS as readonly string[]).includes(sub.id)) return false;
     if (!enrolledIds.includes(sub.id)) return false;
     if (restrictSubjectId && restrictSubjectId !== 'all' && sub.id !== restrictSubjectId) {
       return false;
@@ -228,7 +348,7 @@ export function computeZoneSummary(
     for (const group of subject.groups) {
       for (const ch of group.chapters) {
         if (allowedIds.length > 0 && !allowedIds.includes(ch.id)) continue;
-        const zone = ch.priorityZone || getChapterPriorityZone(ch.id);
+        const zone = getEffectiveChapterZone(ch);
         if (!zone) continue;
 
         const chProg = subProg[ch.id];
@@ -275,7 +395,9 @@ export function computeZoneSummary(
       }
     }
 
-    subjectBreakdown.push(subSummary);
+    if (subSummary.redTotal + subSummary.yellowTotal + subSummary.greenTotal > 0) {
+      subjectBreakdown.push(subSummary);
+    }
   }
 
   (['red', 'yellow', 'green'] as PriorityZone[]).forEach((z) => {

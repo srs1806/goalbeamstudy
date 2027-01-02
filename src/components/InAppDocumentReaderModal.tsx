@@ -197,7 +197,7 @@ export const InAppDocumentReaderModal: React.FC<InAppDocumentReaderModalProps> =
           {doc.sampleQuestions && doc.sampleQuestions.length > 0 && (
             <div className="space-y-3">
               <div className="text-xs font-black uppercase tracking-wider text-amber-400">
-                High-Yield Board Q&amp;A Walkthrough
+                Board Q&amp;A Walkthrough
               </div>
               {doc.sampleQuestions.map((qa, qIdx) => (
                 <div

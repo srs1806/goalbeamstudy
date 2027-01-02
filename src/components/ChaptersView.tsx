@@ -457,7 +457,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [unifiedFilter, setUnifiedFilter] = useState<
-    'all' | 'pending' | 'completed' | 'highYield' | 'zone:red' | 'zone:yellow' | 'zone:green'
+    'all' | 'pending' | 'completed' | 'zone:red' | 'zone:yellow' | 'zone:green'
   >('all');
   const [expandedChapterId, setExpandedChapterId] = useState<string | null>(null);
 
@@ -879,17 +879,16 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                 <optgroup label="By Completion Status">
                   <option value="pending">Pending Chapters</option>
                   <option value="completed">Completed Chapters</option>
-                  <option value="highYield">High-Yield Chapters</option>
                 </optgroup>
                 {zoneSummary.hasEnrolledZoneSubjects && (
-                  <optgroup label="By 90-Day Priority Zone">
+                  <optgroup label="By Priority Zone">
                     {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
                       const meta = PRIORITY_ZONE_META[zKey];
                       const bucket = zoneSummary.buckets[zKey];
                       if (bucket.totalChapters === 0) return null;
                       return (
                         <option key={zKey} value={`zone:${zKey}`}>
-                          {meta.emoji} {meta.shortLabel} Zone ({bucket.completedChapters}/{bucket.totalChapters} · {bucket.percentComplete}%)
+                          {meta.emoji} {meta.shortLabel} ({bucket.completedChapters}/{bucket.totalChapters} · {bucket.percentComplete}%)
                         </option>
                       );
                     })}
@@ -987,17 +986,16 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                   <optgroup label="By Completion Status">
                     <option value="pending">Pending Chapters</option>
                     <option value="completed">Completed Chapters</option>
-                    <option value="highYield">High-Yield Chapters</option>
                   </optgroup>
                   {zoneSummary.hasEnrolledZoneSubjects && (
-                    <optgroup label="By 90-Day Priority Zone">
+                    <optgroup label="By Priority Zone">
                       {(['red', 'yellow', 'green'] as PriorityZone[]).map((zKey) => {
                         const meta = PRIORITY_ZONE_META[zKey];
                         const bucket = zoneSummary.buckets[zKey];
                         if (bucket.totalChapters === 0) return null;
                         return (
                           <option key={zKey} value={`zone:${zKey}`}>
-                            {meta.emoji} {meta.shortLabel} Zone ({bucket.completedChapters}/{bucket.totalChapters} · {bucket.percentComplete}%)
+                            {meta.emoji} {meta.shortLabel} ({bucket.completedChapters}/{bucket.totalChapters} · {bucket.percentComplete}%)
                           </option>
                         );
                       })}
@@ -1093,8 +1091,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
 
                   if (unifiedFilter === 'completed' && !isCompleted) return false;
                   if (unifiedFilter === 'pending' && isCompleted) return false;
-                  if (unifiedFilter === 'highYield' && !ch.highYield) return false;
-                  const chZone = ch.priorityZone || getChapterPriorityZone(ch.id);
+                  const chZone = ch.priorityZone || getChapterPriorityZone(ch.id) || (ch.highYield ? 'red' : undefined);
                   if (unifiedFilter.startsWith('zone:') && chZone !== unifiedFilter.slice(5)) return false;
 
                   return true;
@@ -1132,7 +1129,7 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                         const cardKey = `${subject.id}:${chapter.id}`;
                         const isExpanded = expandedChapterId === cardKey;
                         const isTargetedChapter = targetChapterFocus?.chapterId === chapter.id;
-                        const chZone = chapter.priorityZone || getChapterPriorityZone(chapter.id);
+                        const chZone = chapter.priorityZone || getChapterPriorityZone(chapter.id) || (chapter.highYield ? 'red' : undefined);
                         const zoneMeta = chZone ? PRIORITY_ZONE_META[chZone] : null;
                         const hasNotes = Boolean(chProg.notes && chProg.notes.trim() !== '');
 
@@ -1213,12 +1210,6 @@ export const ChaptersView: React.FC<ChaptersViewProps> = ({
                                           <span className={`font-semibold ${zoneMeta.accentTextClass}`}>
                                             {zoneMeta.emoji} {zoneMeta.shortLabel}
                                           </span>
-                                        </>
-                                      )}
-                                      {!zoneMeta && chapter.highYield && (
-                                        <>
-                                          <span aria-hidden="true">·</span>
-                                          <span className="font-semibold text-rose-400">High-Yield</span>
                                         </>
                                       )}
                                       {chapter.pyqCount ? (

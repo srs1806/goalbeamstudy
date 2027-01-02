@@ -56,7 +56,7 @@ export const ENGLISH_UI_STRINGS: Record<string, string> = {
   'dash.overallCompletion': 'Overall Syllabus Mastery',
   'dash.totalChapters': 'Total Chapters',
   'dash.stagesCompleted': 'Milestones Done',
-  'dash.todaysFocus': "Today's High-Yield Focus",
+  'dash.todaysFocus': "Today's Red Zone Focus",
   'dash.markDone': 'Mark Complete ✓',
   'dash.subjectMastery': 'Subject-Wise Syllabus Mastery',
 
@@ -67,7 +67,7 @@ export const ENGLISH_UI_STRINGS: Record<string, string> = {
   'chap.addSubject': 'Add Subject',
   'chap.searchPlaceholderAll': 'Search chapter across All Subjects (e.g. Light, Trigonometry)...',
   'chap.searchPlaceholderSub': 'Search chapters in this subject...',
-  'chap.highYield': 'High-Yield ⭐',
+  'chap.highYield': 'Red Zone',
   'chap.markAllDone': 'Mark All Done',
   'chap.completed': 'Completed ✓',
   'chap.officialPortal': 'Official Portal',

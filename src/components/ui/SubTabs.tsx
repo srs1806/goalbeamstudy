@@ -6,7 +6,6 @@ export interface SubTabItem<T extends string = string> {
   label: string;
   icon?: LucideIcon;
   badge?: string | number;
-  dataGuideTarget?: string;
 }
 
 interface SubTabsProps<T extends string = string> {
@@ -43,7 +42,6 @@ export function SubTabs<T extends string = string>({
             type="button"
             role="tab"
             aria-selected={isActive}
-            data-guide-target={tab.dataGuideTarget}
             onClick={() => onChange(tab.id)}
             className={`min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial ${
               isActive

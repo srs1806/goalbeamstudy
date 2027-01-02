@@ -27,6 +27,15 @@ import { createInitialProfile } from './storage';
 
 let inMemoryAuthToken: string | null = auth.currentUser?.uid || null;
 let inMemoryAuthUsername: string | null = null;
+let pendingGoogleDecision = false;
+
+export function setCloudAuthDecisionPending(pending: boolean): void {
+  pendingGoogleDecision = pending;
+}
+
+export function isCloudAuthDecisionPending(): boolean {
+  return pendingGoogleDecision;
+}
 
 onAuthStateChanged(auth, (user) => {
   if (user) {
@@ -35,6 +44,7 @@ onAuthStateChanged(auth, (user) => {
   } else {
     inMemoryAuthToken = null;
     inMemoryAuthUsername = null;
+    pendingGoogleDecision = false;
   }
 });
 
@@ -55,6 +65,7 @@ export function setInMemoryAuthSession(token: string | null, username?: string |
 export function clearInMemoryAuthSession(): void {
   inMemoryAuthToken = null;
   inMemoryAuthUsername = null;
+  pendingGoogleDecision = false;
 }
 
 export function deriveUsernameFromAuthUser(user: User): string {
@@ -71,16 +82,54 @@ export function deriveUsernameFromAuthUser(user: User): string {
   return cleanDisplay.length >= 3 ? cleanDisplay : `scholar_${user.uid.slice(0, 8)}`;
 }
 
+export type GoogleAuthMode = 'restore' | 'create' | 'auto';
+
 export interface AccountAuthResult {
   ok: boolean;
-  action?: 'restored' | 'created' | 'available';
+  action?: 'restored' | 'created' | 'available' | 'conflict' | 'missing';
   token?: string;
   username?: string;
   displayName?: string;
   profile?: Profile;
+  existingCloudProfile?: Profile;
+  existingCloudLastSyncedAt?: string;
   lastSyncedAt?: string;
   error?: string;
   statusCode?: number;
+}
+
+export function getProfileProgressSummary(profile?: Profile): {
+  name: string;
+  completedChapters: number;
+  activeSubjects: number;
+  streak: number;
+} {
+  if (!profile) {
+    return { name: 'Class 10 Scholar', completedChapters: 0, activeSubjects: 0, streak: 0 };
+  }
+  let completedChapters = 0;
+  const activeSubjectSet = new Set<string>(profile.selectedSubjectIds || []);
+  if (profile.progress && typeof profile.progress === 'object') {
+    for (const [subId, chapters] of Object.entries(profile.progress)) {
+      if (!chapters || typeof chapters !== 'object') continue;
+      for (const ch of Object.values(chapters)) {
+        if (!ch) continue;
+        const hasStageDone = Object.values(ch.stages || {}).some((s) => s === 'done');
+        if (ch.completed || hasStageDone) {
+          activeSubjectSet.add(subId);
+        }
+        if (ch.completed) {
+          completedChapters += 1;
+        }
+      }
+    }
+  }
+  return {
+    name: (profile.name || '').trim() || 'Class 10 Scholar',
+    completedChapters,
+    activeSubjects: activeSubjectSet.size,
+    streak: Math.max(0, Number(profile.streak?.count) || 0),
+  };
 }
 
 const ALLOWED_PROFILE_KEYS = new Set([
@@ -468,8 +517,10 @@ async function upsertCloudUserDocument(
 
 export async function signInWithGoogleAccount(
   fallbackProfile?: Profile,
-  options?: { createIfMissing?: boolean }
+  options?: { createIfMissing?: boolean; mode?: GoogleAuthMode }
 ): Promise<AccountAuthResult> {
+  const mode: GoogleAuthMode = options?.mode || 'auto';
+  setCloudAuthDecisionPending(true);
   try {
     const cred = await signInWithPopup(auth, googleProvider);
     const uid = cred.user.uid;
@@ -477,9 +528,67 @@ export async function signInWithGoogleAccount(
     const displayName = (cred.user.displayName || '').trim();
     const cloudDoc = await readCloudUserDocument(uid);
 
+    if (mode === 'restore') {
+      if (cloudDoc.exists && cloudDoc.profile) {
+        const resolvedUsername = cloudDoc.username || cleanUsername;
+        setInMemoryAuthSession(uid, resolvedUsername);
+        setCloudAuthDecisionPending(false);
+        return {
+          ok: true,
+          action: 'restored',
+          token: uid,
+          username: resolvedUsername,
+          displayName,
+          profile: cloudDoc.profile,
+          lastSyncedAt: cloudDoc.lastSyncedAt,
+        };
+      }
+      // Keep the signed-in Google session briefly so user can immediately create/sync current ID
+      setInMemoryAuthSession(uid, cleanUsername);
+      return {
+        ok: true,
+        action: 'missing',
+        token: uid,
+        username: cleanUsername,
+        displayName,
+      };
+    }
+
+    if (mode === 'create') {
+      if (cloudDoc.exists && cloudDoc.profile) {
+        const resolvedUsername = cloudDoc.username || cleanUsername;
+        setInMemoryAuthSession(uid, resolvedUsername);
+        return {
+          ok: true,
+          action: 'conflict',
+          token: uid,
+          username: resolvedUsername,
+          displayName,
+          existingCloudProfile: cloudDoc.profile,
+          existingCloudLastSyncedAt: cloudDoc.lastSyncedAt,
+        };
+      }
+      const baseProfile =
+        fallbackProfile || createInitialProfile(displayName || cleanUsername);
+      const saved = await upsertCloudUserDocument(uid, cleanUsername, baseProfile);
+      setInMemoryAuthSession(uid, cleanUsername);
+      setCloudAuthDecisionPending(false);
+      return {
+        ok: true,
+        action: 'created',
+        token: uid,
+        username: cleanUsername,
+        displayName,
+        profile: saved.profile,
+        lastSyncedAt: saved.lastSyncedAt,
+      };
+    }
+
+    // Auto mode fallback (legacy callers)
     if (cloudDoc.exists && cloudDoc.profile) {
       const resolvedUsername = cloudDoc.username || cleanUsername;
       setInMemoryAuthSession(uid, resolvedUsername);
+      setCloudAuthDecisionPending(false);
       return {
         ok: true,
         action: 'restored',
@@ -493,6 +602,7 @@ export async function signInWithGoogleAccount(
 
     if (options?.createIfMissing === false) {
       setInMemoryAuthSession(uid, cleanUsername);
+      setCloudAuthDecisionPending(false);
       return {
         ok: true,
         action: 'available',
@@ -506,6 +616,7 @@ export async function signInWithGoogleAccount(
       fallbackProfile || createInitialProfile(displayName || cleanUsername);
     const saved = await upsertCloudUserDocument(uid, cleanUsername, baseProfile);
     setInMemoryAuthSession(uid, cleanUsername);
+    setCloudAuthDecisionPending(false);
     return {
       ok: true,
       action: 'created',
@@ -516,7 +627,46 @@ export async function signInWithGoogleAccount(
       lastSyncedAt: saved.lastSyncedAt,
     };
   } catch (err: any) {
+    setCloudAuthDecisionPending(false);
     const formatted = formatFirebaseAuthError(err, 'Google sign-in failed. Please try again.');
+    return {
+      ok: false,
+      statusCode: formatted.statusCode,
+      error: formatted.message,
+    };
+  }
+}
+
+export async function commitCurrentProfileToGoogleAccount(
+  localProfile: Profile
+): Promise<AccountAuthResult> {
+  const user = auth.currentUser || (await waitForAuthReady());
+  if (!user) {
+    setCloudAuthDecisionPending(false);
+    return {
+      ok: false,
+      statusCode: 401,
+      error: 'Google sign-in session expired. Please try again.',
+    };
+  }
+  const cleanUsername = deriveUsernameFromAuthUser(user);
+  const displayName = (user.displayName || '').trim();
+  try {
+    const saved = await upsertCloudUserDocument(user.uid, cleanUsername, localProfile);
+    setInMemoryAuthSession(user.uid, cleanUsername);
+    setCloudAuthDecisionPending(false);
+    return {
+      ok: true,
+      action: 'created',
+      token: user.uid,
+      username: cleanUsername,
+      displayName,
+      profile: saved.profile,
+      lastSyncedAt: saved.lastSyncedAt,
+    };
+  } catch (err: any) {
+    setCloudAuthDecisionPending(false);
+    const formatted = formatFirebaseAuthError(err, 'Could not save your current ID to Google.');
     return {
       ok: false,
       statusCode: formatted.statusCode,
